@@ -6,6 +6,8 @@ use Illuminate\Support\Facades\Route;
 use Stancl\Tenancy\Middleware\InitializeTenancyByDomain;
 use Stancl\Tenancy\Middleware\PreventAccessFromCentralDomains;
 use App\Http\Controllers\Tenant\ActualizacionPrecioController;
+use App\Http\Controllers\Tenant\CompraController;
+use App\Http\Controllers\Tenant\CompraDetalleController;
 
 /*
 |--------------------------------------------------------------------------
@@ -58,4 +60,19 @@ Route::middleware([
 
     Route::post('/actualizacion-precios/actualizar', [ActualizacionPrecioController::class, 'actualizar'])
         ->name('actualizacion-precios.actualizar')->middleware(['auth', 'verified']);
+
+    // Compras
+    Route::resource('/compras', CompraController::class);
+
+    Route::prefix('compras/{compra}')->name('compras.')->group(function () {
+
+        Route::post('/detalles', [CompraDetalleController::class, 'store'])
+            ->name('detalles.store');
+
+        Route::put('/detalles/{detalle}', [CompraDetalleController::class, 'update'])
+            ->name('detalles.update');
+
+        Route::delete('/detalles/{detalle}', [CompraDetalleController::class, 'destroy'])
+            ->name('detalles.destroy');
+    });
 });

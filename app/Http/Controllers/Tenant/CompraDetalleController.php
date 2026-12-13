@@ -1,0 +1,110 @@
+<?php
+
+namespace App\Http\Controllers\Tenant;
+
+use App\Http\Controllers\Controller;
+use App\Models\Compra;
+use App\Models\CompraDetalle;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+
+class CompraDetalleController extends Controller
+{
+    public function store(Request $request, Compra $compra)
+    {
+        $validated = $request->validate([
+            'producto_id' => 'required|exists:productos,id',
+            'cantidad' => 'required|numeric|gt:0',
+            'precio_unitario' => 'required|numeric|min:0',
+            'descuento' => 'nullable|numeric|min:0',
+        ]);
+
+        if (!$compra->estado) {
+            return back()->with('error', 'La compra está anulada.');
+        }
+
+        DB::transaction(function () use ($validated, $compra) {
+
+            $cantidad = $validated['cantidad'];
+            $precio = $validated['precio_unitario'];
+            $descuento = $validated['descuento'] ?? 0;
+
+            $subtotal = ($cantidad * $precio) - $descuento;
+
+            $compra->detalles()->create([
+                'producto_id' => $validated['producto_id'],
+                'cantidad' => $cantidad,
+                'precio_unitario' => $precio,
+                'descuento' => $descuento,
+                'subtotal' => $subtotal,
+            ]);
+
+            $this->actualizarTotal($compra);
+        });
+
+        return back()->with('success', 'Producto agregado correctamente.');
+    }
+
+    public function update(Request $request, Compra $compra, CompraDetalle $detalle)
+    {
+        $validated = $request->validate([
+            'cantidad' => 'required|numeric|gt:0',
+            'precio_unitario' => 'required|numeric|min:0',
+            'descuento' => 'nullable|numeric|min:0',
+        ]);
+
+        if (!$compra->estado) {
+            return back()->with('error', 'La compra está anulada.');
+        }
+
+        $detalle = $compra->detalles()->findOrFail($detalle->id);
+
+        DB::transaction(function () use ($validated, $compra, $detalle) {
+
+            $cantidad = $validated['cantidad'];
+            $precio = $validated['precio_unitario'];
+            $descuento = $validated['descuento'] ?? 0;
+
+            $subtotal = ($cantidad * $precio) - $descuento;
+
+            $detalle->update([
+                'cantidad' => $cantidad,
+                'precio_unitario' => $precio,
+                'descuento' => $descuento,
+                'subtotal' => $subtotal,
+            ]);
+
+            $this->actualizarTotal($compra);
+        });
+
+        return back()->with('success', 'Detalle actualizado correctamente.');
+    }
+
+    public function destroy(Compra $compra, CompraDetalle $detalle)
+    {
+        if (!$compra->estado) {
+            return back()->with('error', 'La compra está anulada.');
+        }
+
+        $detalle = $compra->detalles()->findOrFail($detalle->id);
+
+        DB::transaction(function () use ($compra, $detalle) {
+
+            $detalle->delete();
+
+            $this->actualizarTotal($compra);
+        });
+
+        return back()->with('success', 'Detalle eliminado correctamente.');
+    }
+
+    private function actualizarTotal(Compra $compra)
+    {
+        $subtotal = $compra->detalles()->sum('subtotal');
+
+        $compra->update([
+            'subtotal' => $subtotal,
+            'total' => $subtotal - $compra->descuento + $compra->impuestos,
+        ]);
+    }
+}

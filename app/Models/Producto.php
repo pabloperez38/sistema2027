@@ -32,4 +32,8 @@ class Producto extends Model
     {
         return $this->belongsToMany(Proveedor::class);
     }
+    public function compraDetalles()
+    {
+        return $this->hasMany(CompraDetalle::class);
+    }
 }

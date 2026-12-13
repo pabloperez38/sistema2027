@@ -148,11 +148,11 @@
                             </ul>
                         </li>
 
-                        <!-- Pedidos y Ventas -->
-                        <li class="menu-item {{ request()->routeIs('pedidos.*') ? 'active' : '' }}">
-                            <a href="#" class="menu-link">
+                        <!-- Compras-->
+                        <li class="menu-item {{ request()->routeIs('compras.*') ? 'active' : '' }}">
+                            <a href="{{ url('/compras') }}" class="menu-link">
                                 <i class="menu-icon tf-icons bx bx-shopping-bag"></i>
-                                <div data-i18n="Pedidos">Pedidos y Ventas</div>
+                                <div data-i18n="compras">Compras</div>
 
                             </a>
                         </li>
