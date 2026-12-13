@@ -1,0 +1,361 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Tenant;
+use App\Models\User;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\Rule;
+use App\Models\Plan;
+
+class TenantController extends Controller
+{
+    /**
+     * Display a listing of the resource.
+     */
+    public function index()
+    {
+        $tenants = Tenant::with(['domains', 'plan'])
+            ->latest()
+            ->get();
+
+        $planes = Plan::where('activo', true)
+            ->orderBy('precio')
+            ->get();
+
+        return view('admin.tenants.index', compact('tenants', 'planes'));
+    }
+
+    /**
+     * Show the form for creating a new resource.
+     */
+    public function create()
+    {
+        $planes = Plan::where('activo', true)
+            ->orderBy('precio')
+            ->get();
+
+        return view('admin.tenants.create', compact('planes'));
+    }
+
+    /**
+     * Store a newly created resource in storage.
+     */
+
+
+    public function store(Request $request)
+    {
+        $request->validate([
+            'name' => 'required|string|max:255',
+
+            'subdomain' => [
+                'required',
+                'string',
+                'min:3',
+                'max:50',
+                'unique:tenants,id',
+                'regex:/^[a-zA-Z0-9-]+$/',
+                Rule::notIn([
+                    'www',
+                    'admin',
+                    'api',
+                    'mail',
+                    'ftp',
+                    'cpanel',
+                    'webmail',
+                    'autodiscover',
+                    'autoconfig',
+                ]),
+            ],
+
+            'plan_id' => [
+                'required',
+                Rule::exists('planes', 'id')->where('activo', 1),
+            ],
+
+            'dias_suscripcion' => 'required|integer|min:1',
+
+            'owner_name' => 'required|string|max:255',
+            'email' => 'required|email|max:255',
+            'password' => 'required|string|min:8|confirmed',
+
+        ], [
+            'subdomain.regex' => 'El subdominio solo puede contener letras, números y guiones.',
+            'subdomain.not_in' => 'El subdominio está reservado y no se puede utilizar.',
+            'subdomain.unique' => 'El subdominio ya está en uso. Por favor, elegí otro.',
+            'plan_id.required' => 'Debés seleccionar un plan.',
+            'plan_id.exists' => 'El plan seleccionado no existe o está inactivo.',
+            'dias_suscripcion.required' => 'Debés indicar los días de suscripción.',
+        ]);
+
+        // Fechas de suscripción
+        $fechaInicio = now();
+
+        $fechaFin = $fechaInicio->copy()->addDays(
+            (int) $request->dias_suscripcion
+        );
+
+        // 1. Crear el tenant con sus datos
+        $tenant = Tenant::create([
+            'id' => strtolower($request->subdomain),
+            'name' => $request->name,
+            'plan_id' => $request->plan_id,
+            'estado_suscripcion' => 'activa',
+            'fecha_inicio_suscripcion' => $fechaInicio->toDateString(),
+            'fecha_fin_suscripcion' => $fechaFin->toDateString(),
+        ]);
+
+        // 2. Guardar también los datos dentro del JSON
+        $datos = $tenant->data ?? [];
+
+        $tenant->data = array_merge($datos, [
+            'name' => $request->name,
+            'plan_id' => (int) $request->plan_id,
+            'estado_suscripcion' => 'activa',
+            'fecha_inicio_suscripcion' => $fechaInicio->toDateString(),
+            'fecha_fin_suscripcion' => $fechaFin->toDateString(),
+        ]);
+
+        $tenant->save();
+
+        // 3. Crear el dominio
+        $centralDomain = env('CENTRAL_DOMAIN', 'sistemadeventas.test');
+
+        $tenant->domains()->create([
+            'domain' => strtolower($request->subdomain) . '.' . $centralDomain,
+        ]);
+
+        // 4. Crear el administrador del tenant
+        $tenant->run(function () use ($request) {
+            User::create([
+                'name' => $request->owner_name,
+                'email' => $request->email,
+                'password' => Hash::make($request->password),
+            ]);
+        });
+
+        return redirect()->route('admin.tenants.index')->with(
+            'swal',
+            [
+                'icon' => 'success',
+                'title' => '¡Éxito!',
+                'text' => 'La tienda ' . $request->name . ' se creó correctamente.',
+            ]
+        );
+    }
+
+    public function checkSubdomain(Request $request)
+    {
+        $subdomain = strtolower(trim($request->query('subdomain', '')));
+
+        if (empty($subdomain)) {
+            return response()->json([
+                'status' => 'empty',
+                'message' => 'Solo letras minúsculas, números y guiones.',
+            ]);
+        }
+
+        if (strlen($subdomain) < 3) {
+            return response()->json([
+                'status' => 'invalid',
+                'message' => 'El subdominio debe tener al menos 3 caracteres.',
+            ]);
+        }
+
+        if (!preg_match('/^[a-z0-9-]+$/', $subdomain)) {
+            return response()->json([
+                'status' => 'invalid',
+                'message' => 'Solo se permiten letras minúsculas, números y guiones (sin espacios).',
+            ]);
+        }
+
+        $reserved = [
+            'admin',
+            'api',
+            'www',
+            'mail',
+            'root',
+            'superadmin',
+            'app',
+            'dashboard',
+            'login',
+            'register'
+        ];
+
+        if (in_array($subdomain, $reserved)) {
+            return response()->json([
+                'status' => 'reserved',
+                'message' => 'Este subdominio es una palabra reservada del sistema.',
+            ]);
+        }
+
+        $exists = Tenant::where('id', $subdomain)->exists();
+
+        if ($exists) {
+            return response()->json([
+                'status' => 'taken',
+                'message' => "El subdominio '{$subdomain}' ya está ocupado.",
+            ]);
+        }
+
+        return response()->json([
+            'status' => 'available',
+            'message' => '¡El subdominio está disponible!',
+        ]);
+    }
+
+
+    /**
+     * Display the specified resource.
+     */
+    public function show(string $id)
+    {
+        //
+    }
+
+    /**
+     * Show the form for editing the specified resource.
+     */
+    public function edit(Tenant $tenant)
+    {
+        $tenant->load('domains');
+
+        $planes = Plan::where('activo', true)
+            ->orderBy('precio')
+            ->get();
+
+        $adminUser = $tenant->run(function () {
+            return User::first();
+        });
+        return view('admin.tenants.edit', compact('tenant', 'adminUser', 'planes'));
+    }
+
+
+    /**
+     * Update the specified resource in storage.
+     */
+    public function update(Request $request, Tenant $tenant)
+    {
+        $request->validate([
+            'name' => 'required|string|max:255',
+
+            'plan_id' => [
+                'required',
+                Rule::exists('planes', 'id')->where('activo', 1),
+            ],
+
+            'owner_name' => 'required|string|max:255',
+            'email' => 'required|email|max:255',
+            'password' => 'nullable|string|min:8|confirmed',
+        ], [
+            'plan_id.required' => 'Debés seleccionar un plan.',
+            'plan_id.exists' => 'El plan seleccionado no existe o está inactivo.',
+        ]);
+
+        // 1. Actualizar el tenant sin modificar su ID ni su dominio
+        $tenant->update([
+            'name' => $request->name,
+            'plan_id' => $request->plan_id,
+        ]);
+
+        // 2. Actualizar el usuario administrador
+        $tenant->run(function () use ($request) {
+
+            $user = User::first();
+
+            if ($user) {
+                $user->update([
+                    'name' => $request->owner_name,
+                    'email' => $request->email,
+                ]);
+
+                // Actualizar contraseña solamente si se ingresó una
+                if ($request->filled('password')) {
+                    $user->update([
+                        'password' => Hash::make($request->password),
+                    ]);
+                }
+            }
+        });
+
+        return redirect()->route('admin.tenants.index')->with(
+            'swal',
+            [
+                'icon' => 'success',
+                'title' => '¡Éxito!',
+                'text' => 'La tienda ' . $request->name . ' se actualizó correctamente.',
+            ]
+        );
+    }
+
+    public function renovar(Request $request, Tenant $tenant)
+    {
+        $request->validate([
+            'plan_id' => [
+                'required',
+                Rule::exists('planes', 'id')->where('activo', 1),
+            ],
+            'meses' => 'required|integer|in:1,3,6,12',
+        ], [
+            'plan_id.required' => 'Debés seleccionar un plan.',
+            'plan_id.exists' => 'El plan seleccionado no existe o está inactivo.',
+            'meses.required' => 'Debés seleccionar el período de renovación.',
+            'meses.in' => 'El período de renovación seleccionado no es válido.',
+        ]);
+
+        // Obtener la fecha de vencimiento actual.
+        $hoy = now()->startOfDay();
+
+        $vencimientoActual = $tenant->fecha_fin_suscripcion
+            ? \Carbon\Carbon::parse($tenant->fecha_fin_suscripcion)->startOfDay()
+            : $hoy;
+
+        // Si todavía está vigente, extender desde su vencimiento.
+        // Si venció, comenzar desde hoy.
+        $fechaBase = $vencimientoActual->greaterThan($hoy)
+            ? $vencimientoActual
+            : $hoy;
+
+        $nuevaFechaFin = $fechaBase->copy()->addMonthsNoOverflow(
+            (int) $request->meses
+        );
+
+        // Actualizar sin modificar la fecha de inicio original.
+        $tenant->update([
+            'plan_id' => $request->plan_id,
+            'estado_suscripcion' => 'activa',
+            'fecha_fin_suscripcion' => $nuevaFechaFin->toDateString(),
+        ]);
+
+        return redirect()->route('admin.tenants.index')->with('swal', [
+            'icon' => 'success',
+            'title' => '¡Suscripción renovada!',
+            'text' => 'La tienda ' . $tenant->name .
+                ' fue renovada hasta el ' . $nuevaFechaFin->format('d/m/Y') . '.',
+        ]);
+    }
+    /**
+     * Remove the specified resource from storage.
+     */
+    public function destroy(string $id)
+    {
+        // 1. Buscar el tenant
+        $tenant = Tenant::findOrFail($id);
+
+        $name = $tenant->name;
+
+        // 2. Eliminar el tenant
+        // Stancl elimina también su base de datos y dominios asociados
+        $tenant->delete();
+
+        return redirect()->route('admin.tenants.index')->with(
+            'swal',
+            [
+                'icon' => 'success',
+                'title' => '¡Éxito!',
+                'text' => 'La tienda ' . $name . ' se eliminó correctamente.',
+            ]
+        );
+    }
+}

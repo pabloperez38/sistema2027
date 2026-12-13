@@ -1,0 +1,61 @@
+<?php
+
+declare(strict_types=1);
+
+use Illuminate\Support\Facades\Route;
+use Stancl\Tenancy\Middleware\InitializeTenancyByDomain;
+use Stancl\Tenancy\Middleware\PreventAccessFromCentralDomains;
+use App\Http\Controllers\Tenant\ActualizacionPrecioController;
+
+/*
+|--------------------------------------------------------------------------
+| Tenant Routes
+|--------------------------------------------------------------------------
+|
+| Here you can register the tenant routes for your application.
+| These routes are loaded by the TenantRouteServiceProvider.
+|
+| Feel free to customize them however you want. Good luck!
+|
+*/
+
+Route::middleware([
+    'web',
+    InitializeTenancyByDomain::class,
+    PreventAccessFromCentralDomains::class,
+])->group(function () {
+    Route::get('/', function () {
+        return view('welcome');
+    });
+
+    Route::get('/dashboard', function () {
+        return view('dashboard');
+    })->middleware(['auth', 'verified'])->name('dashboard');
+
+    require __DIR__ . '/auth.php';
+
+    Route::get('/ajustes', [App\Http\Controllers\Tenant\AjusteController::class, 'index'])->name('ajustes.index')->middleware(['auth', 'verified']);
+    Route::post('/ajustes', [App\Http\Controllers\Tenant\AjusteController::class, 'store'])->name('ajustes.store')->middleware(['auth', 'verified']);
+
+    //Categorias
+    Route::resource('/categorias', App\Http\Controllers\Tenant\CategoriaController::class)->middleware(['auth', 'verified']);
+
+    //Productos
+    Route::resource('/productos', App\Http\Controllers\Tenant\ProductoController::class)->middleware(['auth', 'verified']);
+
+    //Proveedores
+    Route::resource('/proveedores', App\Http\Controllers\Tenant\ProveedorController::class)->parameters(['proveedores' => 'proveedor'])->middleware(['auth', 'verified']);
+
+    //Clientes
+    Route::resource('/clientes', App\Http\Controllers\Tenant\ClienteController::class)->middleware(['auth', 'verified']);
+
+    //Actualización de Precios
+    Route::get('/actualizacion-precios', [ActualizacionPrecioController::class, 'index'])
+        ->name('actualizacion-precios.index')->middleware(['auth', 'verified']);
+
+    Route::post('/actualizacion-precios/previsualizar', [ActualizacionPrecioController::class, 'previsualizar'])
+        ->name('actualizacion-precios.previsualizar')->middleware(['auth', 'verified']);
+
+    Route::post('/actualizacion-precios/actualizar', [ActualizacionPrecioController::class, 'actualizar'])
+        ->name('actualizacion-precios.actualizar')->middleware(['auth', 'verified']);
+});
