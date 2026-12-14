@@ -2,14 +2,20 @@
 
 declare(strict_types=1);
 
+use App\Http\Controllers\Tenant\ActualizacionPrecioController;
+use App\Http\Controllers\Tenant\AjusteController;
+use App\Http\Controllers\Tenant\CajaController;
+use App\Http\Controllers\Tenant\CategoriaController;
+use App\Http\Controllers\Tenant\ClienteController;
+use App\Http\Controllers\Tenant\CompraController;
+use App\Http\Controllers\Tenant\CompraDetalleController;
+use App\Http\Controllers\Tenant\ProductoController;
+use App\Http\Controllers\Tenant\ProveedorController;
+use App\Http\Controllers\Tenant\VentaController;
 use Illuminate\Support\Facades\Route;
 use Stancl\Tenancy\Middleware\InitializeTenancyByDomain;
 use Stancl\Tenancy\Middleware\PreventAccessFromCentralDomains;
-use App\Http\Controllers\Tenant\ActualizacionPrecioController;
-use App\Http\Controllers\Tenant\CompraController;
-use App\Http\Controllers\Tenant\CompraDetalleController;
-use App\Http\Controllers\Tenant\CajaController;
-use App\Http\Controllers\Tenant\VentaController;
+
 /*
 |--------------------------------------------------------------------------
 | Tenant Routes
@@ -35,24 +41,24 @@ Route::middleware([
         return view('dashboard');
     })->middleware(['auth', 'verified'])->name('dashboard');
 
-    require __DIR__ . '/auth.php';
+    require __DIR__.'/auth.php';
 
-    Route::get('/ajustes', [App\Http\Controllers\Tenant\AjusteController::class, 'index'])->name('ajustes.index')->middleware(['auth', 'verified']);
-    Route::post('/ajustes', [App\Http\Controllers\Tenant\AjusteController::class, 'store'])->name('ajustes.store')->middleware(['auth', 'verified']);
+    Route::get('/ajustes', [AjusteController::class, 'index'])->name('ajustes.index')->middleware(['auth', 'verified']);
+    Route::post('/ajustes', [AjusteController::class, 'store'])->name('ajustes.store')->middleware(['auth', 'verified']);
 
-    //Categorias
-    Route::resource('/categorias', App\Http\Controllers\Tenant\CategoriaController::class)->middleware(['auth', 'verified']);
+    // Categorias
+    Route::resource('/categorias', CategoriaController::class)->middleware(['auth', 'verified']);
 
-    //Productos
-    Route::resource('/productos', App\Http\Controllers\Tenant\ProductoController::class)->middleware(['auth', 'verified']);
+    // Productos
+    Route::resource('/productos', ProductoController::class)->middleware(['auth', 'verified']);
 
-    //Proveedores
-    Route::resource('/proveedores', App\Http\Controllers\Tenant\ProveedorController::class)->parameters(['proveedores' => 'proveedor'])->middleware(['auth', 'verified']);
+    // Proveedores
+    Route::resource('/proveedores', ProveedorController::class)->parameters(['proveedores' => 'proveedor'])->middleware(['auth', 'verified']);
 
-    //Clientes
-    Route::resource('/clientes', App\Http\Controllers\Tenant\ClienteController::class)->middleware(['auth', 'verified']);
+    // Clientes
+    Route::resource('/clientes', ClienteController::class)->middleware(['auth', 'verified']);
 
-    //Actualización de Precios
+    // Actualización de Precios
     Route::get('/actualizacion-precios', [ActualizacionPrecioController::class, 'index'])
         ->name('actualizacion-precios.index')->middleware(['auth', 'verified']);
 
@@ -63,24 +69,28 @@ Route::middleware([
         ->name('actualizacion-precios.actualizar')->middleware(['auth', 'verified']);
 
     // Compras
-    Route::resource('/compras', CompraController::class);
+    Route::resource('/compras', CompraController::class)->middleware(['auth', 'verified']);
 
-    Route::prefix('compras/{compra}')->name('compras.')->group(function () {
+    Route::prefix('compras/{compra}')
+        ->name('compras.')
+        ->middleware(['auth', 'verified'])
+        ->group(function () {
 
-        Route::post('/detalles', [CompraDetalleController::class, 'store'])
-            ->name('detalles.store');
+            Route::post('/detalles', [CompraDetalleController::class, 'store'])
+                ->name('detalles.store');
 
-        Route::put('/detalles/{detalle}', [CompraDetalleController::class, 'update'])
-            ->name('detalles.update');
+            Route::put('/detalles/{detalle}', [CompraDetalleController::class, 'update'])
+                ->name('detalles.update');
 
-        Route::delete('/detalles/{detalle}', [CompraDetalleController::class, 'destroy'])
-            ->name('detalles.destroy');
-    });
+            Route::delete('/detalles/{detalle}', [CompraDetalleController::class, 'destroy'])
+                ->name('detalles.destroy');
+        });
 
-    //Cajas
+    // Cajas
 
     Route::prefix('caja')
         ->name('caja.')
+        ->middleware(['auth', 'verified'])
         ->controller(CajaController::class)
         ->group(function () {
 
@@ -99,9 +109,10 @@ Route::middleware([
             Route::get('/movimientos/{apertura}', 'movimientos')->name('movimientos');
         });
 
-    //Rutas para ventas
+    // Rutas para ventas
     Route::prefix('ventas')
         ->name('ventas.')
+        ->middleware(['auth', 'verified'])
         ->controller(VentaController::class)
         ->group(function () {
 

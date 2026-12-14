@@ -1,241 +1,174 @@
 # Sistema de Ventas
 
-Sistema web multitenant para administrar negocios independientes desde una sola aplicación Laravel. Cada tienda se identifica por un subdominio y utiliza su propia base de datos.
+Aplicación web Laravel para administrar tiendas independientes desde una plataforma central. Cada tienda (tenant) se identifica por su dominio y utiliza una base de datos propia.
 
 ## Funcionalidades
 
-- Administración central de tiendas o tenants.
-- Creación, edición y eliminación de tenants.
-- Generación automática del dominio `<subdominio>.<dominio-central>`.
-- Base de datos aislada para cada tenant.
-- Registro, inicio de sesión y recuperación de contraseña.
-- Perfil de usuario y verificación de correo.
-- Ajustes comerciales por tenant:
-  - Nombre, teléfono, dirección y correo.
-  - Descripción del negocio.
-  - Logo almacenado en disco público.
-- Gestión de categorías con estado activo/inactivo.
-- Gestión de productos:
-  - Código, nombre y slug.
-  - Categoría y proveedor.
-  - Precios de compra y venta.
-  - Stock y estado.
-- Gestión de proveedores.
-- Datos iniciales de categorías y productos para tenants.
+### Administración central
+
+- Alta, edición, consulta y eliminación de tiendas.
+- Creación del subdominio y de la base de datos de cada tienda.
+- Gestión de planes con precio, periodicidad, límites de productos y categorías y características comerciales.
+- Asignación y renovación de suscripciones.
+
+### Operación de cada tienda
+
+- Inicio de sesión, registro, recuperación de contraseña, verificación de correo y perfil.
+- Ajustes del negocio.
+- Categorías, productos, proveedores y clientes.
+- Compras y gestión de sus detalles.
+- Caja: apertura, cierre, movimientos e historial.
+- Ventas: registro, edición, confirmación, anulación y registro de pagos.
+- Cobro de saldos de clientes y actualización masiva de precios.
 
 ## Arquitectura
 
-La aplicación usa dos tipos de rutas y bases de datos:
+- **Aplicación central:** sus rutas se definen en `routes/web.php`. Administra tiendas y planes.
+- **Aplicación tenant:** sus rutas se definen en `routes/tenant.php`. Stancl Tenancy identifica la tienda por dominio e inicializa su contexto.
+- **Aislamiento:** cada tenant tiene su propia base de datos. Tenancy también configura el contexto de caché, archivos y colas.
+- **Creación de tenants:** el evento de creación crea la base, ejecuta las migraciones de `database/migrations/tenant` y ejecuta `DatabaseSeeder`.
+- **Suscripciones:** el sistema guarda plan, estado y fechas de vigencia. Los límites de productos y categorías se configuran desde los planes.
 
-- **Dominio central:** administra todos los tenants desde rutas como `/admin/tenants`.
-- **Dominio de tenant:** identifica la tienda por el subdominio y ejecuta la operación sobre su propia base de datos.
+## Tecnologías y requisitos
 
-El paquete `stancl/tenancy` configura automáticamente las bases de datos, cachés, archivos y colas de cada tenant.
+- PHP 8.3 o superior y Composer.
+- Laravel 13.
+- Node.js y npm para compilar los recursos de frontend.
+- Base de datos compatible con el driver configurado. La configuración de tenancy incluye SQLite, MySQL/MariaDB y PostgreSQL.
+- Para desarrollo con subdominios, un dominio local o virtual host que resuelva tanto el dominio central como sus subdominios.
 
-## Tecnologías
-
-- PHP 8.4
-- Laravel 13
-- Stancl Tenancy 3
-- Laravel Breeze
-- Blade
-- Tailwind CSS
-- Alpine.js
-- Vite
-- Pest y PHPUnit
-- MySQL o SQLite según la configuración de `DB_CONNECTION`
-
-## Requisitos
-
-- PHP 8.3 o superior
-- Composer
-- Node.js y npm
-- Una base de datos central compatible
-- Extensiones PHP habituales de Laravel
-- Para subdominios locales en Windows, WAMP con Apache configurado como virtual host o un servidor que respete `CENTRAL_DOMAIN`
+Paquetes principales: Stancl Tenancy 3, Laravel Breeze, Blade, Tailwind CSS, Alpine.js, Vite y Pest.
 
 ## Instalación local
 
-1. Instalar dependencias PHP:
+Desde PowerShell, en la raíz del proyecto:
 
-```powershell
-composer install
-```
+1. Instalar dependencias:
 
-2. Crear el archivo de entorno:
+   ```powershell
+   composer install
+   npm install
+   ```
 
-```powershell
-Copy-Item .env.example .env
-php artisan key:generate
-```
+2. Crear la configuración local y la clave:
 
-3. Configurar el dominio central y la base central en `.env`:
+   ```powershell
+   Copy-Item .env.example .env
+   php artisan key:generate
+   ```
 
-```dotenv
-APP_URL=http://sistemadeventas.localhost
-CENTRAL_DOMAIN=sistemadeventas.localhost
+3. Configurar `.env`. El dominio central debe ser el mismo para `APP_URL`, `CENTRAL_DOMAIN` y los dominios locales:
 
-DB_CONNECTION=mysql
-DB_HOST=127.0.0.1
-DB_PORT=3306
-DB_DATABASE=sistemadeventas
-DB_USERNAME=root
-DB_PASSWORD=
-```
+   ```dotenv
+   APP_URL=http://sistemadeventas.localhost
+   CENTRAL_DOMAIN=sistemadeventas.localhost
+   ```
 
-Para SQLite, ajustar `DB_CONNECTION=sqlite` y crear la base si todavía no existe:
+   Para MySQL/MariaDB, configurar también la conexión central:
 
-```powershell
-New-Item database\database.sqlite -ItemType File
-```
+   ```dotenv
+   DB_CONNECTION=mysql
+   DB_HOST=127.0.0.1
+   DB_PORT=3306
+   DB_DATABASE=sistemadeventas
+   DB_USERNAME=root
+   DB_PASSWORD=
+   ```
 
-4. Ejecutar las migraciones centrales:
+   La configuración de ejemplo usa SQLite. Si se mantiene, crear el archivo local antes de migrar, si todavía no existe:
 
-```powershell
-php artisan migrate
-```
+   ```powershell
+   if (-not (Test-Path 'database\database.sqlite')) {
+       New-Item 'database\database.sqlite' -ItemType File
+   }
+   ```
 
-5. Instalar dependencias y assets:
+4. Crear las tablas centrales:
 
-```powershell
-npm install
-npm run build
-```
+   ```powershell
+   php artisan migrate
+   ```
 
-6. Crear el enlace de almacenamiento público:
+5. Compilar los recursos y crear el enlace de almacenamiento público:
 
-```powershell
-php artisan storage:link
-```
+   ```powershell
+   npm run build
+   php artisan storage:link
+   ```
 
-7. Iniciar la aplicación:
+6. Iniciar Laravel y Vite en terminales separadas:
 
-```powershell
-composer run dev
-```
+   ```powershell
+   php artisan serve
+   npm run dev
+   ```
 
-También puede ejecutarse con:
+   Si se usa WAMP/Apache, configurar el virtual host para que apunte al directorio `public` y resolver el dominio central y los subdominios de tenants.
 
-```powershell
-php artisan serve
-npm run dev
-```
+## Acceso y rutas
 
-## Configuración de tenants
+Con el ejemplo anterior:
 
-Cada tenant se crea desde la sección central de administración:
+- Inicio central: `http://sistemadeventas.localhost`
+- Panel central: `http://sistemadeventas.localhost/dashboard`
+- Tiendas: `http://<subdominio>.sistemadeventas.localhost`
+- Panel de una tienda: `http://<subdominio>.sistemadeventas.localhost/dashboard`
 
-```text
-http://<CENTRAL_DOMAIN>/admin/tenants
-```
+Rutas centrales principales:
 
-Al crear una tienda se solicita:
+- `/admin/tenants`: administración de tiendas.
+- `/admin/planes`: administración de planes.
+- `/tenants/check-subdomain`: comprobación de disponibilidad del subdominio.
 
-- Nombre comercial.
-- Subdominio.
-- Nombre del propietario.
-- Correo del propietario.
-- Contraseña.
-
-Stancl Tenancy crea el dominio y puede migrar automáticamente la base de datos del tenant.
-
-### Migraciones de tenant
-
-Las migraciones específicas se encuentran en `database/migrations/tenant`.
-
-Ejecutar migraciones en todos los tenants:
-
-```powershell
-php artisan tenants:migrate
-```
-
-Ejecutar migraciones en un tenant específico:
-
-```powershell
-php artisan tenants:migrate --tenants=<tenant-id>
-```
-
-Cargar los datos iniciales de un tenant:
-
-```powershell
-php artisan tenants:seed --tenants=<tenant-id>
-```
-
-El seeder de tenant crea categorías predeterminadas y genera productos de ejemplo.
-
-## Accesos
-
-- Dominio central: `http://<CENTRAL_DOMAIN>`
-- Panel central: `http://<CENTRAL_DOMAIN>/dashboard`
-- Administración de tenants: `http://<CENTRAL_DOMAIN>/admin/tenants`
-- Tienda tenant: `http://<subdominio>.<CENTRAL_DOMAIN>`
-- Panel de tenant: `http://<subdominio>.<CENTRAL_DOMAIN>/dashboard`
-
-Dentro de un tenant están disponibles:
+Rutas de negocio dentro de cada tenant:
 
 - `/ajustes`
 - `/categorias`
 - `/productos`
 - `/proveedores`
+- `/clientes`
+- `/compras`
+- `/caja`
+- `/ventas`
+- `/actualizacion-precios`
 
-## Principales rutas
+Las rutas de autenticación se comparten entre los dominios central y tenant. El acceso a cada dominio depende de la configuración DNS/virtual host y de `CENTRAL_DOMAIN`.
 
-Las rutas centrales se encuentran en `routes/web.php` y las rutas de negocio en `routes/tenant.php`.
+## Tiendas, migraciones y datos iniciales
 
-Módulos centrales:
+Una tienda se crea desde `/admin/tenants`. Se solicitan el nombre comercial, subdominio, plan, duración de suscripción y los datos de su usuario propietario. Al crearla, la aplicación crea su base de datos, aplica las migraciones tenant, ejecuta el seeder configurado y crea el usuario propietario.
 
-- `GET /admin/tenants`
-- `POST /admin/tenants`
-- `GET /admin/tenants/{tenant}/edit`
-- `PUT /admin/tenants/{tenant}`
-- `DELETE /admin/tenants/{tenant}`
-- `GET /tenants/check-subdomain`
+Ejecutar o actualizar migraciones en todos los tenants:
 
-Módulos de tenant:
-
-- Ajustes: `ajustes.index`, `ajustes.store`
-- Categorías: recurso `/categorias`
-- Productos: recurso `/productos`
-- Proveedores: recurso `/proveedores`
-
-## Base de datos
-
-### Datos centrales
-
-Las migraciones centrales crean:
-
-- Usuarios centrales.
-- Caché y trabajos.
-- Tenants.
-- Dominios asociados.
-
-### Datos de cada tenant
-
-Las migraciones de tenant crean:
-
-- Usuarios del tenant.
-- Ajustes del negocio.
-- Categorías.
-- Productos.
-- Proveedores.
-- Relación entre productos y proveedores.
-
-Las bases de datos dinámicas usan el prefijo configurado en `config/tenancy.php`:
-
-```text
-sistemadeventas_<tenant-id>
+```powershell
+php artisan tenants:migrate
 ```
+
+Limitar la migración a un tenant:
+
+```powershell
+php artisan tenants:migrate --tenants=<tenant-id>
+```
+
+Ejecutar el seeder configurado para un tenant:
+
+```powershell
+php artisan tenants:seed --tenants=<tenant-id>
+```
+
+El seeder configurado por defecto ejecuta `DatabaseSeeder`, que crea el cliente **Consumidor Final**. Existe también `TenantDatabaseSeeder` para datos de demostración, pero no es el seeder predeterminado: elimina las categorías y productos existentes antes de regenerarlos y contiene una instrucción específica de MySQL. No ejecutarlo sobre datos que se quieran conservar.
+
+Las bases de datos tenant usan el prefijo `sistemadeventas_` seguido del identificador del tenant, según `config/tenancy.php`.
 
 ## Estructura principal
 
 ```text
 app/
-├── Http/
-│   ├── Controllers/
-│   │   ├── Auth/
-│   │   ├── Tenant/
-│   │   └── TenantController.php
-│   └── Requests/
+├── Http/Controllers/
+│   ├── Auth/
+│   ├── Tenant/
+│   ├── PlanController.php
+│   └── TenantController.php
 ├── Models/
 └── Providers/
 
@@ -245,12 +178,9 @@ database/
 ├── seeders/
 └── factories/
 
-resources/
-├── views/
-│   ├── admin/
-│   └── tenant/
-├── css/
-└── js/
+resources/views/
+├── admin/
+└── tenant/
 
 routes/
 ├── web.php
@@ -258,45 +188,30 @@ routes/
 └── auth.php
 ```
 
-## Pruebas
+## Pruebas y comandos útiles
 
-Ejecutar todas las pruebas:
+Ejecutar las pruebas:
 
 ```powershell
 php artisan test
 ```
 
-Ejecutar una prueba específica:
-
-```powershell
-php artisan test --filter=NombreDeLaPrueba
-```
-
-## Calidad y formato
-
-Laravel Pint puede formatear los archivos PHP modificados:
-
-```powershell
-vendor/bin/pint --dirty --format agent
-```
-
-## Comandos útiles
+Consultar rutas, tenants y migraciones:
 
 ```powershell
 php artisan route:list
-php artisan migrate:status
 php artisan tenants:list
-php artisan optimize:clear
-php artisan storage:link
-npm run build
-composer run dev
+php artisan migrate:status
 ```
 
-## Desarrollo con Laravel Boost
-
-El proyecto incluye Laravel Boost para asistencia de desarrollo con IA.
+Limpiar cachés de Laravel:
 
 ```powershell
-composer require laravel/boost --dev
-php artisan boost:install
+php artisan optimize:clear
+```
+
+Compilar los recursos para producción:
+
+```powershell
+npm run build
 ```
