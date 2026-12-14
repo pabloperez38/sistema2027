@@ -7,7 +7,7 @@
 
         <div class="card-header d-flex justify-content-between align-items-center py-3 flex-wrap gap-2">
             <h5 class="mb-0 fw-bold">
-                <i class="bx bx-cart-download me-2 text-primary"></i> Registro de Compras
+              Registro de Compras
             </h5>
 
             <a href="{{ url('/compras/create') }}" class="btn btn-primary">

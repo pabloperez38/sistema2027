@@ -9,6 +9,7 @@ use App\Http\Controllers\Tenant\ActualizacionPrecioController;
 use App\Http\Controllers\Tenant\CompraController;
 use App\Http\Controllers\Tenant\CompraDetalleController;
 use App\Http\Controllers\Tenant\CajaController;
+use App\Http\Controllers\Tenant\VentaController;
 /*
 |--------------------------------------------------------------------------
 | Tenant Routes
@@ -96,5 +97,34 @@ Route::middleware([
 
             // Movimientos de una apertura determinada
             Route::get('/movimientos/{apertura}', 'movimientos')->name('movimientos');
+        });
+
+    //Rutas para ventas
+    Route::prefix('ventas')
+        ->name('ventas.')
+        ->controller(VentaController::class)
+        ->group(function () {
+
+            Route::get('/', 'index')->name('index');
+
+            Route::get('/create', 'create')->name('create');
+
+            Route::post('/', 'store')->name('store');
+
+            Route::get('/{venta}', 'show')->name('show');
+
+            Route::get('/{venta}/edit', 'edit')->name('edit');
+
+            Route::put('/{venta}', 'update')->name('update');
+
+            Route::patch('/{venta}/confirmar', 'confirmar')->name('confirmar');
+
+            Route::patch('/{venta}/anular', 'anular')->name('anular');
+
+            Route::post('/{venta}/registrar-pago', 'registrarPagoVenta')
+                ->name('registrar-pago');
+
+            Route::post('/cliente/{cliente}/saldar-cuenta', 'saldarCuenta')
+                ->name('saldar-cuenta');
         });
 });

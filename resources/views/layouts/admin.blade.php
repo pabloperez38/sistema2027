@@ -156,6 +156,31 @@
 
                             </a>
                         </li>
+                        <li class="menu-item {{ request()->routeIs('ventas.*') ? 'active open' : '' }}">
+
+                            <a href="javascript:void(0);" class="menu-link menu-toggle">
+                                <i class="menu-icon tf-icons bx bx-cart"></i>
+                                <div>Ventas</div>
+                            </a>
+
+                            <ul class="menu-sub">
+
+                                <li class="menu-item {{ request()->routeIs('ventas.index') ? 'active' : '' }}">
+                                    <a href="{{ route('ventas.index') }}" class="menu-link">
+                                        <i class="menu-icon tf-icons bx bx-list-ul"></i>
+                                        <div>Lista de ventas</div>
+                                    </a>
+                                </li>
+
+                                <li class="menu-item {{ request()->routeIs('ventas.create') ? 'active' : '' }}">
+                                    <a href="{{ route('ventas.create') }}" class="menu-link">
+                                        <i class="menu-icon tf-icons bx bx-plus-circle"></i>
+                                        <div>Nueva venta</div>
+                                    </a>
+                                </li>
+
+                            </ul>
+                        </li>
                         <li class="menu-item {{ request()->routeIs('caja.*') ? 'active open' : '' }}">
 
                             <a href="javascript:void(0);" class="menu-link menu-toggle">

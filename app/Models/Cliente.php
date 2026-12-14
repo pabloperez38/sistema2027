@@ -10,5 +10,15 @@ class Cliente extends Model
         'nombre',
         'telefono',
         'direccion',
+        'es_consumidor_final',
     ];
+
+    protected $casts = [
+        'es_consumidor_final' => 'boolean',
+    ];
+
+    public function cobros()
+    {
+        return $this->hasMany(Cobro::class);
+    }
 }

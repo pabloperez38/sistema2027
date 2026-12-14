@@ -98,6 +98,41 @@
 
                 </div>
 
+                @php
+                    $ingresosEfectivo = $movimientos
+                        ->where('tipo', 'ingreso')
+                        ->where('medio_pago', 'efectivo')
+                        ->sum('monto');
+
+                    $egresosEfectivo = $movimientos
+                        ->where('tipo', 'egreso')
+                        ->where('medio_pago', 'efectivo')
+                        ->sum('monto');
+
+                    $efectivoEsperado = $apertura->monto_inicial + $ingresosEfectivo - $egresosEfectivo;
+                @endphp
+
+                <div class="card border-success bg-label-success mt-4">
+                    <div class="card-body d-flex justify-content-between align-items-center flex-wrap gap-3">
+
+                        <div>
+                            <h6 class="fw-bold mb-1">
+                                <i class="bx bx-money me-1"></i>
+                                Efectivo esperado en caja
+                            </h6>
+
+                            <small>
+                                Monto inicial + ingresos en efectivo - egresos en efectivo
+                            </small>
+                        </div>
+
+                        <h3 class="fw-bold mb-0">
+                            $ {{ number_format($efectivoEsperado, 2, ',', '.') }}
+                        </h3>
+
+                    </div>
+                </div>
+
                 <hr>
 
                 <h6 class="fw-bold mb-3">
@@ -261,109 +296,97 @@
 
     @endif
 
+    <div class="modal fade" id="modalMovimiento" tabindex="-1" aria-labelledby="modalMovimientoLabel"
+        aria-hidden="true">
 
-    {{-- HISTORIAL DE CAJAS --}}
-    <div class="card shadow-sm">
+        <div class="modal-dialog modal-dialog-centered">
 
-        <div class="card-header py-3">
-            <h5 class="mb-0 fw-bold">
-                <i class="bx bx-history me-2 text-primary"></i>
-                Historial de Aperturas y Cierres
-            </h5>
-        </div>
+            <div class="modal-content">
 
-             
-        <div class="modal fade" id="modalMovimiento" tabindex="-1" aria-labelledby="modalMovimientoLabel"
-            aria-hidden="true">
+                <form action="{{ route('caja.movimiento') }}" method="POST">
 
-            <div class="modal-dialog modal-dialog-centered">
+                    @csrf
 
-                <div class="modal-content">
+                    <input type="hidden" name="tipo" id="tipoMovimiento">
 
-                    <form action="{{ route('caja.movimiento') }}" method="POST">
+                    <div class="modal-header">
+                        <h5 class="modal-title" id="modalMovimientoLabel">
+                            Registrar movimiento
+                        </h5>
 
-                        @csrf
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar">
+                        </button>
+                    </div>
 
-                        <input type="hidden" name="tipo" id="tipoMovimiento">
+                    <div class="modal-body">
 
-                        <div class="modal-header">
-                            <h5 class="modal-title" id="modalMovimientoLabel">
-                                Registrar movimiento
-                            </h5>
+                        <div class="mb-3">
+                            <label class="form-label">Concepto</label>
 
-                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar">
-                            </button>
+                            <input type="text" name="concepto" class="form-control"
+                                placeholder="Ej. Pago de servicios" value="{{ old('concepto') }}" maxlength="255"
+                                required>
                         </div>
 
-                        <div class="modal-body">
+                        <div class="mb-3">
+                            <label class="form-label">Medio de pago</label>
 
-                            <div class="mb-3">
-                                <label class="form-label">Concepto</label>
+                            <select name="medio_pago" class="form-select" required>
+                                <option value="">Seleccionar medio de pago</option>
 
-                                <input type="text" name="concepto" class="form-control"
-                                    placeholder="Ej. Pago de servicios" value="{{ old('concepto') }}" maxlength="255"
-                                    required>
-                            </div>
+                                <option value="efectivo" {{ old('medio_pago') == 'efectivo' ? 'selected' : '' }}>
+                                    Efectivo
+                                </option>
 
-                            <div class="mb-3">
-                                <label class="form-label">Medio de pago</label>
+                                <option value="transferencia"
+                                    {{ old('medio_pago') == 'transferencia' ? 'selected' : '' }}>
+                                    Transferencia
+                                </option>
 
-                                <select name="medio_pago" class="form-select" required>
-                                    <option value="">Seleccionar medio de pago</option>
-
-                                    <option value="efectivo" {{ old('medio_pago') == 'efectivo' ? 'selected' : '' }}>
-                                        Efectivo
-                                    </option>
-
-                                    <option value="transferencia"
-                                        {{ old('medio_pago') == 'transferencia' ? 'selected' : '' }}>
-                                        Transferencia
-                                    </option>
-
-                                    <option value="tarjeta" {{ old('medio_pago') == 'tarjeta' ? 'selected' : '' }}>
-                                        Tarjeta
-                                    </option>
-                                </select>
-                            </div>
-
-                            <div class="mb-3">
-                                <label class="form-label">Importe</label>
-
-                                <div class="input-group">
-                                    <span class="input-group-text">$</span>
-
-                                    <input type="number" name="monto" class="form-control" placeholder="0.00"
-                                        min="0.01" step="0.01" value="{{ old('monto') }}" required>
-                                </div>
-                            </div>
-
-                            <div class="mb-3">
-                                <label class="form-label">Observaciones</label>
-
-                                <textarea name="observaciones" class="form-control" rows="3" placeholder="Observaciones opcionales">{{ old('observaciones') }}</textarea>
-                            </div>
-
+                                <option value="tarjeta" {{ old('medio_pago') == 'tarjeta' ? 'selected' : '' }}>
+                                    Tarjeta
+                                </option>
+                            </select>
                         </div>
 
-                        <div class="modal-footer">
+                        <div class="mb-3">
+                            <label class="form-label">Importe</label>
 
-                            <button type="button" class="btn btn-label-secondary" data-bs-dismiss="modal">
-                                Cancelar
-                            </button>
+                            <div class="input-group">
+                                <span class="input-group-text">$</span>
 
-                            <button type="submit" class="btn btn-success" id="btnGuardarMovimiento">
-                                <i class="bx bx-save me-1"></i>
-                                Guardar movimiento
-                            </button>
-
+                                <input type="number" name="monto" class="form-control" placeholder="0.00"
+                                    min="0.01" step="0.01" value="{{ old('monto') }}" required>
+                            </div>
                         </div>
 
-                    </form>
+                        <div class="mb-3">
+                            <label class="form-label">Observaciones</label>
 
-                </div>
+                            <textarea name="observaciones" class="form-control" rows="3" placeholder="Observaciones opcionales">{{ old('observaciones') }}</textarea>
+                        </div>
+
+                    </div>
+
+                    <div class="modal-footer">
+
+                        <button type="button" class="btn btn-label-secondary" data-bs-dismiss="modal">
+                            Cancelar
+                        </button>
+
+                        <button type="submit" class="btn btn-success" id="btnGuardarMovimiento">
+                            <i class="bx bx-save me-1"></i>
+                            Guardar movimiento
+                        </button>
+
+                    </div>
+
+                </form>
+
             </div>
         </div>
     </div>
+
 
     <script>
         document.querySelectorAll('.btn-cerrar-caja').forEach(button => {
