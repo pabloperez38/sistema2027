@@ -8,7 +8,7 @@ use Stancl\Tenancy\Middleware\PreventAccessFromCentralDomains;
 use App\Http\Controllers\Tenant\ActualizacionPrecioController;
 use App\Http\Controllers\Tenant\CompraController;
 use App\Http\Controllers\Tenant\CompraDetalleController;
-
+use App\Http\Controllers\Tenant\CajaController;
 /*
 |--------------------------------------------------------------------------
 | Tenant Routes
@@ -75,4 +75,26 @@ Route::middleware([
         Route::delete('/detalles/{detalle}', [CompraDetalleController::class, 'destroy'])
             ->name('detalles.destroy');
     });
+
+    //Cajas
+
+    Route::prefix('caja')
+        ->name('caja.')
+        ->controller(CajaController::class)
+        ->group(function () {
+
+            Route::get('/', 'index')->name('index');
+
+            Route::post('/abrir', 'abrir')->name('abrir');
+
+            Route::post('/cerrar', 'cerrar')->name('cerrar');
+
+            Route::post('/movimiento', 'movimiento')->name('movimiento');
+
+            // Historial de aperturas y cierres
+            Route::get('/historial', 'historial')->name('historial');
+
+            // Movimientos de una apertura determinada
+            Route::get('/movimientos/{apertura}', 'movimientos')->name('movimientos');
+        });
 });

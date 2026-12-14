@@ -156,6 +156,32 @@
 
                             </a>
                         </li>
+                        <li class="menu-item {{ request()->routeIs('caja.*') ? 'active open' : '' }}">
+
+                            <a href="javascript:void(0);" class="menu-link menu-toggle">
+                                <i class="menu-icon tf-icons bx bx-wallet"></i>
+                                <div>Caja</div>
+                            </a>
+
+                            <ul class="menu-sub">
+
+                                <li class="menu-item {{ request()->routeIs('caja.index') ? 'active' : '' }}">
+                                    <a href="{{ route('caja.index') }}" class="menu-link">
+                                        <i class="menu-icon tf-icons bx bx-calculator"></i>
+                                        <div>Estado de caja</div>
+                                    </a>
+                                </li>
+
+                                <li
+                                    class="menu-item {{ request()->routeIs('caja.historial') || request()->routeIs('caja.movimientos') ? 'active' : '' }}">
+                                    <a href="{{ route('caja.historial') }}" class="menu-link">
+                                        <i class="menu-icon tf-icons bx bx-history"></i>
+                                        <div>Historial</div>
+                                    </a>
+                                </li>
+
+                            </ul>
+                        </li>
                     @endif
                 </ul>
             </aside>
