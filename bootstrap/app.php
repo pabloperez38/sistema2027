@@ -16,6 +16,11 @@ return Application::configure(basePath: dirname(__DIR__))
             guests: '/login',
             users: '/dashboard',
         );
+
+        $middleware->alias([
+            'central.admin' => \App\Http\Middleware\EnsureCentralAdmin::class,
+            'suscripcion' => \App\Http\Middleware\VerificarSuscripcion::class,
+        ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

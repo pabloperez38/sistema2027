@@ -9,6 +9,7 @@ use App\Models\Proveedor;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Support\Facades\DB;
 
 class ProductoController extends Controller
 {
@@ -38,6 +39,30 @@ class ProductoController extends Controller
      */
     public function store(Request $request)
     {
+        // Verificar el límite de productos del plan del comercio
+        $tenant = tenant();
+        $plan = $tenant?->plan;
+
+        if (!$plan) {
+            return back()->with('swal', [
+                'icon' => 'error',
+                'title' => 'Plan no disponible',
+                'text' => 'No se pudo verificar el plan de tu comercio. Contactá al administrador.',
+            ]);
+        }
+
+        $limiteProductos = $plan->limite_productos;
+
+        if (
+            $limiteProductos !== null &&
+            Producto::count() >= $limiteProductos
+        ) {
+            return back()->with('swal', [
+                'icon' => 'warning',
+                'title' => 'Límite alcanzado',
+                'text' => "Tu plan permite hasta {$limiteProductos} productos. Para agregar más, necesitás cambiar de plan.",
+            ]);
+        }
         $validated = $request->validate([
             'codigo' => 'nullable|string|max:100|unique:productos,codigo',
             'nombre' => 'required|string|max:255',
@@ -70,7 +95,7 @@ class ProductoController extends Controller
         return redirect()->route('productos.index')->with('swal', [
             'icon' => 'success',
             'title' => 'Éxito',
-            'text' => "El producto '{ $request->nombre }' se creó exitosamente.",
+            'text' => "El producto '{$request->nombre}' se creó exitosamente.",
         ]);
     }
 
@@ -151,16 +176,49 @@ class ProductoController extends Controller
     /**
      * Remove the specified resource from storage.
      */
-    public function destroy(Proveedor $proveedor)
+    public function destroy(Producto $producto)
     {
-        $nombre = $proveedor->nombre;
+        // Comprobar si el producto aparece en compras.
+        $tieneCompras = DB::table('compra_detalles')
+            ->where('producto_id', $producto->id)
+            ->exists();
 
-        $proveedor->delete();
+        // Comprobar si el producto aparece en ventas.
+        $tieneVentas = DB::table('venta_detalles')
+            ->where('producto_id', $producto->id)
+            ->exists();
 
-        return redirect()->route('proveedores.index')->with('swal', [
+        // Impedir la eliminación si tiene movimientos comerciales.
+        if ($tieneCompras || $tieneVentas) {
+
+            $motivos = [];
+
+            if ($tieneCompras) {
+                $motivos[] = 'compras';
+            }
+
+            if ($tieneVentas) {
+                $motivos[] = 'ventas';
+            }
+
+            return redirect()->route('productos.index')->with('swal', [
+                'icon' => 'warning',
+                'title' => 'No se puede eliminar',
+                'text' => "El producto '{$producto->nombre}' está relacionado con " .
+                    implode(' y ', $motivos) .
+                    '. Podés desactivarlo en lugar de eliminarlo.',
+            ]);
+        }
+
+        // Si no tiene relaciones, eliminarlo.
+        $nombre = $producto->nombre;
+
+        $producto->delete();
+
+        return redirect()->route('productos.index')->with('swal', [
             'icon' => 'success',
-            'title' => 'Éxito',
-            'text' => "El proveedor '{$nombre}' se eliminó exitosamente.",
+            'title' => 'Producto eliminado',
+            'text' => "El producto '{$nombre}' se eliminó correctamente.",
         ]);
     }
 }

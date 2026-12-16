@@ -244,6 +244,8 @@ class TenantController extends Controller
                 'required',
                 Rule::exists('planes', 'id')->where('activo', 1),
             ],
+            'estado_suscripcion' => 'required|in:activa,prueba_gratis,vencida,cancelada',
+            'fecha_fin_suscripcion' => 'nullable|date',
 
             'owner_name' => 'required|string|max:255',
             'email' => 'required|email|max:255',
@@ -257,6 +259,8 @@ class TenantController extends Controller
         $tenant->update([
             'name' => $request->name,
             'plan_id' => $request->plan_id,
+            'estado_suscripcion' => $request->estado_suscripcion,
+            'fecha_fin_suscripcion' => $request->fecha_fin_suscripcion,
         ]);
 
         // 2. Actualizar el usuario administrador

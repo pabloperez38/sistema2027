@@ -37,43 +37,47 @@ Route::middleware([
         return redirect('/login');
     });
 
+    Route::get('/suscripcion-vencida', function () {
+        return view('suscripcion-vencida');
+    })->name('suscripcion.vencida');
+
     Route::get('/dashboard', function () {
         return view('dashboard');
-    })->middleware(['auth', 'verified'])->name('dashboard');
+    })->middleware(['auth', 'verified', 'suscripcion'])->name('dashboard');
 
     require __DIR__ . '/auth.php';
 
-    Route::get('/ajustes', [AjusteController::class, 'index'])->name('ajustes.index')->middleware(['auth', 'verified']);
-    Route::post('/ajustes', [AjusteController::class, 'store'])->name('ajustes.store')->middleware(['auth', 'verified']);
+    Route::get('/ajustes', [AjusteController::class, 'index'])->name('ajustes.index')->middleware(['auth', 'verified', 'suscripcion']);
+    Route::post('/ajustes', [AjusteController::class, 'store'])->name('ajustes.store')->middleware(['auth', 'verified', 'suscripcion']);
 
     // Categorias
-    Route::resource('/categorias', CategoriaController::class)->middleware(['auth', 'verified']);
+    Route::resource('/categorias', CategoriaController::class)->middleware(['auth', 'verified', 'suscripcion']);
 
     // Productos
-    Route::resource('/productos', ProductoController::class)->middleware(['auth', 'verified']);
+    Route::resource('/productos', ProductoController::class)->middleware(['auth', 'verified', 'suscripcion']);
 
     // Proveedores
-    Route::resource('/proveedores', ProveedorController::class)->parameters(['proveedores' => 'proveedor'])->middleware(['auth', 'verified']);
+    Route::resource('/proveedores', ProveedorController::class)->parameters(['proveedores' => 'proveedor'])->middleware(['auth', 'verified', 'suscripcion']);
 
     // Clientes
-    Route::resource('/clientes', ClienteController::class)->middleware(['auth', 'verified']);
+    Route::resource('/clientes', ClienteController::class)->middleware(['auth', 'verified', 'suscripcion']);
 
     // Actualización de Precios
     Route::get('/actualizacion-precios', [ActualizacionPrecioController::class, 'index'])
-        ->name('actualizacion-precios.index')->middleware(['auth', 'verified']);
+        ->name('actualizacion-precios.index')->middleware(['auth', 'verified', 'suscripcion']);
 
     Route::post('/actualizacion-precios/previsualizar', [ActualizacionPrecioController::class, 'previsualizar'])
-        ->name('actualizacion-precios.previsualizar')->middleware(['auth', 'verified']);
+        ->name('actualizacion-precios.previsualizar')->middleware(['auth', 'verified', 'suscripcion']);
 
     Route::post('/actualizacion-precios/actualizar', [ActualizacionPrecioController::class, 'actualizar'])
-        ->name('actualizacion-precios.actualizar')->middleware(['auth', 'verified']);
+        ->name('actualizacion-precios.actualizar')->middleware(['auth', 'verified', 'suscripcion']);
 
     // Compras
-    Route::resource('/compras', CompraController::class)->middleware(['auth', 'verified']);
+    Route::resource('/compras', CompraController::class)->middleware(['auth', 'verified', 'suscripcion']);
 
     Route::prefix('compras/{compra}')
         ->name('compras.')
-        ->middleware(['auth', 'verified'])
+        ->middleware(['auth', 'verified', 'suscripcion'])
         ->group(function () {
 
             Route::post('/detalles', [CompraDetalleController::class, 'store'])
@@ -90,7 +94,7 @@ Route::middleware([
 
     Route::prefix('caja')
         ->name('caja.')
-        ->middleware(['auth', 'verified'])
+        ->middleware(['auth', 'verified', 'suscripcion'])
         ->controller(CajaController::class)
         ->group(function () {
 
@@ -112,7 +116,7 @@ Route::middleware([
     // Rutas para ventas
     Route::prefix('ventas')
         ->name('ventas.')
-        ->middleware(['auth', 'verified'])
+        ->middleware(['auth', 'verified', 'suscripcion'])
         ->controller(VentaController::class)
         ->group(function () {
 

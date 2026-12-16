@@ -78,42 +78,54 @@
                                         @php
                                             $dias = $tenant->diasRestantes();
                                             $estaVencido = $tenant->estaVencido();
+                                            $estado = $tenant->estado_suscripcion;
                                         @endphp
 
-                                        @if ($estaVencido)
+                                        @if ($estado === 'cancelada')
                                             <span class="badge bg-label-danger">
-                                                <i class="bx bx-x-circle me-1"></i> Vencido
+                                                <i class="bx bx-x-circle me-1"></i> Cancelada
                                             </span>
-                                        @elseif ($dias === 0)
+                                        @elseif ($estado === 'vencida' || $estaVencido)
                                             <span class="badge bg-label-danger">
-                                                <i class="bx bx-alarm-exclamation me-1"></i> Vence hoy
+                                                <i class="bx bx-x-circle me-1"></i> Vencida
                                             </span>
-                                        @elseif ($tenant->estado_suscripcion === 'prueba_gratis')
-                                            @if ($dias <= 3)
+                                        @elseif ($estado === 'prueba_gratis')
+                                            @if ($dias !== null && $dias <= 3)
                                                 <span class="badge bg-label-danger">
                                                     <i class="bx bx-error-circle me-1"></i> Prueba por vencer
                                                     ({{ $dias }}d)
                                                 </span>
-                                            @elseif ($dias <= 7)
+                                            @elseif ($dias !== null && $dias <= 7)
                                                 <span class="badge bg-label-warning">
                                                     <i class="bx bx-time-five me-1"></i> Prueba ({{ $dias }}d)
                                                 </span>
                                             @else
                                                 <span class="badge bg-label-warning">
-                                                    <i class="bx bx-time-five me-1"></i> Prueba ({{ $dias }}d)
+                                                    <i class="bx bx-time-five me-1"></i> Prueba ({{ $dias ?? '-' }}d)
                                                 </span>
                                             @endif
-                                        @elseif ($dias <= 3)
-                                            <span class="badge bg-label-danger">
-                                                <i class="bx bx-error-circle me-1"></i> Vence pronto ({{ $dias }}d)
-                                            </span>
-                                        @elseif ($dias <= 7)
-                                            <span class="badge bg-label-warning">
-                                                <i class="bx bx-time-five me-1"></i> Por vencer ({{ $dias }}d)
-                                            </span>
+                                        @elseif ($estado === 'activa')
+                                            @if ($dias === 0)
+                                                <span class="badge bg-label-danger">
+                                                    <i class="bx bx-alarm-exclamation me-1"></i> Vence hoy
+                                                </span>
+                                            @elseif ($dias !== null && $dias <= 3)
+                                                <span class="badge bg-label-danger">
+                                                    <i class="bx bx-error-circle me-1"></i> Vence pronto
+                                                    ({{ $dias }}d)
+                                                </span>
+                                            @elseif ($dias !== null && $dias <= 7)
+                                                <span class="badge bg-label-warning">
+                                                    <i class="bx bx-time-five me-1"></i> Por vencer ({{ $dias }}d)
+                                                </span>
+                                            @else
+                                                <span class="badge bg-label-success">
+                                                    <i class="bx bx-check-circle me-1"></i> Activa ({{ $dias ?? '-' }}d)
+                                                </span>
+                                            @endif
                                         @else
-                                            <span class="badge bg-label-success">
-                                                <i class="bx bx-check-circle me-1"></i> Activo ({{ $dias }}d)
+                                            <span class="badge bg-label-secondary">
+                                                Estado desconocido
                                             </span>
                                         @endif
 
@@ -135,7 +147,7 @@
 
                                     <!-- Acciones -->
                                     <td class="text-center">
-                                        <div class="d-inline-flex align-items-center gap-1">                                        
+                                        <div class="d-inline-flex align-items-center gap-1">
 
                                             <!-- Botón Renovación Rápida -->
                                             <button type="button"

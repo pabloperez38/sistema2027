@@ -8,6 +8,12 @@ use Illuminate\Http\Request;
 
 class ClienteController extends Controller
 {
+    // Comprobar si es el cliente Consumidor Final
+    private function esConsumidorFinal(Cliente $cliente): bool
+    {
+        return $cliente->id == 1 || $cliente->es_consumidor_final == 1;
+    }
+
     // Listar clientes
     public function index()
     {
@@ -54,12 +60,28 @@ class ClienteController extends Controller
     // Mostrar formulario de edición
     public function edit(Cliente $cliente)
     {
+        if ($this->esConsumidorFinal($cliente)) {
+            return redirect()->route('clientes.index')->with('swal', [
+                'icon' => 'warning',
+                'title' => 'Cliente protegido',
+                'text' => 'El cliente Consumidor Final no se puede editar.',
+            ]);
+        }
+
         return view('tenant.clientes.edit', compact('cliente'));
     }
 
     // Actualizar cliente
     public function update(Request $request, Cliente $cliente)
     {
+        if ($this->esConsumidorFinal($cliente)) {
+            return redirect()->route('clientes.index')->with('swal', [
+                'icon' => 'warning',
+                'title' => 'Cliente protegido',
+                'text' => 'El cliente Consumidor Final no se puede modificar.',
+            ]);
+        }
+
         $validated = $request->validate([
             'nombre' => 'required|string|max:255',
             'telefono' => 'nullable|string|max:255',
@@ -83,6 +105,14 @@ class ClienteController extends Controller
     // Eliminar cliente
     public function destroy(Cliente $cliente)
     {
+        if ($this->esConsumidorFinal($cliente)) {
+            return redirect()->route('clientes.index')->with('swal', [
+                'icon' => 'warning',
+                'title' => 'Cliente protegido',
+                'text' => 'El cliente Consumidor Final no se puede eliminar.',
+            ]);
+        }
+
         $cliente->delete();
 
         return redirect()->route('clientes.index')->with('swal', [

@@ -31,6 +31,31 @@ class CategoriaController extends Controller
      */
     public function store(Request $request)
     {
+        // Verificar el límite de categorías del plan del comercio
+        $tenant = tenant();
+        $plan = $tenant?->plan;
+
+        if (!$plan) {
+            return back()->with('swal', [
+                'icon' => 'error',
+                'title' => 'Plan no disponible',
+                'text' => 'No se pudo verificar el plan de tu comercio. Contactá al administrador.',
+            ]);
+        }
+
+        $limiteCategorias = $plan->limite_categorias;
+
+        if (
+            $limiteCategorias !== null &&
+            Categoria::count() >= $limiteCategorias
+        ) {
+            return back()->with('swal', [
+                'icon' => 'warning',
+                'title' => 'Límite alcanzado',
+                'text' => "Tu plan permite hasta {$limiteCategorias} categorías. Para agregar más, necesitás cambiar de plan.",
+            ]);
+        }
+
         $validated = $request->validate([
             'nombre' => 'required|unique:categorias,nombre',
             'estado' => 'required|boolean',
@@ -87,7 +112,7 @@ class CategoriaController extends Controller
      */
     public function destroy(string $id)
     {
-       $nombre = Categoria::findOrFail($id)->nombre;
+        $nombre = Categoria::findOrFail($id)->nombre;
         Categoria::destroy($id);
 
         return redirect()->route('categorias.index')->with('swal', [

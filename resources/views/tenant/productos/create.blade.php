@@ -99,142 +99,91 @@
                             </div>
 
                             <div class="col-md-4">
-                                <label class="form-label" for="categoria_id">Proveedor <span
-                                        class="text-danger">*</span></label>
+                                <label class="form-label" for="proveedor_id">
+                                    Proveedor <span class="text-danger">*</span>
+                                </label>
+
                                 <div class="input-group input-group-merge">
-                                    <span class="input-group-text"><i class="bx bx-category"></i></span>
-                                    <select class="form-select @error('categoria_id') is-invalid @enderror"
-                                        id="categoria_id" name="categoria_id" required>
+                                    <span class="input-group-text"><i class="bx bx-package"></i></span>
+
+                                    <select class="form-select @error('proveedor_id') is-invalid @enderror"
+                                        id="proveedor_id" name="proveedor_id" required>
+
                                         <option value="">-- Seleccionar Proveedor --</option>
+
                                         @foreach ($proveedores as $prov)
                                             <option value="{{ $prov->id }}"
-                                                {{ old('categoria_id') == $prov->id ? 'selected' : '' }}>
+                                                {{ old('proveedor_id') == $prov->id ? 'selected' : '' }}>
                                                 {{ $prov->nombre }}
                                             </option>
                                         @endforeach
                                     </select>
                                 </div>
-                                @error('categoria_id')
-                                    <div class="invalid-feedback d-block">{{ $message }}</div>
-                                @enderror
-                                @if ($proveedores->isEmpty())
-                                    <small class="text-warning d-block mt-1">
-                                        <i class="bx bx-info-circle"></i> No hay proveedores activos. <a
-                                            href="{{ url('/proveedores/create') }}" target="_blank">Crea un proveedor
-                                            primero</a>.
-                                    </small>
-                                @endif
                             </div>
-                        </div>
 
-                        <!-- Precios e Inventario -->
-                        <div class="card bg-lighter border-0 p-3 mb-3">
-                            <h6 class="fw-bold mb-3 text-secondary">
-                                <i class="bx bx-dollar-circle me-1"></i> Precios e Inventario (Moneda:
-                                {{ $ajuste->divisa ?? '$' }})
-                            </h6>
-                            <div class="row g-3">
-                                <div class="col-md-4">
-                                    <label class="form-label" for="precio_compra">Precio de Costo / Compra</label>
-                                    <div class="input-group">
-                                        <span class="input-group-text">{{ $ajuste->divisa ?? '$' }}</span>
-                                        <input type="number" step="0.01" min="0"
-                                            class="form-control @error('precio_compra') is-invalid @enderror"
-                                            id="precio_compra" name="precio_compra"
-                                            value="{{ old('precio_compra', '0.00') }}" placeholder="0.00" />
+                            <!-- Precios e Inventario -->
+                            <div class="card bg-lighter border-0 p-3 mb-3">
+                                <h6 class="fw-bold mb-3 text-secondary">
+                                    <i class="bx bx-dollar-circle me-1"></i> Precios e Inventario (Moneda:
+                                    {{ $ajuste->divisa ?? '$' }})
+                                </h6>
+                                <div class="row g-3">
+                                    <div class="col-md-4">
+                                        <label class="form-label" for="precio_compra">Precio de Costo / Compra</label>
+                                        <div class="input-group">
+                                            <span class="input-group-text">{{ $ajuste->divisa ?? '$' }}</span>
+                                            <input type="number" step="0.01" min="0"
+                                                class="form-control @error('precio_compra') is-invalid @enderror"
+                                                id="precio_compra" name="precio_compra"
+                                                value="{{ old('precio_compra', '0.00') }}" placeholder="0.00" />
+                                        </div>
+                                        @error('precio_compra')
+                                            <div class="invalid-feedback d-block">{{ $message }}</div>
+                                        @enderror
                                     </div>
-                                    @error('precio_compra')
-                                        <div class="invalid-feedback d-block">{{ $message }}</div>
-                                    @enderror
-                                </div>
 
-                                <div class="col-md-4">
-                                    <label class="form-label" for="precio_venta">Precio de Venta <span
-                                            class="text-danger">*</span></label>
-                                    <div class="input-group">
-                                        <span
-                                            class="input-group-text fw-bold text-success">{{ $ajuste->divisa ?? '$' }}</span>
-                                        <input type="number" step="0.01" min="0"
-                                            class="form-control fw-bold @error('precio_venta') is-invalid @enderror"
-                                            id="precio_venta" name="precio_venta" value="{{ old('precio_venta') }}"
-                                            placeholder="0.00" required />
+                                    <div class="col-md-4">
+                                        <label class="form-label" for="precio_venta">Precio de Venta <span
+                                                class="text-danger">*</span></label>
+                                        <div class="input-group">
+                                            <span
+                                                class="input-group-text">{{ $ajuste->divisa ?? '$' }}</span>
+                                            <input type="number" step="0.01" min="0"
+                                                class="form-control @error('precio_venta') is-invalid @enderror"
+                                                id="precio_venta" name="precio_venta" value="{{ old('precio_venta') }}"
+                                                placeholder="0.00" required />
+                                        </div>
+                                        @error('precio_venta')
+                                            <div class="invalid-feedback d-block">{{ $message }}</div>
+                                        @enderror
                                     </div>
-                                    @error('precio_venta')
-                                        <div class="invalid-feedback d-block">{{ $message }}</div>
-                                    @enderror
-                                </div>
 
-                                <div class="col-md-4">
-                                    <label class="form-label" for="stock">Stock Inicial <span
-                                            class="text-danger">*</span></label>
-                                    <div class="input-group input-group-merge">
-                                        <span class="input-group-text"><i class="bx bx-layer"></i></span>
-                                        <input type="number" min="0"
-                                            class="form-control @error('stock') is-invalid @enderror" id="stock"
-                                            name="stock" value="{{ old('stock', 1) }}" required />
+                                    <div class="col-md-4">
+                                        <label class="form-label" for="stock">Stock Inicial <span
+                                                class="text-danger">*</span></label>
+                                        <div class="input-group input-group-merge">
+                                            <span class="input-group-text"><i class="bx bx-layer"></i></span>
+                                            <input type="number" min="0"
+                                                class="form-control @error('stock') is-invalid @enderror" id="stock"
+                                                name="stock" value="{{ old('stock', 1) }}" required />
+                                        </div>
+                                        @error('stock')
+                                            <div class="invalid-feedback d-block">{{ $message }}</div>
+                                        @enderror
                                     </div>
-                                    @error('stock')
-                                        <div class="invalid-feedback d-block">{{ $message }}</div>
-                                    @enderror
                                 </div>
                             </div>
-                        </div>
 
-                        <!-- Botones de Acción -->
-                        <div class="d-flex gap-2 pt-2">
-                            <button type="submit" class="btn btn-primary px-4">
-                                <i class="bx bx-save me-1"></i> Guardar Producto
-                            </button>
-                            <a href="{{ url('/productos') }}" class="btn btn-outline-secondary">Cancelar</a>
-                        </div>
+                            <!-- Botones de Acción -->
+                            <div class="d-flex gap-2 pt-2">
+                                <button type="submit" class="btn btn-primary px-4">
+                                    <i class="bx bx-save me-1"></i> Guardar Producto
+                                </button>
+                                <a href="{{ url('/productos') }}" class="btn btn-outline-secondary">Cancelar</a>
+                            </div>
                     </form>
                 </div>
             </div>
         </div>
     </div>
 @endsection
-
-@push('scripts')
-    <script>
-        function previewImages(event) {
-            const files = event.target.files;
-            const container = document.getElementById('preview-container');
-            const grid = document.getElementById('preview-grid');
-            const countSpan = document.getElementById('preview-count');
-
-            grid.innerHTML = '';
-
-            if (files.length === 0) {
-                container.style.display = 'none';
-                return;
-            }
-
-            container.style.display = 'block';
-            countSpan.textContent = `${files.length} imagen(es) seleccionada(s)`;
-
-            Array.from(files).forEach((file, index) => {
-                const reader = new FileReader();
-                reader.onload = function(e) {
-                    const col = document.createElement('div');
-                    col.className = 'position-relative rounded border p-1 bg-white shadow-sm';
-                    col.style.width = '105px';
-                    col.style.height = '105px';
-
-                    col.innerHTML = `
-                    <img src="${e.target.result}" alt="Preview" class="rounded w-100 h-100" style="object-fit: cover;" />
-                    ${index === 0 ? '<span class="badge bg-primary position-absolute top-0 start-0 m-1" style="font-size: 0.65rem;">Principal</span>' : ''}
-                `;
-                    grid.appendChild(col);
-                };
-                reader.readAsDataURL(file);
-            });
-        }
-
-        function clearImagePreview() {
-            const input = document.getElementById('imagenes');
-            input.value = '';
-            document.getElementById('preview-grid').innerHTML = '';
-            document.getElementById('preview-container').style.display = 'none';
-        }
-    </script>
-@endpush

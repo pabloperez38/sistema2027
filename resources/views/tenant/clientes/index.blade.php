@@ -51,8 +51,12 @@
                             </td>
 
                             <td>
-                                <i class="bx bx-phone me-1 text-muted"></i>
-                                {{ $cliente->telefono }}
+                                  @if ($cliente->telefono)
+                                    <i class="bx bx-phone me-1 text-muted"></i>
+                                    {{ $cliente->telefono }}
+                                @else
+                                    <span class="text-muted">Sin teléfono</span>
+                                @endif
                             </td>
 
                             <td class="text-center">

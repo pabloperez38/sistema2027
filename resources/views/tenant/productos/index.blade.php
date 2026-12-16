@@ -151,7 +151,7 @@
                 const form = this.closest('form');
                 Swal.fire({
                     title: '¿Estás seguro?',
-                    text: "El producto y todas sus fotos asociadas serán eliminados de forma permanente.",
+                    text: "El producto será eliminado de forma permanente.",
                     icon: 'warning',
                     showCancelButton: true,
                     confirmButtonColor: '#ff3e1d',

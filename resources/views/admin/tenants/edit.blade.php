@@ -62,7 +62,7 @@
                         <h6 class="fw-bold text-primary mb-3"><i class="bx bx-package me-1"></i> Plan y Suscripción SaaS
                         </h6>
 
-                       <div class="row">
+                        <div class="row">
                             <div class="col-md-5 mb-3">
                                 <label class="form-label" for="plan_id">Plan Asignado</label>
                                 <select class="form-select @error('plan_id') is-invalid @enderror" id="plan_id"
@@ -85,18 +85,26 @@
                                 <label class="form-label" for="estado_suscripcion">Estado Suscripción</label>
                                 <select class="form-select @error('estado_suscripcion') is-invalid @enderror"
                                     id="estado_suscripcion" name="estado_suscripcion">
-                                    <option value="activo"
-                                        {{ old('estado_suscripcion', $tenant->estado_suscripcion) === 'activo' ? 'selected' : '' }}>
-                                        Activo</option>
+
+                                    <option value="activa"
+                                        {{ old('estado_suscripcion', $tenant->estado_suscripcion) === 'activa' ? 'selected' : '' }}>
+                                        Activa
+                                    </option>
+
                                     <option value="prueba_gratis"
                                         {{ old('estado_suscripcion', $tenant->estado_suscripcion) === 'prueba_gratis' ? 'selected' : '' }}>
-                                        Prueba Gratis</option>
-                                    <option value="vencido"
-                                        {{ old('estado_suscripcion', $tenant->estado_suscripcion) === 'vencido' ? 'selected' : '' }}>
-                                        Vencido</option>
-                                    <option value="cancelado"
-                                        {{ old('estado_suscripcion', $tenant->estado_suscripcion) === 'cancelado' ? 'selected' : '' }}>
-                                        Cancelado</option>
+                                        Prueba Gratis
+                                    </option>
+
+                                    <option value="vencida"
+                                        {{ old('estado_suscripcion', $tenant->estado_suscripcion) === 'vencida' ? 'selected' : '' }}>
+                                        Vencida
+                                    </option>
+
+                                    <option value="cancelada"
+                                        {{ old('estado_suscripcion', $tenant->estado_suscripcion) === 'cancelada' ? 'selected' : '' }}>
+                                        Cancelada
+                                    </option>
                                 </select>
                                 @error('estado_suscripcion')
                                     <div class="invalid-feedback">{{ $message }}</div>

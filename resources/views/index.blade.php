@@ -66,7 +66,6 @@
     <link rel="stylesheet" href="{{ asset('css/style.css') }}">
 </head>
 
-
 <body>
 
     <!-- NAVEGACIÓN -->
@@ -526,7 +525,21 @@
 
         </div>
     </footer>
+    {{-- SweetAlert2 --}}
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 
+    {{-- Mensajes de sesión --}}
+    @if (session('swal'))
+        <script>
+            Swal.fire({
+                icon: @json(session('swal.icon')),
+                title: @json(session('swal.title')),
+                text: @json(session('swal.text')),
+                confirmButtonText: 'Entendido',
+                confirmButtonColor: '#696cff'
+            });
+        </script>
+    @endif
 </body>
 
 </html>
