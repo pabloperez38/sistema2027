@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use App\Notifications\PasswordResetNotification;
 
 #[Fillable(['name', 'email', 'password'])]
 #[Hidden(['password', 'remember_token'])]
@@ -28,5 +29,17 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
         ];
+    }
+
+    public function sendPasswordResetNotification($token): void
+    {
+        $baseUrl = request()->getSchemeAndHttpHost();
+
+        $url = $baseUrl . '/reset-password/' . urlencode($token) . '?' .
+            http_build_query([
+                'email' => $this->getEmailForPasswordReset(),
+            ]);
+
+        $this->notify(new PasswordResetNotification($token, $url));
     }
 }
