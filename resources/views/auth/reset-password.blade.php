@@ -47,7 +47,7 @@
                             Ingresá tu nueva contraseña para recuperar el acceso a tu cuenta.
                         </p>
 
-                        <form method="POST" action="{{ route('password.store') }}">
+                        <form method="POST" action="{{ url('/reset-password') }}">
                             @csrf
 
                             <!-- Token -->
