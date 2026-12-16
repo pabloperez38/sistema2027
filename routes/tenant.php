@@ -34,7 +34,7 @@ Route::middleware([
     PreventAccessFromCentralDomains::class,
 ])->group(function () {
     Route::get('/', function () {
-        return redirect()->route('login');
+        return redirect('/login');
     });
 
     Route::get('/dashboard', function () {
