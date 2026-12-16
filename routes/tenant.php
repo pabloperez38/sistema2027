@@ -34,14 +34,14 @@ Route::middleware([
     PreventAccessFromCentralDomains::class,
 ])->group(function () {
     Route::get('/', function () {
-        return view('welcome');
+        return redirect()->route('login');
     });
 
     Route::get('/dashboard', function () {
         return view('dashboard');
     })->middleware(['auth', 'verified'])->name('dashboard');
 
-    require __DIR__.'/auth.php';
+    require __DIR__ . '/auth.php';
 
     Route::get('/ajustes', [AjusteController::class, 'index'])->name('ajustes.index')->middleware(['auth', 'verified']);
     Route::post('/ajustes', [AjusteController::class, 'store'])->name('ajustes.store')->middleware(['auth', 'verified']);

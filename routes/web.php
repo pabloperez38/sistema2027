@@ -8,7 +8,7 @@ use App\Http\Controllers\PlanController;
 foreach (config('tenancy.central_domains') as $domain) {
     Route::domain($domain)->group(function () {
         Route::get('/', function () {
-            return view('welcome');
+            return view('index');
         });
 
         Route::get('/dashboard', function () {
