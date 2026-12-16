@@ -50,8 +50,7 @@
                         <!-- Logo -->
                         <div class="app-brand justify-content-center mb-4">
                             <a href="{{ url('/') }}" class="app-brand-link">
-                                <img src="https://www.ventanexo.com.ar/images/ventanexo.png"
-                                    alt="VentaNexo"
+                                <img src="https://www.ventanexo.com.ar/images/ventanexo.png" alt="VentaNexo"
                                     style="max-width: 220px; max-height: 80px; object-fit: contain;">
                             </a>
                         </div>
@@ -79,21 +78,16 @@
                         @endif
 
                         <!-- Formulario -->
-                        <form id="formAuthentication" class="mb-3"
-                            action="{{ route('password.email') }}" method="POST">
+                        <form id="formAuthentication" class="mb-3" action="{{ url('/forgot-password') }}"
+                            method="POST">
                             @csrf
 
                             <div class="mb-3">
                                 <label for="email" class="form-label">Correo Electrónico</label>
 
-                                <input type="email"
-                                    class="form-control @error('email') is-invalid @enderror"
-                                    id="email"
-                                    name="email"
-                                    value="{{ old('email') }}"
-                                    placeholder="Ingresa tu correo electrónico"
-                                    required
-                                    autofocus
+                                <input type="email" class="form-control @error('email') is-invalid @enderror"
+                                    id="email" name="email" value="{{ old('email') }}"
+                                    placeholder="Ingresa tu correo electrónico" required autofocus
                                     autocomplete="email" />
 
                                 @error('email')
