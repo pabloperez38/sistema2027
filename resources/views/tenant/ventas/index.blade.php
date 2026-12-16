@@ -95,7 +95,7 @@
                                 @endif
                             </td>
 
-                            <td class="text-center">
+                            <td class="text-center">                              
 
                                 <a href="{{ url('/ventas/' . $venta->id) }}"
                                     class="btn btn-sm btn-icon btn-outline-info me-1" title="Ver Venta">
@@ -108,6 +108,8 @@
                                         <i class="bx bx-edit-alt"></i>
                                     </a>
                                 @endif
+
+
 
                             </td>
                         </tr>

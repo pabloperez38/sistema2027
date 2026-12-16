@@ -141,5 +141,8 @@ Route::middleware([
 
             Route::post('/cliente/{cliente}/saldar-cuenta', 'saldarCuenta')
                 ->name('saldar-cuenta');
+
+            Route::get('/cliente/{cliente}/cuenta-corriente', 'cuentaCorriente')
+                ->name('cuenta-corriente');
         });
 });

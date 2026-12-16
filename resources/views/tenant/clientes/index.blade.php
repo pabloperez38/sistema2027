@@ -51,7 +51,7 @@
                             </td>
 
                             <td>
-                                  @if ($cliente->telefono)
+                                @if ($cliente->telefono)
                                     <i class="bx bx-phone me-1 text-muted"></i>
                                     {{ $cliente->telefono }}
                                 @else
@@ -60,6 +60,14 @@
                             </td>
 
                             <td class="text-center">
+
+                                @if (!$cliente->es_consumidor_final)
+                                    <a href="{{ route('ventas.cuenta-corriente', $cliente->id) }}"
+                                        class="btn btn-sm btn-icon btn-outline-dark me-1" title="Ver cuenta corriente">
+                                        <i class="bx bx-wallet"></i>
+                                    </a>
+                                @endif
+                                
                                 <a href="{{ url('/clientes/' . $cliente->id . '/edit') }}"
                                     class="btn btn-sm btn-icon btn-outline-warning me-1" title="Editar Cliente">
                                     <i class="bx bx-edit-alt"></i>

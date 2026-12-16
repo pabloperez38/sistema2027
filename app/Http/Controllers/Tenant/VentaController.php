@@ -362,22 +362,6 @@ class VentaController extends Controller
             'pagos',
         ]);
 
-        // Ventas confirmadas del cliente
-        $ventasCliente = Venta::with('pagos')
-            ->where('cliente_id', $venta->cliente_id)
-            ->where('estado', 'confirmada')
-            ->orderByDesc('fecha')
-            ->get();
-
-        // Resumen de cuenta corriente
-        $totalVentas = $ventasCliente->sum('total');
-
-        $totalPagado = $ventasCliente->sum(function ($ventaCliente) {
-            return $ventaCliente->pagos->sum('monto');
-        });
-
-        $saldoCuenta = round($totalVentas - $totalPagado, 2);
-
         // Saldo pendiente de esta venta
         $totalPagadoVenta = $venta->pagos->sum('monto');
 
@@ -385,10 +369,6 @@ class VentaController extends Controller
 
         return view('tenant.ventas.show', compact(
             'venta',
-            'ventasCliente',
-            'totalVentas',
-            'totalPagado',
-            'saldoCuenta',
             'totalPagadoVenta',
             'saldoVenta'
         ));
@@ -633,6 +613,38 @@ class VentaController extends Controller
         return back()->with('success', 'Cuenta corriente actualizada correctamente.');
     }
 
+    public function cuentaCorriente(Cliente $cliente)
+    {
+        if ($cliente->es_consumidor_final) {
+            return redirect()->route('clientes.index')
+                ->with('error', 'Consumidor Final no puede tener cuenta corriente.');
+        }
+
+        // Obtener las ventas confirmadas del cliente.
+        $ventasCliente = Venta::with('pagos.cobro')
+            ->where('cliente_id', $cliente->id)
+            ->where('estado', 'confirmada')
+            ->orderByDesc('fecha')
+            ->orderByDesc('id')
+            ->get();
+
+        // Resumen general de la cuenta.
+        $totalVentas = $ventasCliente->sum('total');
+
+        $totalPagado = $ventasCliente->sum(function ($venta) {
+            return $venta->pagos->sum('monto');
+        });
+
+        $saldoCuenta = round($totalVentas - $totalPagado, 2);
+
+        return view('tenant.ventas.cuenta-corriente', compact(
+            'cliente',
+            'ventasCliente',
+            'totalVentas',
+            'totalPagado',
+            'saldoCuenta'
+        ));
+    }
 
     public function anular(Venta $venta)
     {
