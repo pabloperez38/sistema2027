@@ -13,28 +13,18 @@ return new class extends Migration
     {
         Schema::create('ventas', function (Blueprint $table) {
             $table->id();
-
             $table->string('numero')->unique();
-
             $table->foreignId('cliente_id')
                 ->constrained('clientes')
                 ->restrictOnDelete();
-
             $table->dateTime('fecha');
-
             $table->decimal('subtotal', 12, 2)->default(0);
-
             $table->decimal('descuento_porcentaje', 5, 2)->default(0);
             $table->decimal('descuento', 12, 2)->default(0);
-
             $table->decimal('impuestos', 12, 2)->default(0);
-
             $table->decimal('total', 12, 2)->default(0);
-
             $table->text('observaciones')->nullable();
-
             $table->string('estado')->default('pendiente');
-
             $table->timestamps();
         });
     }

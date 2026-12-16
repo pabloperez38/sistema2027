@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Tenant;
 
 use App\Http\Controllers\Controller;
 use App\Models\Caja;
+use App\Models\Venta;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -220,7 +221,7 @@ class CajaController extends Controller
             ->orderBy('created_at')
             ->get();
 
-        // Totales de ingresos y egresos.
+        // Totales generales de ingresos y egresos.
         $totalIngresos = $movimientos
             ->where('tipo', 'ingreso')
             ->sum('monto');
@@ -231,13 +232,39 @@ class CajaController extends Controller
 
         $saldoMovimientos = $totalIngresos - $totalEgresos;
 
+        // Período que comprende la apertura.
+        $fechaInicio = $apertura->fecha_apertura;
+        $fechaFin = $apertura->fecha_cierre ?? now();
+
+        // Ventas realizadas durante esta apertura.
+        $ventas = Venta::whereBetween('fecha', [
+            $fechaInicio,
+            $fechaFin
+        ]);
+
+        // Ventas que continúan confirmadas.
+        $totalVentas = (clone $ventas)
+            ->where('estado', 'confirmada')
+            ->sum('total');
+
+        // Ventas que fueron anuladas.
+        $totalVentasAnuladas = (clone $ventas)
+            ->where('estado', 'anulada')
+            ->sum('total');
+
+        // Importe neto de ventas.
+        $ventasNetas = $totalVentas;
+
         return view('tenant.caja.movimientos', compact(
             'caja',
             'apertura',
             'movimientos',
             'totalIngresos',
             'totalEgresos',
-            'saldoMovimientos'
+            'saldoMovimientos',
+            'totalVentas',
+            'totalVentasAnuladas',
+            'ventasNetas'
         ));
     }
 }

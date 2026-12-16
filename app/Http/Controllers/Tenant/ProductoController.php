@@ -112,7 +112,10 @@ class ProductoController extends Controller
      */
     public function edit(Producto $producto)
     {
-        $categorias = Categoria::where('estado', true)->orderBy('nombre', 'asc')->get();
+        $categorias = Categoria::where('estado', true)
+            ->orWhere('id', $producto->categoria_id)
+            ->orderBy('nombre', 'asc')
+            ->get();
         $proveedores = Proveedor::all();
         return view('tenant.productos.edit', compact('producto', 'categorias', 'proveedores'));
     }

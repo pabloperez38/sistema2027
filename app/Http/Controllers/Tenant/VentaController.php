@@ -632,4 +632,122 @@ class VentaController extends Controller
 
         return back()->with('success', 'Cuenta corriente actualizada correctamente.');
     }
+
+
+    public function anular(Venta $venta)
+    {
+        try {
+            DB::transaction(function () use ($venta) {
+
+                // Bloqueamos la venta para evitar anulaciones simultáneas.
+                $venta = Venta::whereKey($venta->id)
+                    ->lockForUpdate()
+                    ->firstOrFail();
+
+                if ($venta->estado !== 'confirmada') {
+                    throw ValidationException::withMessages([
+                        'venta' => 'Esta venta no se puede anular porque no está confirmada.',
+                    ]);
+                }
+
+                // Cargamos los detalles y pagos originales.
+                $venta->load(['detalles', 'pagos']);
+
+                // 1. Recuperar el stock.
+                $productoIds = $venta->detalles
+                    ->pluck('producto_id')
+                    ->unique()
+                    ->sort()
+                    ->values();
+
+                $productos = Producto::whereIn('id', $productoIds)
+                    ->orderBy('id')
+                    ->lockForUpdate()
+                    ->get()
+                    ->keyBy('id');
+
+                foreach ($venta->detalles as $detalle) {
+                    $producto = $productos->get($detalle->producto_id);
+
+                    if (!$producto) {
+                        throw ValidationException::withMessages([
+                            'venta' => 'No se encontró uno de los productos de la venta.',
+                        ]);
+                    }
+
+                    $producto->increment('stock', $detalle->cantidad);
+                }
+
+                // 2. Calcular lo que realmente pagó el cliente,
+                // agrupando los importes por medio de pago.
+                $pagosPorMedio = $venta->pagos
+                    ->groupBy('medio_pago');
+
+                $totalDevolucion = (float) $venta->pagos->sum('monto');
+
+                // 3. Registrar las devoluciones en caja.
+                if ($totalDevolucion > 0) {
+
+                    $caja = Caja::where('nombre', 'Caja principal')
+                        ->lockForUpdate()
+                        ->firstOrFail();
+
+                    $apertura = $caja->aperturas()
+                        ->whereNull('fecha_cierre')
+                        ->lockForUpdate()
+                        ->first();
+
+                    if (!$apertura) {
+                        throw ValidationException::withMessages([
+                            'venta' => 'No se puede anular esta venta porque no hay una caja abierta para registrar la devolución.',
+                        ]);
+                    }
+
+                    foreach ($pagosPorMedio as $medioPago => $pagos) {
+
+                        $monto = round((float) $pagos->sum('monto'), 2);
+
+                        if ($monto <= 0) {
+                            continue;
+                        }
+
+                        $apertura->movimientos()->create([
+                            'tipo' => 'egreso',
+                            'concepto' => 'Devolución por anulación de venta ' . $venta->numero,
+                            'medio_pago' => $medioPago,
+                            'monto' => $monto,
+                            'referencia_tipo' => 'venta_anulacion',
+                            'referencia_id' => $venta->id,
+                            'observaciones' => 'Devolución de los pagos registrados para esta venta.',
+                        ]);
+                    }
+                }
+
+                // 4. Anular la venta.
+                // Al dejar de estar confirmada, ya no se considera deuda pendiente.
+                $venta->update([
+                    'estado' => 'anulada',
+                ]);
+            });
+
+            return redirect()
+                ->route('ventas.show', $venta->id)
+                ->with('swal', [
+                    'icon' => 'success',
+                    'title' => 'Venta anulada',
+                    'text' => 'La venta fue anulada, se recuperó el stock y se registraron las devoluciones correspondientes.',
+                ]);
+        } catch (ValidationException $e) {
+            throw $e;
+        } catch (\Throwable $e) {
+
+            report($e);
+
+            return back()->with('swal', [
+                'icon' => 'error',
+                'title' => 'No se pudo anular la venta',
+                'text' => 'Ocurrió un error al procesar la anulación. No se realizaron cambios parciales.',
+            ]);
+        }
+    }
 }
