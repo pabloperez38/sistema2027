@@ -3,6 +3,7 @@
 use App\Http\Controllers\TenantController;
 use App\Http\Controllers\PlanController;
 use Illuminate\Support\Facades\Route;
+use App\Models\Plan;
 
 foreach (config('tenancy.central_domains') as $domain) {
 
@@ -10,7 +11,28 @@ foreach (config('tenancy.central_domains') as $domain) {
 
         // Página principal
         Route::get('/', function () {
-            return view('index');
+
+            $planes = Plan::where('activo', true)
+                ->orderBy('precio')
+                ->get();
+
+            // Separar el plan destacado
+            $destacado = $planes->firstWhere('destacado', true);
+
+            // Obtener los demás planes
+            $restantes = $planes->reject(function ($plan) {
+                return $plan->destacado;
+            })->values();
+
+            // Insertar el destacado en el medio
+            if ($destacado) {
+                $posicion = intdiv($restantes->count(), 2);
+                $restantes->splice($posicion, 0, [$destacado]);
+            }
+
+            $planes = $restantes;
+
+            return view('index', compact('planes'));
         });
 
         // Dashboard central

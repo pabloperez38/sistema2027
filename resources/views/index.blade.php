@@ -268,7 +268,6 @@
             </div>
         </section>
 
-        <!-- PLANES -->
 
         <!-- PLANES -->
         <section class="section" id="planes">
@@ -285,109 +284,94 @@
 
                 <div class="plans-grid">
 
-                    <!-- PLAN INICIAL -->
-                    <div class="plan-card">
+                    @forelse ($planes as $plan)
+                        <div class="plan-card {{ $plan->destacado ? 'plan-featured' : '' }}">
 
-                        <div class="plan-icon">🌱</div>
+                            @if ($plan->destacado)
+                                <div class="plan-ribbon">MÁS ELEGIDO</div>
+                            @endif
 
-                        <h3>VentaNexo Inicial</h3>
+                            <div class="plan-icon">
+                                @if ($plan->destacado)
+                                    ⭐
+                                @elseif ($plan->limite_productos === null)
+                                    ♾️
+                                @elseif ($plan->limite_productos <= 10)
+                                    🌱
+                                @else
+                                    📦
+                                @endif
+                            </div>
+                            <h3>{{ $plan->nombre }}</h3>
 
-                        <p class="plan-description">
-                            Ideal para pequeños comercios que buscan
-                            organizar y simplificar su gestión diaria.
-                        </p>
+                            <p class="plan-description">
+                                {{ $plan->descripcion ?? 'Una solución para organizar y simplificar la gestión de tu negocio.' }}
+                            </p>
 
-                        <div class="plan-limit">
-                            <strong>100</strong>
-                            <span>productos como máximo</span>
+                            <div class="plan-limit">
+                                <strong>
+                                    {{ $plan->limite_productos === null ? '∞' : number_format($plan->limite_productos, 0, ',', '.') }}
+                                </strong>
+
+                                <span>
+                                    {{ $plan->limite_productos === null ? 'productos ilimitados' : 'productos como máximo' }}
+                                </span>
+                            </div>
+
+                            <div class="plan-divider"></div>
+
+                            <ul class="plan-features">
+
+                                <li>
+                                    ✓
+                                    {{ $plan->limite_productos === null
+                                        ? 'Productos ilimitados'
+                                        : 'Hasta ' . number_format($plan->limite_productos, 0, ',', '.') . ' productos' }}
+                                </li>
+
+                                <li>
+                                    ✓
+                                    {{ $plan->limite_categorias === null
+                                        ? 'Categorías ilimitadas'
+                                        : 'Hasta ' . number_format($plan->limite_categorias, 0, ',', '.') . ' categorías' }}
+                                </li>
+
+                                <li>✓ Gestión de ventas</li>
+                                <li>✓ Gestión de compras</li>
+                                <li>✓ Clientes y proveedores</li>
+                                <li>✓ Control de caja</li>
+                                <li>✓ Base de datos independiente</li>
+
+                                <li>
+                                    @if ($plan->soporte_whatsapp)
+                                        ✓ Soporte directo por WhatsApp
+                                    @else
+                                        <span class="text-muted">✕ Sin soporte por WhatsApp</span>
+                                    @endif
+                                </li>
+
+                            </ul>
+
+                            <a href="#contacto"
+                                class="btn {{ $plan->destacado ? 'btn-primary' : 'btn-outline' }} plan-button">
+                                Consultar
+                            </a>
+
                         </div>
 
-                        <div class="plan-divider"></div>
+                    @empty
 
-                        <ul class="plan-features">
-                            <li>✓ Hasta 100 productos</li>
-                            <li>✓ Gestión de ventas</li>
-                            <li>✓ Gestión de compras</li>
-                            <li>✓ Clientes y proveedores</li>
-                            <li>✓ Control de caja</li>
-                            <li>✓ Base de datos independiente</li>
-                        </ul>
-
-                        <a href="#contacto" class="btn btn-outline plan-button">
-                            Consultar
-                        </a>
-
-                    </div>
-
-                    <!-- PLAN CRECIMIENTO -->
-                    <div class="plan-card plan-featured">
-
-                        <div class="plan-ribbon">MÁS CAPACIDAD</div>
-
-                        <div class="plan-icon">🚀</div>
-
-                        <h3>VentaNexo Crecimiento</h3>
-
-                        <p class="plan-description">
-                            Para negocios en expansión que necesitan
-                            administrar un catálogo más amplio.
-                        </p>
-
-                        <div class="plan-limit">
-                            <strong>1.000</strong>
-                            <span>productos como máximo</span>
+                        <div class="plan-card">
+                            <h3>Planes próximamente</h3>
+                            <p>
+                                Estamos preparando nuestras opciones de suscripción.
+                                Contactanos para obtener información.
+                            </p>
+                            <a href="#contacto" class="btn btn-primary plan-button">
+                                Contactar
+                            </a>
                         </div>
-
-                        <div class="plan-divider"></div>
-
-                        <ul class="plan-features">
-                            <li>✓ Hasta 1.000 productos</li>
-                            <li>✓ Gestión de ventas</li>
-                            <li>✓ Gestión de compras</li>
-                            <li>✓ Clientes y proveedores</li>
-                            <li>✓ Control de caja</li>
-                            <li>✓ Base de datos independiente</li>
-                        </ul>
-
-                        <a href="#contacto" class="btn btn-primary plan-button">
-                            Consultar
-                        </a>
-
-                    </div>
-
-                    <!-- PLAN ILIMITADO -->
-                    <div class="plan-card">
-
-                        <div class="plan-icon">⭐</div>
-
-                        <h3>VentaNexo Ilimitado</h3>
-
-                        <p class="plan-description">
-                            Para comercios que necesitan máxima
-                            capacidad para administrar sus productos.
-                        </p>
-
-                        <div class="plan-limit">
-                            <strong>∞</strong>
-                            <span>productos ilimitados</span>
-                        </div>
-
-                        <div class="plan-divider"></div>
-
-                        <ul class="plan-features">
-                            <li>✓ Productos ilimitados</li>
-                            <li>✓ Gestión de ventas</li>
-                            <li>✓ Gestión de compras</li>
-                            <li>✓ Clientes y proveedores</li>
-                            <li>✓ Control de caja</li>
-                            <li>✓ Base de datos independiente</li>
-                        </ul>
-
-                        <a href="#contacto" class="btn btn-outline plan-button">
-                            Consultar
-                        </a>
-
-                    </div>
+                    @endforelse
 
                 </div>
 
@@ -398,6 +382,7 @@
 
             </div>
         </section>
+
 
 
         <!-- CTA -->

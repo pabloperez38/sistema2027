@@ -12,18 +12,28 @@ class VerificarSuscripcion
     {
         $tenant = tenant();
 
-        // Si no hay un tenant identificado, continuar.
+        dd([
+            'tenant_id' => $tenant?->id,
+            'estado_suscripcion' => $tenant?->estado_suscripcion,
+            'fecha_fin_suscripcion' => $tenant?->fecha_fin_suscripcion,
+            'esta_vencido' => $tenant?->estaVencido(),
+        ]);
+
         if (!$tenant) {
             return $next($request);
         }
 
-        // Verificar el estado de la suscripción.
-        $estadoActivo = $tenant->estado_suscripcion === 'activa';
+        // Estados que permiten utilizar el sistema
+        $estadosPermitidos = ['activa', 'prueba_gratis'];
 
-        // Verificar la fecha de vencimiento.
+        $estadoPermitido = in_array(
+            $tenant->estado_suscripcion,
+            $estadosPermitidos
+        );
+
         $vencido = $tenant->estaVencido();
 
-        if (!$estadoActivo || $vencido) {
+        if (!$estadoPermitido || $vencido) {
             return redirect()->route('suscripcion.vencida');
         }
 
