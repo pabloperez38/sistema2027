@@ -10,14 +10,7 @@ class VerificarSuscripcion
 {
     public function handle(Request $request, Closure $next): Response
     {
-        $tenant = tenant();
-
-        dd([
-            'tenant_id' => $tenant?->id,
-            'estado_suscripcion' => $tenant?->estado_suscripcion,
-            'fecha_fin_suscripcion' => $tenant?->fecha_fin_suscripcion,
-            'esta_vencido' => $tenant?->estaVencido(),
-        ]);
+        $tenant = tenant();       
 
         if (!$tenant) {
             return $next($request);
@@ -34,7 +27,10 @@ class VerificarSuscripcion
         $vencido = $tenant->estaVencido();
 
         if (!$estadoPermitido || $vencido) {
-            return redirect()->route('suscripcion.vencida');
+            dd('BLOQUEADO POR MIDDLEWARE', [
+                'estadoPermitido' => $estadoPermitido,
+                'vencido' => $vencido,
+            ]);
         }
 
         return $next($request);
