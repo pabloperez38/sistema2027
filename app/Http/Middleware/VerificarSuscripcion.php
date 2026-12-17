@@ -10,7 +10,7 @@ class VerificarSuscripcion
 {
     public function handle(Request $request, Closure $next): Response
     {
-        $tenant = tenant();       
+        $tenant = tenant();
 
         if (!$tenant) {
             return $next($request);
@@ -27,10 +27,7 @@ class VerificarSuscripcion
         $vencido = $tenant->estaVencido();
 
         if (!$estadoPermitido || $vencido) {
-            dd('BLOQUEADO POR MIDDLEWARE', [
-                'estadoPermitido' => $estadoPermitido,
-                'vencido' => $vencido,
-            ]);
+            return redirect()->route('suscripcion.vencida');
         }
 
         return $next($request);
