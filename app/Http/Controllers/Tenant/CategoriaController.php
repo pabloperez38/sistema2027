@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Tenant;
 
 use App\Http\Controllers\Controller;
 use App\Models\Categoria;
+use App\Models\Producto;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 
@@ -112,8 +113,22 @@ class CategoriaController extends Controller
      */
     public function destroy(string $id)
     {
-        $nombre = Categoria::findOrFail($id)->nombre;
-        Categoria::destroy($id);
+        $categoria = Categoria::findOrFail($id);
+
+        // Verificar si la categoría tiene productos asociados
+        $tieneProductos = Producto::where('categoria_id', $categoria->id)->exists();
+
+        if ($tieneProductos) {
+            return redirect()->route('categorias.index')->with('swal', [
+                'icon' => 'error',
+                'title' => 'No se puede eliminar',
+                'text' => "La categoría '{$categoria->nombre}' tiene productos asociados. No se puede eliminar.",
+            ]);
+        }
+
+        $nombre = $categoria->nombre;
+
+        $categoria->delete();
 
         return redirect()->route('categorias.index')->with('swal', [
             'icon' => 'success',

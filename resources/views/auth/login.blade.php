@@ -55,15 +55,15 @@
                                 <div class="app-brand justify-content-center mb-4">
                                     <a href="{{ url('/') }}" class="app-brand-link">
                                         <img src="https://www.ventanexo.com.ar/images/ventanexo.png" alt="VentaNexo"
-                                            style="max-width: 220px; max-height: 80px; object-fit: contain;">
+                                            style="max-width: 220px; object-fit: contain;">
                                     </a>
                                 </div>
                             </a>
                         </div>
                         <!-- /Logo -->
 
-                        <h4 class="mb-2">¡Bienvenido a tu tienda</h4>
-                        <p class="mb-4">Inicia sesión con tus credenciales comenzar</p>
+                        <h3 class="mb-2 text-center">¡Bienvenido a tu tienda!</h3>
+                        <p class="mb-4 text-center">Inicia sesión con tus credenciales comenzar</p>
 
                         <!-- Session Status -->
                         @if (session('status'))

@@ -15,7 +15,7 @@ use App\Http\Controllers\Tenant\VentaController;
 use Illuminate\Support\Facades\Route;
 use Stancl\Tenancy\Middleware\InitializeTenancyByDomain;
 use Stancl\Tenancy\Middleware\PreventAccessFromCentralDomains;
-
+use App\Http\Controllers\Tenant\DashboardController;
 /*
 |--------------------------------------------------------------------------
 | Tenant Routes
@@ -41,9 +41,10 @@ Route::middleware([
         return view('suscripcion-vencida');
     })->name('suscripcion.vencida');
 
-    Route::get('/dashboard', function () {
-        return view('dashboard');
-    })->middleware(['auth', 'verified', 'suscripcion'])->name('dashboard');
+
+    Route::get('/dashboard', [DashboardController::class, 'index'])
+        ->middleware(['auth', 'verified', 'suscripcion'])
+        ->name('dashboard');
 
     require __DIR__ . '/auth.php';
 

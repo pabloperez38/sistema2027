@@ -172,16 +172,7 @@
                                     <label class="form-check-label fw-semibold" for="soporte_whatsapp">
                                         <i class="bx bxl-whatsapp text-success me-1"></i> Incluye Soporte por WhatsApp
                                     </label>
-                                </div>
-
-                                <div class="form-check form-switch mb-3">
-                                    <input class="form-check-input" type="checkbox" id="dominio_personalizado"
-                                        name="dominio_personalizado" value="1"
-                                        {{ old('dominio_personalizado') ? 'checked' : '' }} />
-                                    <label class="form-check-label fw-semibold" for="dominio_personalizado">
-                                        <i class="bx bx-globe text-primary me-1"></i> Permite Dominio Personalizado
-                                    </label>
-                                </div>
+                                </div>                                
 
                                 <div class="form-check form-switch mb-3">
                                     <input class="form-check-input" type="checkbox" id="destacado" name="destacado"
