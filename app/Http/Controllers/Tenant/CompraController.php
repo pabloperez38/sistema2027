@@ -61,7 +61,17 @@ class CompraController extends Controller
             'observaciones' => 'nullable|string',
 
             'detalles' => 'required|array|min:1',
-            'detalles.*.producto_id' => 'required|exists:productos,id',
+            'detalles.*.producto_id' => [
+                'required',
+                'exists:productos,id',
+                function ($attribute, $value, $fail) {
+                    $producto = Producto::find($value);
+
+                    if ($producto && !$producto->estado) {
+                        $fail('No se pueden agregar productos inactivos a una compra.');
+                    }
+                },
+            ],
             'detalles.*.cantidad' => 'required|integer|min:1',
             'detalles.*.precio_unitario' => 'required|numeric|min:0',
         ]);
@@ -178,6 +188,12 @@ class CompraController extends Controller
                 ->with('error', 'No se puede editar una compra anulada.');
         }
 
+        // Obtener los productos que ya pertenecen a esta compra.
+        $productosAnteriores = $compra->detalles()
+            ->pluck('producto_id')
+            ->unique()
+            ->toArray();
+
         $validated = $request->validate([
             'proveedor_id' => 'required|exists:proveedores,id',
             'fecha' => 'required|date',
@@ -188,7 +204,27 @@ class CompraController extends Controller
             'observaciones' => 'nullable|string',
 
             'detalles' => 'required|array|min:1',
-            'detalles.*.producto_id' => 'required|exists:productos,id',
+
+            'detalles.*.producto_id' => [
+                'required',
+                'exists:productos,id',
+                function ($attribute, $value, $fail) use ($productosAnteriores) {
+
+                    // Si el producto ya pertenecía a la compra,
+                    // permitimos conservarlo aunque esté inactivo.
+                    if (in_array($value, $productosAnteriores)) {
+                        return;
+                    }
+
+                    // Si es un producto nuevo, debe estar activo.
+                    $producto = Producto::find($value);
+
+                    if ($producto && !$producto->estado) {
+                        $fail('No se pueden agregar productos inactivos nuevos a una compra.');
+                    }
+                },
+            ],
+
             'detalles.*.cantidad' => 'required|integer|min:1',
             'detalles.*.precio_unitario' => 'required|numeric|min:0',
         ]);
@@ -313,6 +349,7 @@ class CompraController extends Controller
     /**
      * Remove the specified resource from storage.
      */
+
     public function destroy(Compra $compra)
     {
         // Si ya está anulada, no hacemos nada
@@ -332,7 +369,14 @@ class CompraController extends Controller
                     ->lockForUpdate()
                     ->firstOrFail();
 
-                // Devolver al stock la cantidad comprada
+                // Comprobar que exista stock suficiente
+                if ($producto->stock < $detalle->cantidad) {
+                    throw \Illuminate\Validation\ValidationException::withMessages([
+                        'stock' => "No hay stock suficiente del producto {$producto->nombre} para anular esta compra."
+                    ]);
+                }
+
+                // Descontar del stock las unidades compradas
                 $producto->decrement('stock', $detalle->cantidad);
             }
 

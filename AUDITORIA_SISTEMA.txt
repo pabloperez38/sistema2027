@@ -1,18 +1,52 @@
 AUDITORIA COMPARATIVA DEL SISTEMA VENTANEXO
-Fecha de revision: 2026-12-16
+Fecha de revision: 2026-12-17
 Entorno revisado: C:\wamp64\www\sistemadeventas
 
 RESUMEN EJECUTIVO
 -----------------
-Se comparo el codigo actual con la auditoria anterior. Algunas observaciones
-ya no aplican: existe proteccion para la administracion central, middleware
-para el estado de suscripcion, controles de limites en la creacion de productos
-y categorias, y las migraciones centrales aparecen aplicadas.
+Se comparo la auditoria anterior con el codigo vigente y se verifico el estado
+actual de las observaciones pendientes. Varias mejoras ya fueron implementadas:
 
-El informe anterior tenia datos desactualizados. Permanecen pendientes la
-validacion automatizada de las operaciones tenant, permisos por usuario,
-verificacion de migraciones tenant y varios problemas funcionales identificados
-en ventas, compras y preparacion de despliegue.
+- Se agrego la accion de anulacion de ventas con transaccion y bloqueos.
+- El estado prueba_gratis se encuentra permitido por el middleware de suscripcion
+  y se respeta la fecha de vencimiento.
+- Las migraciones tenant de remeras y ropas figuran aplicadas.
+- Permanecen implementadas la proteccion central, los limites de productos y
+  categorias y las migraciones centrales.
+
+Los riesgos principales que aun requieren trabajo son la anulacion de compras
+sin validacion de stock disponible, la ausencia de roles y permisos internos,
+la falta de pruebas ejecutables y aisladas por tenant, el procedimiento de
+backup/restauracion y el reforzamiento del despliegue.
+
+ACTUALIZACION RESPECTO A LA REVISION ANTERIOR
+----------------------------------------------
+[RESUELTO] 1. Anulacion de ventas
+- Se encontro public function anular(Venta $venta) en
+  app/Http/Controllers/Tenant/VentaController.php.
+- La implementacion usa DB::transaction, lockForUpdate y recuperacion de stock.
+- Si existen pagos, registra egresos en la caja abierta usando el medio de pago.
+- Solo permite anular ventas cuyo estado sea confirmada.
+- Evita anular dos veces al bloquear y volver a leer la venta.
+- Falta agregar pruebas automatizadas para confirmar todos los escenarios.
+
+[RESUELTO] 2. Estado prueba_gratis
+- VerificarSuscripcion permite activa y prueba_gratis.
+- estaVencido() considera la fecha_fin_suscripcion y rechaza fechas anteriores
+  al dia actual.
+- Una prueba sin fecha de fin no se considera vencida por el metodo actual.
+- Falta definir mediante requisitos si una prueba sin fecha debe ser valida y
+  agregar pruebas del estado y sus fechas.
+
+[RESUELTO] 6. Migraciones tenant
+- Se verificaron los tenants remeras y ropas.
+- Las 17 migraciones tenant mostradas para remeras figuran como aplicadas.
+- Las 17 migraciones tenant mostradas para ropas figuran como aplicadas.
+- La verificacion fue efectiva con:
+  php artisan tenants:run migrate:status --tenants=remeras
+  --argument="--path=database/migrations/tenant"
+  php artisan tenants:run migrate:status --tenants=ropas
+  --argument="--path=database/migrations/tenant"
 
 ESTADO DEL ENTORNO VERIFICADO
 -----------------------------
@@ -25,7 +59,8 @@ ESTADO DEL ENTORNO VERIFICADO
 - Base central: las 8 migraciones reportadas por migrate:status figuran como
   aplicadas.
 - Tenants encontrados: remeras y ropas.
-- Estado de migraciones tenant: no confirmado durante esta revision.
+- Estado de migraciones tenant: remeras y ropas verificadas; las migraciones
+  listadas figuran aplicadas.
 - Pruebas: las dependencias Pest 5.4 y PHPUnit 13.4.7 figuran en composer.lock,
   pero no estan instaladas en vendor/bin. php artisan test no esta disponible.
 - tests/: 12 archivos; las pruebas existentes no cubren los flujos comerciales
@@ -61,34 +96,26 @@ el codigo:
 HALLAZGOS PENDIENTES
 --------------------
 
-[ALTO] 1. La ruta para anular ventas no tiene accion en el controlador
-Evidencia:
-- routes/tenant.php registra PATCH ventas/{venta}/anular y lo dirige a anular.
-- VentaController no define el metodo anular.
+[RESUELTO CON VALIDACION PENDIENTE] 1. La ruta de anulacion de ventas
+- Estado: la accion ya fue implementada.
+- Evidencia:
+  routes/tenant.php registra PATCH ventas/{venta}/anular y lo dirige a anular.
+  VentaController::anular ya existe en el controlador.
+- Resultado actual:
+  la anulacion usa transaccion, bloquea la venta y los productos, recupera el
+  stock y registra devoluciones de caja cuando existen pagos.
+- Pendiente:
+  agregar pruebas para venta pendiente, confirmada, pagada, anulada y
+  anulacion simultanea o repetida.
 
-Impacto:
-Al invocar esa ruta, la operacion no puede completarse y puede terminar en un
-error de servidor.
-
-Accion recomendada:
-- Implementar la anulacion con transaccion y bloqueos, contemplando stock,
-  pagos, movimientos de caja y ventas ya cobradas.
-- Definir como se revierte un cobro sin borrar el historial.
-- Agregar pruebas para venta pendiente, confirmada, pagada y anulacion repetida.
-
-[ALTO] 2. El estado prueba_gratis no tiene un flujo definido en el middleware
-Evidencia:
-- La migracion define prueba_gratis como estado predeterminado.
-- VerificarSuscripcion solo permite el estado activa y redirige los demas.
-
-Impacto:
-Un tenant en prueba_gratis no puede operar con el middleware actual, aunque su
-periodo de prueba pudiera seguir vigente.
-
-Accion recomendada:
-- Definir si la prueba gratuita debe permitir acceso y bajo que fecha de fin.
-- Aplicar esa regla en el middleware y cubrir activa, prueba vigente, prueba
-  vencida, cancelada, vencida y fechas nulas con pruebas.
+[RESUELTO CON VALIDACION PENDIENTE] 2. El estado prueba_gratis
+- Estado: el middleware ya permite prueba_gratis.
+- Evidencia:
+  VerificarSuscripcion incluye activa y prueba_gratis en los estados permitidos.
+  Tenant::estaVencido() compara la fecha fin con el dia actual.
+- Pendiente:
+  decidir si una prueba sin fecha fin es valida y cubrir mediante pruebas activa,
+  prueba vigente, prueba vencida, cancelada, vencida y fecha fin nula.
 
 [ALTO] 3. Faltan roles y permisos internos por tenant
 Evidencia:
@@ -138,20 +165,17 @@ Accion recomendada:
 - Confirmar que la sesion, consultas y route binding de un tenant no acceden al
   otro.
 
-[ALTO] 6. No se pudo confirmar el estado de migraciones tenant
-Evidencia:
-- Hay dos tenants registrados.
-- Las migraciones centrales estan aplicadas, pero no se obtuvo un estado valido
-  para las migraciones guardadas en database/migrations/tenant.
-
-Impacto:
-No se puede asegurar que las bases de los comercios tengan el esquema requerido
-por la version actual del codigo.
-
-Accion recomendada:
-- Verificar el estado de cada base tenant con un procedimiento de solo lectura.
-- Aplicar migraciones pendientes mediante el comando tenant documentado,
-  despues de confirmar backup y revisar el resultado.
+[RESUELTO] 6. Estado de migraciones tenant
+- Evidencia:
+  Se encontraron los tenants remeras y ropas.
+  Con php artisan tenants:run migrate:status y --path=database/migrations/tenant
+  se verifico que todas las migraciones tenant listadas figuran aplicadas.
+- Resultado:
+  remeras y ropas tienen el esquema tenant migrado hasta las migraciones
+  disponibles al momento de la revision.
+- Accion operativa pendiente:
+  repetir el procedimiento despues de agregar nuevas migraciones tenant y
+  documentar backups previos a la ejecucion de migrate.
 
 [ALTO] 7. El workflow de despliegue no muestra validaciones ni rollback
 Evidencia:
@@ -170,21 +194,20 @@ Accion recomendada:
 - Revisar por separado el script deploy-ventanexo, backups y errores de
   migracion antes de modificar el proceso de produccion.
 
-[MEDIO] 8. La anulacion de compras puede dejar stock negativo
-Evidencia:
-- CompraController::destroy descuenta del stock la cantidad comprada y marca
-  la compra anulada.
-- Esa operacion no valida que exista stock suficiente para descontar.
-
-Impacto:
-Si unidades compradas ya se vendieron o se ajusto el stock, la anulacion puede
-crear una cantidad negativa o una inconsistencia de inventario.
-
-Accion recomendada:
-- Definir el comportamiento cuando no alcanza el stock disponible.
-- Validar y bloquear los productos dentro de la transaccion antes de modificar
-  el stock.
-- Cubrir la anulacion cuando hay stock suficiente e insuficiente.
+[ALTO] 8. La anulacion de compras puede dejar stock negativo
+- Evidencia:
+  CompraController::destroy carga los detalles, bloquea cada producto y resta
+  stock con decrement(), pero no verifica que el stock actual alcance la cantidad.
+  Luego marca la compra como anulada.
+- Impacto:
+  Si parte de las unidades fueron vendidas o ajustadas, la anulacion puede crear
+  stock negativo o una diferencia de inventario.
+- Accion recomendada:
+  calcular el nuevo stock dentro de la transaccion;
+  rechazar la anulacion si algun nuevoStock es menor que cero;
+  bloquear todos los productos antes de modificar cualquiera;
+  mantener la compra activa si falla el conjunto;
+  probar anulacion con stock suficiente e insuficiente.
 
 [MEDIO] 9. Los controles de limites pueden tener una condicion de carrera
 Evidencia:
@@ -278,35 +301,69 @@ RESULTADOS DE VALIDACION DE ESTA REVISION
 - php artisan migrate:status: OK; todas las migraciones centrales listadas
   figuran como aplicadas.
 - php artisan tenants:list: OK; encontro remeras y ropas.
-- php artisan tenants:run migrate:status: no permitio pasar las opciones de
-  rutas requeridas para validar database/migrations/tenant; no se considero
-  evidencia de que las migraciones tenant esten aplicadas.
+- php artisan tenants:run migrate:status --tenants=remeras
+  --argument="--path=database/migrations/tenant": OK; las 17 migraciones
+  tenant listadas figuran aplicadas.
+- php artisan tenants:run migrate:status --tenants=ropas
+  --argument="--path=database/migrations/tenant": OK; las 17 migraciones
+  tenant listadas figuran aplicadas.
 - php artisan test --compact: NO DISPONIBLE en este vendor; comando test no
   definido.
 - composer show --locked pestphp/pest y phpunit/phpunit: versiones presentes
   en composer.lock, no prueba de que esten instaladas localmente.
-- Revision de rutas/controladores: la ruta de anulacion de venta no encuentra
-  una accion anular en VentaController.
+- Test-Path vendor/bin/pest: false.
+- Test-Path vendor/bin/phpunit: false.
+- Revision de rutas/controladores: la accion de anulacion de VentaController
+  ya fue encontrada e implementada.
+- Revision de CompraController: la anulacion resta stock sin validar stock
+  disponible suficiente.
 - No se modificaron datos de las bases tenant.
 - Se conservaron sin cambios los cambios locales preexistentes en
   ProductoController.php, edit.blade.php y resources/views/errors/.
 
+MATRIZ ACTUALIZADA
+------------------
+[RESUELTO] Administracion central protegida.
+[RESUELTO] Middleware de suscripcion registrado.
+[RESUELTO] Limites basicos de productos y categorias.
+[RESUELTO] Migraciones centrales aplicadas.
+[RESUELTO] Accion de anulacion de ventas implementada.
+[RESUELTO] Estado prueba_gratis permitido por el middleware.
+[RESUELTO] Estado de migraciones confirmado para remeras y ropas.
+[PENDIENTE] Validacion de stock suficiente al anular compras.
+[PENDIENTE] Roles y permisos internos por tenant.
+[PENDIENTE] Pruebas comerciales, suscripciones y operaciones automatizadas.
+[PENDIENTE] Pruebas de aislamiento cross-tenant.
+[PENDIENTE] Bloqueo atomico completo de limites y prueba concurrente.
+[PENDIENTE] Historial independiente de movimientos de inventario.
+[PENDIENTE] Centralizacion de CENTRAL_DOMAIN y prefijo documentado.
+[PENDIENTE] Backup/restauracion verificados.
+[PENDIENTE] Validaciones de CI, build y despliegue con rollback.
+[PENDIENTE] Controles de produccion y monitoreo.
+[POR DEFINIR] Soft delete y versionado historico segun requisitos.
+
 PRIORIDAD SUGERIDA
 ------------------
-1. Corregir la ruta/accion de anulacion de venta y validar la anulacion de
-   compras contra el stock disponible.
-2. Definir el comportamiento de prueba_gratis y agregar permisos internos.
+1. Validar stock disponible al anular compras y agregar pruebas de suficiente e
+   insuficiente.
+2. Implementar roles y permisos internos por tenant.
 3. Instalar dependencias de desarrollo, restaurar la ejecucion de pruebas y
-   cubrir las operaciones comerciales y el aislamiento tenant.
-4. Confirmar migraciones tenant y establecer backup/restauracion verificados.
+   cubrir operaciones comerciales, suscripciones y aislamiento tenant.
+4. Establecer backup/restauracion verificados y documentar su operacion.
 5. Corregir la documentacion/configuracion de dominio y reforzar el workflow de
    despliegue y los controles de produccion.
+6. Completar el bloqueo atomico de limites y evaluar el libro de movimientos
+   de inventario.
 
 CONCLUSION
 ----------
-La auditoria anterior debe actualizarse: la administracion central, la
-comprobacion de suscripcion, los limites basicos y las migraciones centrales
-ya tienen implementacion o evidencia positiva. Los riesgos prioritarios que
-siguen son la anulacion de ventas incompleta, la anulacion de compras sin
-validacion de stock, la politica de prueba gratuita, los permisos tenant y la
-falta de pruebas ejecutables para los flujos comerciales.
+La auditoria anterior queda actualizada: la administracion central, la
+comprobacion de suscripcion, los limites basicos, las migraciones centrales y
+tenant, y la accion de anulacion de ventas tienen implementacion o evidencia
+positiva. La accion de anulacion de ventas conserva pendiente la cobertura
+automatica de sus escenarios.
+
+Los riesgos prioritarios vigentes son la anulacion de compras sin validacion de
+stock, los permisos internos tenant, las pruebas no ejecutables, el aislamiento
+cross-tenant, el backup/restauracion y la falta de validaciones visibles antes
+del despliegue.

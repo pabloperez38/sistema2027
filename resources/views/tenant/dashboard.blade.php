@@ -193,17 +193,7 @@
                                     <i class="bx bx-x-circle text-danger me-2"></i>
                                     Sin soporte por WhatsApp
                                 @endif
-                            </div>
-
-                            <div class="col-md-6 mb-3">
-                                @if ($tenant->plan->dominio_personalizado)
-                                    <i class="bx bx-check-circle text-success me-2"></i>
-                                    Dominio personalizado incluido
-                                @else
-                                    <i class="bx bx-x-circle text-danger me-2"></i>
-                                    Sin dominio personalizado
-                                @endif
-                            </div>
+                            </div>                          
 
                         </div>
 

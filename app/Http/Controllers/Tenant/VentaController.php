@@ -378,7 +378,7 @@ class VentaController extends Controller
     {
         $caja = Caja::where('nombre', 'Caja principal')
             ->lockForUpdate()
-            ->first();
+            ->first();            
 
         if (!$caja) {
             throw ValidationException::withMessages([

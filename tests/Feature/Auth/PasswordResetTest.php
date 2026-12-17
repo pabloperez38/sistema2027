@@ -1,7 +1,8 @@
+
 <?php
 
 use App\Models\User;
-use Illuminate\Auth\Notifications\ResetPassword;
+use App\Notifications\PasswordResetNotification;
 use Illuminate\Support\Facades\Notification;
 
 test('reset password link screen can be rendered', function () {
@@ -15,9 +16,16 @@ test('reset password link can be requested', function () {
 
     $user = User::factory()->create();
 
-    $this->post('/forgot-password', ['email' => $user->email]);
+    $response = $this->post('/forgot-password', [
+        'email' => $user->email,
+    ]);
 
-    Notification::assertSentTo($user, ResetPassword::class);
+    $response->assertSessionHasNoErrors();
+
+    Notification::assertSentTo(
+        $user,
+        PasswordResetNotification::class
+    );
 });
 
 test('reset password screen can be rendered', function () {
@@ -25,15 +33,32 @@ test('reset password screen can be rendered', function () {
 
     $user = User::factory()->create();
 
-    $this->post('/forgot-password', ['email' => $user->email]);
+    $this->post('/forgot-password', [
+        'email' => $user->email,
+    ]);
 
-    Notification::assertSentTo($user, ResetPassword::class, function ($notification) {
-        $response = $this->get('/reset-password/'.$notification->token);
+    Notification::assertSentTo(
+        $user,
+        PasswordResetNotification::class,
+        function ($notification) use ($user) {
 
-        $response->assertStatus(200);
+            $property = new ReflectionProperty(
+                $notification,
+                'token'
+            );
 
-        return true;
-    });
+            $token = $property->getValue($notification);
+
+            $response = $this->get(
+                '/reset-password/' . urlencode($token) .
+                '?email=' . urlencode($user->email)
+            );
+
+            $response->assertStatus(200);
+
+            return true;
+        }
+    );
 });
 
 test('password can be reset with valid token', function () {
@@ -41,20 +66,36 @@ test('password can be reset with valid token', function () {
 
     $user = User::factory()->create();
 
-    $this->post('/forgot-password', ['email' => $user->email]);
+    $this->post('/forgot-password', [
+        'email' => $user->email,
+    ]);
 
-    Notification::assertSentTo($user, ResetPassword::class, function ($notification) use ($user) {
-        $response = $this->post('/reset-password', [
-            'token' => $notification->token,
-            'email' => $user->email,
-            'password' => 'password',
-            'password_confirmation' => 'password',
-        ]);
+    Notification::assertSentTo(
+        $user,
+        PasswordResetNotification::class,
+        function ($notification) use ($user) {
 
-        $response
-            ->assertSessionHasNoErrors()
-            ->assertRedirect(route('login'));
+            $property = new ReflectionProperty(
+                $notification,
+                'token'
+            );
 
-        return true;
-    });
+            $token = $property->getValue($notification);
+
+            $response = $this->post('/reset-password', [
+                'token' => $token,
+                'email' => $user->email,
+                'password' => 'password',
+                'password_confirmation' => 'password',
+            ]);
+
+            $response
+                ->assertSessionHasNoErrors()
+                ->assertRedirect(route('login'));
+
+            return true;
+        }
+    );
+
+    expect(Hash::check('password', $user->fresh()->password))->toBeTrue();
 });

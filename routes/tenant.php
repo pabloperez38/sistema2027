@@ -41,7 +41,6 @@ Route::middleware([
         return view('suscripcion-vencida');
     })->name('suscripcion.vencida');
 
-
     Route::get('/dashboard', [DashboardController::class, 'index'])
         ->middleware(['auth', 'verified', 'suscripcion'])
         ->name('dashboard');
