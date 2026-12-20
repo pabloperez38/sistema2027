@@ -23,6 +23,7 @@ class Plan extends Model
         'dominio_personalizado',
         'destacado',
         'activo',
+        'limite_sucursales',
     ];
 
     protected function casts(): array
@@ -35,10 +36,20 @@ class Plan extends Model
             'dominio_personalizado' => 'boolean',
             'destacado' => 'boolean',
             'activo' => 'boolean',
+            'limite_sucursales' => 'integer',
         ];
     }
     public function tenants(): HasMany
     {
         return $this->hasMany(Tenant::class, 'plan_id');
+    }
+
+    public function puedeCrearSucursales(int $cantidadActual): bool
+    {
+        if ($this->limite_sucursales === null) {
+            return true;
+        }
+
+        return $cantidadActual < $this->limite_sucursales;
     }
 }

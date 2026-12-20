@@ -17,6 +17,7 @@ class Compra extends Model
         'total',
         'observaciones',
         'estado',
+        'sucursal_id'
     ];
 
     public function proveedor()
@@ -27,5 +28,9 @@ class Compra extends Model
     public function detalles()
     {
         return $this->hasMany(CompraDetalle::class);
+    }
+    public function sucursal()
+    {
+        return $this->belongsTo(Sucursal::class);
     }
 }

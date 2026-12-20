@@ -23,8 +23,7 @@ return new class extends Migration
                 ->restrictOnDelete();
 
             $table->unsignedInteger('cantidad');
-            $table->decimal('precio_unitario', 12, 2);
-            $table->decimal('descuento', 12, 2)->default(0);
+            $table->decimal('precio_unitario', 12, 2);        
             $table->decimal('subtotal', 12, 2)->default(0);
 
             $table->timestamps();
@@ -36,6 +35,6 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::dropIfExists('detalle_compras');
+        Schema::dropIfExists('compra_detalles');
     }
 };

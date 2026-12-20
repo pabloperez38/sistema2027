@@ -16,6 +16,8 @@ use Illuminate\Support\Facades\Route;
 use Stancl\Tenancy\Middleware\InitializeTenancyByDomain;
 use Stancl\Tenancy\Middleware\PreventAccessFromCentralDomains;
 use App\Http\Controllers\Tenant\DashboardController;
+use App\Http\Middleware\Tenant\EstablecerSucursalActiva;
+use App\Http\Controllers\Tenant\SucursalController;
 /*
 |--------------------------------------------------------------------------
 | Tenant Routes
@@ -32,6 +34,7 @@ Route::middleware([
     'web',
     InitializeTenancyByDomain::class,
     PreventAccessFromCentralDomains::class,
+    EstablecerSucursalActiva::class,
 ])->group(function () {
     Route::get('/', function () {
         return redirect('/login');
@@ -145,4 +148,14 @@ Route::middleware([
             Route::get('/cliente/{cliente}/cuenta-corriente', 'cuentaCorriente')
                 ->name('cuenta-corriente');
         });
+
+    // Sucursales
+    Route::post('/cambiar-sucursal', [SucursalController::class, 'cambiar'])
+        ->middleware(['auth', 'verified', 'suscripcion'])
+        ->name('sucursal.cambiar');
+
+    Route::resource('/sucursales', SucursalController::class)
+        ->except(['show'])
+        ->parameters(['sucursales' => 'sucursal'])
+        ->middleware(['auth', 'verified', 'suscripcion']);
 });

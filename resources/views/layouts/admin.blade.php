@@ -99,6 +99,13 @@
                                 <div>Ajustes</div>
                             </a>
                         </li>
+                        <!-- Sucursales -->
+                        <li class="menu-item {{ request()->routeIs('sucursales.*') ? 'active' : '' }}">
+                            <a href="{{ route('sucursales.index') }}" class="menu-link">
+                                <i class="menu-icon tf-icons bx bx-git-branch"></i>
+                                <div data-i18n="Sucursales">Sucursales</div>
+                            </a>
+                        </li>
 
                         <!-- Proveedores -->
                         <li class="menu-item {{ request()->routeIs('proveedores.*') ? 'active' : '' }}">
@@ -235,6 +242,31 @@
                         </div>
 
                         <ul class="navbar-nav flex-row align-items-center ms-auto">
+
+                            @if (tenant() && Auth::check())
+                                @php
+                                    $sucursales = \App\Models\Sucursal::where('activa', true)->orderBy('nombre')->get();
+                                @endphp
+
+                                @if ($sucursales->count() > 0)
+                                    <li class="nav-item me-3">
+                                        <form action="{{ route('sucursal.cambiar') }}" method="POST">
+                                            @csrf
+                                            <select name="sucursal_id" class="form-select form-select-sm"
+                                                onchange="this.form.submit()">
+
+                                                @foreach ($sucursales as $sucursal)
+                                                    <option value="{{ $sucursal->id }}"
+                                                        {{ session('sucursal_activa') == $sucursal->id ? 'selected' : '' }}>
+                                                        {{ $sucursal->nombre }}
+                                                    </option>
+                                                @endforeach
+
+                                            </select>
+                                        </form>
+                                    </li>
+                                @endif
+                            @endif
                             <!-- Dropdown Usuario -->
                             <li class="nav-item navbar-dropdown dropdown-user dropdown">
                                 <a class="nav-link dropdown-toggle hide-arrow" href="javascript:void(0);"
@@ -262,8 +294,8 @@
                                                 </div>
                                             </div>
                                         </a>
-                                    </li>                                   
-                                   
+                                    </li>
+
                                     <li>
                                         <div class="dropdown-divider"></div>
                                     </li>

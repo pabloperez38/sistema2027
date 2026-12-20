@@ -10,6 +10,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Support\Facades\DB;
+use App\Models\Tenant;
 
 class ProductoController extends Controller
 {
@@ -37,6 +38,7 @@ class ProductoController extends Controller
     /**
      * Store a newly created resource in storage.
      */
+
     public function store(Request $request)
     {
         // Verificar el límite de productos del plan del comercio
@@ -51,18 +53,6 @@ class ProductoController extends Controller
             ]);
         }
 
-        $limiteProductos = $plan->limite_productos;
-
-        if (
-            $limiteProductos !== null &&
-            Producto::count() >= $limiteProductos
-        ) {
-            return back()->with('swal', [
-                'icon' => 'warning',
-                'title' => 'Límite alcanzado',
-                'text' => "Tu plan permite hasta {$limiteProductos} productos. Para agregar más, necesitás cambiar de plan.",
-            ]);
-        }
         $validated = $request->validate([
             'codigo' => 'nullable|string|max:100|unique:productos,codigo',
             'nombre' => 'required|string|max:255',
@@ -85,12 +75,77 @@ class ProductoController extends Controller
             'estado.boolean' => 'El estado debe ser verdadero o falso.',
         ]);
 
-        $slugBase = Str::slug($request->nombre);
-        $count = Producto::where('slug', 'like', $slugBase . '%')->count();
-        $validated['slug'] = $count > 0 ? $slugBase . '-' . ($count + 1) : $slugBase;
-        $validated['precio_compra'] = $request->precio_compra ?? 0;
+        $conexionCentral = config('tenancy.database.central_connection');
 
-        Producto::create($validated);
+        $resultado = DB::connection($conexionCentral)->transaction(function () use (
+            $tenant,
+            $validated
+        ) {
+            // Si el tenant está persistido, bloquear su registro central.
+            // En las pruebas el tenant se crea en memoria y no tiene registro.
+            if ($tenant->exists) {
+                $tenantBloqueado = $tenant->newQuery()
+                    ->whereKey($tenant->getKey())
+                    ->lockForUpdate()
+                    ->firstOrFail();
+
+                $plan = $tenantBloqueado->plan;
+            } else {
+                $plan = $tenant->plan;
+            }
+
+            if (!$plan) {
+                return [
+                    'estado' => 'sin_plan',
+                ];
+            }
+
+            $limiteProductos = $plan->limite_productos;
+
+            if (
+                $limiteProductos !== null &&
+                Producto::count() >= $limiteProductos
+            ) {
+                return [
+                    'estado' => 'limite',
+                    'limite' => $limiteProductos,
+                ];
+            }
+
+            $slugBase = Str::slug($validated['nombre']);
+
+            $count = Producto::where('slug', 'like', $slugBase . '%')->count();
+
+            $validated['slug'] = $count > 0
+                ? $slugBase . '-' . ($count + 1)
+                : $slugBase;
+
+            $validated['precio_compra'] = $validated['precio_compra'] ?? 0;
+
+            Producto::create($validated);
+
+            return [
+                'estado' => 'creado',
+            ];
+        });
+
+        if ($resultado['estado'] === 'sin_plan') {
+            return back()->with('swal', [
+                'icon' => 'error',
+                'title' => 'Plan no disponible',
+                'text' => 'No se pudo verificar el plan de tu comercio. Contactá al administrador.',
+            ]);
+        }
+
+        if ($resultado['estado'] === 'limite') {
+            $limiteProductos = $resultado['limite'];
+
+            return back()->with('swal', [
+                'icon' => 'warning',
+                'title' => 'Límite alcanzado',
+                'text' => "Tu plan permite hasta {$limiteProductos} productos. Para agregar más, necesitás cambiar de plan.",
+            ]);
+        }
 
         return redirect()->route('productos.index')->with('swal', [
             'icon' => 'success',
@@ -98,6 +153,7 @@ class ProductoController extends Controller
             'text' => "El producto '{$request->nombre}' se creó exitosamente.",
         ]);
     }
+
 
     /**
      * Display the specified resource.

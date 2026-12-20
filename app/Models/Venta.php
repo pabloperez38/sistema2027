@@ -19,6 +19,7 @@ class Venta extends Model
         'total',
         'observaciones',
         'estado',
+        'sucursal_id'
     ];
 
     protected $casts = [
@@ -28,7 +29,7 @@ class Venta extends Model
         'descuento' => 'decimal:2',
         'impuestos' => 'decimal:2',
         'total' => 'decimal:2',
-        
+
     ];
 
     public function cliente(): BelongsTo
@@ -44,5 +45,9 @@ class Venta extends Model
     public function pagos(): HasMany
     {
         return $this->hasMany(VentaPago::class);
+    }
+    public function sucursal(): BelongsTo
+    {
+        return $this->belongsTo(Sucursal::class);
     }
 }

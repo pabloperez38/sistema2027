@@ -71,8 +71,16 @@
                             <li class="mb-2 d-flex align-items-center">
                                 <i class="bx bx-check-circle text-success me-2 fs-5"></i>
                                 <span>
-                                    <strong>{{ $plan->limite_categorias ? $plan->limite_categorias : 'Ilimitadas' }}</strong>
+                                    <strong>{{ $plan->limite_categorias ?? 'Ilimitadas' }}</strong>
                                     Categorías
+                                </span>
+                            </li>
+
+                            <li class="mb-2 d-flex align-items-center">
+                                <i class="bx bx-check-circle text-success me-2 fs-5"></i>
+                                <span>
+                                    <strong>{{ $plan->limite_sucursales ?? 'Ilimitadas' }}</strong>
+                                    {{ $plan->limite_sucursales == 1 ? 'Sucursal' : 'Sucursales' }}
                                 </span>
                             </li>
                             <li class="mb-2 d-flex align-items-center">
@@ -83,14 +91,7 @@
                                     Soporte directo por WhatsApp
                                 </span>
                             </li>
-                            <li class="mb-2 d-flex align-items-center">
-                                <i
-                                    class="bx {{ $plan->dominio_personalizado ? 'bx-check-circle text-success' : 'bx-x-circle text-muted' }} me-2 fs-5"></i>
-                                <span
-                                    class="{{ $plan->dominio_personalizado ? '' : 'text-muted text-decoration-line-through' }}">
-                                    Dominio Propio / Personalizado
-                                </span>
-                            </li>
+
                             <li class="mt-3 pt-2 border-top d-flex align-items-center justify-content-between">
                                 <span class="text-muted small"><i class="bx bx-store me-1"></i> Tiendas activas:</span>
                                 <span class="badge bg-label-info fw-bold">{{ $plan->tenants_count }}</span>

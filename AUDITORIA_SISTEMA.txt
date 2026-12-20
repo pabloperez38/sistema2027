@@ -1,369 +1,84 @@
-AUDITORIA COMPARATIVA DEL SISTEMA VENTANEXO
-Fecha de revision: 2026-12-17
+PENDIENTES DE AUDITORIA - SISTEMA VENTANEXO
+Fecha de actualizacion: 2026-12-18
 Entorno revisado: C:\wamp64\www\sistemadeventas
 
-RESUMEN EJECUTIVO
------------------
-Se comparo la auditoria anterior con el codigo vigente y se verifico el estado
-actual de las observaciones pendientes. Varias mejoras ya fueron implementadas:
+Estado de verificacion: 245 pruebas aprobadas con 696 aserciones.
+Este archivo contiene solo asuntos que siguen pendientes o requieren una decision.
+Los asuntos resueltos quedaron eliminados de esta revision.
 
-- Se agrego la accion de anulacion de ventas con transaccion y bloqueos.
-- El estado prueba_gratis se encuentra permitido por el middleware de suscripcion
-  y se respeta la fecha de vencimiento.
-- Las migraciones tenant de remeras y ropas figuran aplicadas.
-- Permanecen implementadas la proteccion central, los limites de productos y
-  categorias y las migraciones centrales.
 
-Los riesgos principales que aun requieren trabajo son la anulacion de compras
-sin validacion de stock disponible, la ausencia de roles y permisos internos,
-la falta de pruebas ejecutables y aisladas por tenant, el procedimiento de
-backup/restauracion y el reforzamiento del despliegue.
-
-ACTUALIZACION RESPECTO A LA REVISION ANTERIOR
-----------------------------------------------
-[RESUELTO] 1. Anulacion de ventas
-- Se encontro public function anular(Venta $venta) en
-  app/Http/Controllers/Tenant/VentaController.php.
-- La implementacion usa DB::transaction, lockForUpdate y recuperacion de stock.
-- Si existen pagos, registra egresos en la caja abierta usando el medio de pago.
-- Solo permite anular ventas cuyo estado sea confirmada.
-- Evita anular dos veces al bloquear y volver a leer la venta.
-- Falta agregar pruebas automatizadas para confirmar todos los escenarios.
-
-[RESUELTO] 2. Estado prueba_gratis
-- VerificarSuscripcion permite activa y prueba_gratis.
-- estaVencido() considera la fecha_fin_suscripcion y rechaza fechas anteriores
-  al dia actual.
-- Una prueba sin fecha de fin no se considera vencida por el metodo actual.
-- Falta definir mediante requisitos si una prueba sin fecha debe ser valida y
-  agregar pruebas del estado y sus fechas.
-
-[RESUELTO] 6. Migraciones tenant
-- Se verificaron los tenants remeras y ropas.
-- Las 17 migraciones tenant mostradas para remeras figuran como aplicadas.
-- Las 17 migraciones tenant mostradas para ropas figuran como aplicadas.
-- La verificacion fue efectiva con:
-  php artisan tenants:run migrate:status --tenants=remeras
-  --argument="--path=database/migrations/tenant"
-  php artisan tenants:run migrate:status --tenants=ropas
-  --argument="--path=database/migrations/tenant"
-
-ESTADO DEL ENTORNO VERIFICADO
------------------------------
-- Laravel: 13.46.0
-- PHP: 8.4.15
-- Composer: 2.10.2
-- Conexion configurada: MySQL
-- Entorno: local
-- Debug Mode: habilitado (esperable en desarrollo; no usar asi en produccion)
-- Base central: las 8 migraciones reportadas por migrate:status figuran como
-  aplicadas.
-- Tenants encontrados: remeras y ropas.
-- Estado de migraciones tenant: remeras y ropas verificadas; las migraciones
-  listadas figuran aplicadas.
-- Pruebas: las dependencias Pest 5.4 y PHPUnit 13.4.7 figuran en composer.lock,
-  pero no estan instaladas en vendor/bin. php artisan test no esta disponible.
-- tests/: 12 archivos; las pruebas existentes no cubren los flujos comerciales
-  ni las brechas indicadas en este informe.
-
-IMPLEMENTACIONES CONFIRMADAS
+PENDIENTES DE PRIORIDAD ALTA
 ----------------------------
-Estos puntos se quitan de la lista de pendientes porque ya se encontraron en
-el codigo:
 
-1. Administracion central protegida
-   - routes/web.php agrupa las rutas de administracion con auth, verified y
-     central.admin.
-   - EnsureCentralAdmin comprueba el indicador es_admin.
-   - Existe una migracion para agregar es_admin a los usuarios centrales.
-   - Es una proteccion basica; no reemplaza permisos granulares.
-
-2. Comprobacion de suscripcion en rutas tenant
-   - VerificarSuscripcion esta registrado como middleware suscripcion.
-   - Las rutas de operacion tenant lo aplican.
-   - Comprueba estado y fecha de vencimiento.
-
-3. Limites de productos y categorias
-   - ProductoController y CategoriaController consultan el plan y bloquean la
-     creacion cuando se alcanzo el limite configurado.
-   - La comprobacion es del lado del servidor; queda pendiente la concurrencia
-     y la cobertura de pruebas.
-
-4. Migraciones centrales
-   - php artisan migrate:status se ejecuto correctamente y todas las
-     migraciones centrales mostradas figuran como aplicadas.
-
-HALLAZGOS PENDIENTES
---------------------
-
-[RESUELTO CON VALIDACION PENDIENTE] 1. La ruta de anulacion de ventas
-- Estado: la accion ya fue implementada.
-- Evidencia:
-  routes/tenant.php registra PATCH ventas/{venta}/anular y lo dirige a anular.
-  VentaController::anular ya existe en el controlador.
-- Resultado actual:
-  la anulacion usa transaccion, bloquea la venta y los productos, recupera el
-  stock y registra devoluciones de caja cuando existen pagos.
-- Pendiente:
-  agregar pruebas para venta pendiente, confirmada, pagada, anulada y
-  anulacion simultanea o repetida.
-
-[RESUELTO CON VALIDACION PENDIENTE] 2. El estado prueba_gratis
-- Estado: el middleware ya permite prueba_gratis.
-- Evidencia:
-  VerificarSuscripcion incluye activa y prueba_gratis en los estados permitidos.
-  Tenant::estaVencido() compara la fecha fin con el dia actual.
-- Pendiente:
-  decidir si una prueba sin fecha fin es valida y cubrir mediante pruebas activa,
-  prueba vigente, prueba vencida, cancelada, vencida y fecha fin nula.
-
-[ALTO] 3. Faltan roles y permisos internos por tenant
-Evidencia:
-- Las rutas comerciales tenant se protegen con auth, verified y suscripcion.
-- La migracion de usuarios tenant no define rol o permisos y no se encontraron
-  Policies/Gates de negocio.
-
-Impacto:
-Cualquier usuario tenant autenticado puede acceder a operaciones de ventas,
-compras, caja, precios y ajustes.
-
-Accion recomendada:
-- Definir permisos por tipo de usuario y proteger acciones sensibles.
+1. Definir y aplicar roles y permisos internos por tenant
+Accion pendiente:
+- Definir roles y permisos necesarios para cada operacion.
+- Proteger rutas y acciones sensibles segun el rol del usuario.
 - Agregar pruebas de acceso permitido y denegado por rol.
 
-[ALTO] 4. Pruebas automatizadas incompletas y no ejecutables en este entorno
-Evidencia:
-- Pest y PHPUnit estan declarados en composer.lock, pero no existen sus
-  ejecutables en vendor/bin.
-- php artisan test devuelve que el comando no esta definido.
-- Las pruebas actuales cubren principalmente autenticacion/perfil y una
-  redireccion de rutas tenant para invitados.
-- No se encontro un workflow de CI que ejecute pruebas.
+2. Agregar pruebas automatizadas de suscripciones
+Accion pendiente:
+- Definir si prueba_gratis sin fecha de fin permite acceso.
+- Cubrir con Pest suscripcion activa, prueba vigente, prueba vencida,
+  vencida, cancelada y fecha de fin nula.
+- Cubrir tambien el bloqueo de las rutas cuando el estado o vencimiento no
+  permiten continuar.
 
-Impacto:
-No se puede demostrar que las operaciones comerciales y las reglas nuevas se
-mantienen correctas antes de desplegar.
 
-Accion recomendada:
-- Instalar dependencias de desarrollo con composer install en el entorno de
-  desarrollo/CI y confirmar que Pest y php artisan test funcionan.
-- Agregar pruebas de anulacion, limites, suscripciones, caja, stock,
-  concurrencia y permisos.
-- Ejecutar pruebas y build en CI antes del despliegue.
+PENDIENTES DE PRIORIDAD MEDIA
+----------------------------
 
-[ALTO] 5. Aislamiento cross-tenant sin pruebas
-Evidencia:
-- La aplicacion inicializa tenancy por dominio y usa bases separadas.
-- No se encontraron pruebas que intenten leer o modificar datos de otro tenant.
-
-Impacto:
-Un error de inicializacion, binding o consulta podria cruzar la frontera de
-datos entre comercios sin ser detectado por la suite actual.
-
-Accion recomendada:
-- Probar dos tenants con registros homonimos o IDs iguales.
-- Confirmar que la sesion, consultas y route binding de un tenant no acceden al
-  otro.
-
-[RESUELTO] 6. Estado de migraciones tenant
-- Evidencia:
-  Se encontraron los tenants remeras y ropas.
-  Con php artisan tenants:run migrate:status y --path=database/migrations/tenant
-  se verifico que todas las migraciones tenant listadas figuran aplicadas.
-- Resultado:
-  remeras y ropas tienen el esquema tenant migrado hasta las migraciones
-  disponibles al momento de la revision.
-- Accion operativa pendiente:
-  repetir el procedimiento despues de agregar nuevas migraciones tenant y
-  documentar backups previos a la ejecucion de migrate.
-
-[ALTO] 7. El workflow de despliegue no muestra validaciones ni rollback
-Evidencia:
-- .github/workflows/deploy.yml hace fetch, ejecuta git reset --hard origin/main
-  en el directorio de despliegue y llama deploy-ventanexo.
-- El workflow no ejecuta pruebas, composer validate, build ni una verificacion
-  de salud antes de finalizar.
-
-Impacto:
-Un despliegue puede publicar cambios sin validacion visible. reset --hard
-descarta cambios locales presentes en ese directorio.
-
-Accion recomendada:
-- Confirmar que el directorio es un checkout desechable y aislado.
-- Incorporar pruebas/build antes del despliegue y documentar rollback.
-- Revisar por separado el script deploy-ventanexo, backups y errores de
-  migracion antes de modificar el proceso de produccion.
-
-[ALTO] 8. La anulacion de compras puede dejar stock negativo
-- Evidencia:
-  CompraController::destroy carga los detalles, bloquea cada producto y resta
-  stock con decrement(), pero no verifica que el stock actual alcance la cantidad.
-  Luego marca la compra como anulada.
-- Impacto:
-  Si parte de las unidades fueron vendidas o ajustadas, la anulacion puede crear
-  stock negativo o una diferencia de inventario.
-- Accion recomendada:
-  calcular el nuevo stock dentro de la transaccion;
-  rechazar la anulacion si algun nuevoStock es menor que cero;
-  bloquear todos los productos antes de modificar cualquiera;
-  mantener la compra activa si falla el conjunto;
-  probar anulacion con stock suficiente e insuficiente.
-
-[MEDIO] 9. Los controles de limites pueden tener una condicion de carrera
-Evidencia:
-- Los controladores comprueban el total actual antes de crear.
-- La comprobacion y la insercion no estan protegidas por una transaccion o
-  bloqueo compartido.
-
-Impacto:
-Dos creaciones concurrentes podrian superar el limite por una unidad o mas.
-
-Accion recomendada:
-- Hacer atomica la comprobacion y creacion con una estrategia de bloqueo que
-  serialice operaciones del mismo tenant.
+3. Evitar superacion concurrente de limites de productos y categorias
+Accion pendiente:
+- Serializar la comprobacion y la creacion dentro de una transaccion o mediante
+  un bloqueo seguro compatible con la base de datos del tenant.
 - Agregar una prueba concurrente si la infraestructura de pruebas lo permite.
 
-[MEDIO] 10. No hay historial de movimientos de inventario confirmado
-Evidencia:
-- Las compras y ventas actualizan el campo de stock.
-- No se encontraron registros independientes que expliquen cada ajuste,
-  usuario, motivo y referencia comercial.
+4. Incorporar validaciones y recuperacion al despliegue
+Accion pendiente:
+- Confirmar que el checkout remoto de despliegue sea desechable y aislado.
+- Ejecutar Pest, validacion de Composer y build antes de desplegar.
+- Agregar una comprobacion de salud posterior y documentar y probar rollback.
+- Revisar por separado deploy-ventanexo antes de modificar produccion.
 
-Impacto:
-Es dificil reconstruir diferencias de inventario o auditar cambios manuales y
-anulaciones.
+5. Definir y comprobar backups y restauracion
+Accion pendiente:
+- Definir backups centrales y por tenant, retencion, cifrado y acceso.
+- Probar la restauracion periodicamente y documentar los pasos.
+- Confirmar el alcance de la eliminacion de tenants y su relacion con backups.
 
-Accion recomendada:
-- Evaluar un libro de movimientos de inventario asociado a compras, ventas y
-  ajustes, con usuario y referencia de origen.
+6. Centralizar y corregir la configuracion de dominio
+Accion pendiente:
+- Reemplazar env('CENTRAL_DOMAIN') en codigo y vistas por config().
+- Agregar CENTRAL_DOMAIN a .env.example.
+- Corregir README.md para indicar el prefijo real admin_ventanexo_ definido
+  en config/tenancy.php.
 
-[MEDIO] 11. Configuracion de dominio central inconsistente
-Evidencia:
-- TenantController y las vistas admin leen CENTRAL_DOMAIN directamente con
-  env().
-- README.md documenta el prefijo de bases tenant sistemadeventas_, mientras
-  config/tenancy.php configura admin_ventanexo_.
+7. Agregar historial auditable de movimientos de inventario
+Accion pendiente:
+- Confirmar si el negocio requiere trazabilidad completa del inventario.
+- Si aplica, registrar entradas, salidas y ajustes con usuario, motivo y
+  referencia comercial.
+- Cubrir los flujos comerciales con pruebas.
 
-Impacto:
-La configuracion cacheada puede diferir de env() en tiempo de ejecucion y la
-documentacion puede llevar a diagnosticar o administrar bases con un prefijo
-incorrecto.
 
-Accion recomendada:
-- Centralizar CENTRAL_DOMAIN en config y leerlo mediante config() en codigo y
-  vistas.
-- Corregir el prefijo documentado segun config/tenancy.php.
+PENDIENTES DE VERIFICACION OPERATIVA
+------------------------------------
 
-[MEDIO] 12. Backup y restauracion no confirmados
-Evidencia:
-- No se encontro un procedimiento automatizado de backup/restauracion en los
-  archivos de aplicacion, base de datos o workflows revisados.
-- La eliminacion de un tenant tambien puede afectar su base de datos.
-
-Impacto:
-Un error operativo o eliminacion accidental puede causar perdida de datos sin
-una recuperacion comprobada.
-
-Accion recomendada:
-- Definir backups centrales y por tenant, retencion y cifrado.
-- Probar restauracion periodicamente y confirmar el alcance de eliminar tenants.
-
-[MEDIO] 13. Configuracion de produccion y operacion no verificada
-Evidencia:
-- artisan about reporta el entorno local con Debug Mode habilitado.
-- .env.example usa APP_DEBUG=true y LOG_LEVEL=debug.
-- bootstrap/app.php expone el health check /up, pero no se verifico una
-  comprobacion separada de las bases tenant.
-
-Impacto:
-Los valores de desarrollo no deben trasladarse a produccion y /up por si solo
-no confirma que la base central y las bases tenant esten disponibles.
-
-Accion recomendada:
+8. Verificar produccion y configurar monitoreo
+Accion pendiente:
 - Verificar APP_ENV=production, APP_DEBUG=false, HTTPS, cookies seguras y
-  credenciales SMTP en el entorno de produccion.
-- Definir monitoreo de disponibilidad de base central y tenants, errores,
-  espacio de disco y almacenamiento.
+  credenciales de correo.
+- Definir alertas para disponibilidad de base central y tenants, errores,
+  espacio en disco y almacenamiento.
+- Verificar el comportamiento real de /up en produccion.
 
-[BAJO] 14. Datos historicos y eliminacion recuperable
-Evidencia:
-- No se confirmo versionado de precios/costos ni soft delete en las entidades
-  comerciales revisadas.
 
-Accion recomendada:
-- Confirmar si el negocio requiere recuperar registros eliminados o conocer
-  precios/costos historicos; implementar solo si esos requisitos aplican.
+PENDIENTE DE DEFINICION FUNCIONAL
+---------------------------------
 
-RESULTADOS DE VALIDACION DE ESTA REVISION
------------------------------------------
-- php artisan about --only=environment: OK; Laravel 13.46.0, PHP 8.4.15,
-  entorno local, Debug Mode habilitado.
-- php artisan migrate:status: OK; todas las migraciones centrales listadas
-  figuran como aplicadas.
-- php artisan tenants:list: OK; encontro remeras y ropas.
-- php artisan tenants:run migrate:status --tenants=remeras
-  --argument="--path=database/migrations/tenant": OK; las 17 migraciones
-  tenant listadas figuran aplicadas.
-- php artisan tenants:run migrate:status --tenants=ropas
-  --argument="--path=database/migrations/tenant": OK; las 17 migraciones
-  tenant listadas figuran aplicadas.
-- php artisan test --compact: NO DISPONIBLE en este vendor; comando test no
-  definido.
-- composer show --locked pestphp/pest y phpunit/phpunit: versiones presentes
-  en composer.lock, no prueba de que esten instaladas localmente.
-- Test-Path vendor/bin/pest: false.
-- Test-Path vendor/bin/phpunit: false.
-- Revision de rutas/controladores: la accion de anulacion de VentaController
-  ya fue encontrada e implementada.
-- Revision de CompraController: la anulacion resta stock sin validar stock
-  disponible suficiente.
-- No se modificaron datos de las bases tenant.
-- Se conservaron sin cambios los cambios locales preexistentes en
-  ProductoController.php, edit.blade.php y resources/views/errors/.
-
-MATRIZ ACTUALIZADA
-------------------
-[RESUELTO] Administracion central protegida.
-[RESUELTO] Middleware de suscripcion registrado.
-[RESUELTO] Limites basicos de productos y categorias.
-[RESUELTO] Migraciones centrales aplicadas.
-[RESUELTO] Accion de anulacion de ventas implementada.
-[RESUELTO] Estado prueba_gratis permitido por el middleware.
-[RESUELTO] Estado de migraciones confirmado para remeras y ropas.
-[PENDIENTE] Validacion de stock suficiente al anular compras.
-[PENDIENTE] Roles y permisos internos por tenant.
-[PENDIENTE] Pruebas comerciales, suscripciones y operaciones automatizadas.
-[PENDIENTE] Pruebas de aislamiento cross-tenant.
-[PENDIENTE] Bloqueo atomico completo de limites y prueba concurrente.
-[PENDIENTE] Historial independiente de movimientos de inventario.
-[PENDIENTE] Centralizacion de CENTRAL_DOMAIN y prefijo documentado.
-[PENDIENTE] Backup/restauracion verificados.
-[PENDIENTE] Validaciones de CI, build y despliegue con rollback.
-[PENDIENTE] Controles de produccion y monitoreo.
-[POR DEFINIR] Soft delete y versionado historico segun requisitos.
-
-PRIORIDAD SUGERIDA
-------------------
-1. Validar stock disponible al anular compras y agregar pruebas de suficiente e
-   insuficiente.
-2. Implementar roles y permisos internos por tenant.
-3. Instalar dependencias de desarrollo, restaurar la ejecucion de pruebas y
-   cubrir operaciones comerciales, suscripciones y aislamiento tenant.
-4. Establecer backup/restauracion verificados y documentar su operacion.
-5. Corregir la documentacion/configuracion de dominio y reforzar el workflow de
-   despliegue y los controles de produccion.
-6. Completar el bloqueo atomico de limites y evaluar el libro de movimientos
-   de inventario.
-
-CONCLUSION
-----------
-La auditoria anterior queda actualizada: la administracion central, la
-comprobacion de suscripcion, los limites basicos, las migraciones centrales y
-tenant, y la accion de anulacion de ventas tienen implementacion o evidencia
-positiva. La accion de anulacion de ventas conserva pendiente la cobertura
-automatica de sus escenarios.
-
-Los riesgos prioritarios vigentes son la anulacion de compras sin validacion de
-stock, los permisos internos tenant, las pruebas no ejecutables, el aislamiento
-cross-tenant, el backup/restauracion y la falta de validaciones visibles antes
-del despliegue.
+9. Definir recuperacion de registros y historial de precios/costos
+Accion pendiente:
+- Confirmar si el negocio necesita recuperar registros eliminados.
+- Confirmar si necesita consultar precios o costos historicos.
+- Implementar SoftDeletes o versionado solo si son requisitos del negocio.

@@ -60,8 +60,7 @@
 
                         <div class="row">
                             <div class="col-md-6 mb-3">
-                                <label class="form-label" for="precio">Precio <span
-                                        class="text-danger">*</span></label>
+                                <label class="form-label" for="precio">Precio <span class="text-danger">*</span></label>
                                 <div class="input-group">
                                     <span class="input-group-text">$</span>
                                     <input type="number" step="0.01" min="0"
@@ -107,7 +106,8 @@
                                         value="{{ old('limite_productos', 10) }}" />
                                 </div>
                                 <div class="form-check mt-1">
-                                    <input class="form-check-input" type="checkbox" id="unlimited_products" />
+                                    <input class="form-check-input" type="checkbox" id="unlimited_products"
+                                        name="unlimited_products" />
                                     <label class="form-check-label small text-muted" for="unlimited_products">
                                         Productos Ilimitados (Sin límite)
                                     </label>
@@ -128,7 +128,8 @@
                                         value="{{ old('limite_categorias', 3) }}" />
                                 </div>
                                 <div class="form-check mt-1">
-                                    <input class="form-check-input" type="checkbox" id="unlimited_categories" />
+                                    <input class="form-check-input" type="checkbox" id="unlimited_categories"
+                                        name="unlimited_categories" />
                                     <label class="form-check-label small text-muted" for="unlimited_categories">
                                         Categorías Ilimitadas (Sin límite)
                                     </label>
@@ -137,6 +138,40 @@
                                     <div class="invalid-feedback d-block">{{ $message }}</div>
                                 @enderror
                             </div>
+
+
+                            <!-- Límite Sucursales -->
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label" for="limite_sucursales">
+                                    Límite Máximo de Sucursales
+                                </label>
+
+                                <div class="input-group">
+                                    <span class="input-group-text">
+                                        <i class="bx bx-store"></i>
+                                    </span>
+
+                                    <input type="number" min="1"
+                                        class="form-control @error('limite_sucursales') is-invalid @enderror"
+                                        id="limite_sucursales" name="limite_sucursales"
+                                        value="{{ old('limite_sucursales', 1) }}" />
+                                </div>
+
+                                <div class="form-check mt-1">
+                                    <input class="form-check-input" type="checkbox" id="unlimited_branches"
+                                        name="unlimited_branches" value="1"
+                                        {{ old('unlimited_branches') ? 'checked' : '' }} />
+
+                                    <label class="form-check-label small text-muted" for="unlimited_branches">
+                                        Sucursales Ilimitadas (Sin límite)
+                                    </label>
+                                </div>
+
+                                @error('limite_sucursales')
+                                    <div class="invalid-feedback d-block">{{ $message }}</div>
+                                @enderror
+                            </div>
+
                         </div>
 
                         <!-- Sección 4: Características y Opciones -->
@@ -172,7 +207,7 @@
                                     <label class="form-check-label fw-semibold" for="soporte_whatsapp">
                                         <i class="bx bxl-whatsapp text-success me-1"></i> Incluye Soporte por WhatsApp
                                     </label>
-                                </div>                                
+                                </div>
 
                                 <div class="form-check form-switch mb-3">
                                     <input class="form-check-input" type="checkbox" id="destacado" name="destacado"
@@ -214,6 +249,8 @@
         const inputProducts = document.getElementById('limite_productos');
         const chkCategories = document.getElementById('unlimited_categories');
         const inputCategories = document.getElementById('limite_categorias');
+        const chkBranches = document.getElementById('unlimited_branches');
+        const inputBranches = document.getElementById('limite_sucursales');
 
         chkProducts.addEventListener('change', function() {
             if (this.checked) {
@@ -236,6 +273,18 @@
                 inputCategories.disabled = false;
                 inputCategories.value = '3';
                 inputCategories.placeholder = '';
+            }
+        });
+
+        chkBranches.addEventListener('change', function() {
+            if (this.checked) {
+                inputBranches.value = '';
+                inputBranches.disabled = true;
+                inputBranches.placeholder = 'Ilimitado';
+            } else {
+                inputBranches.disabled = false;
+                inputBranches.value = '1';
+                inputBranches.placeholder = '';
             }
         });
     </script>
