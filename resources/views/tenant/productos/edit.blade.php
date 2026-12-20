@@ -161,8 +161,7 @@
                                     <label class="form-label" for="precio_venta">Precio de Venta <span
                                             class="text-danger">*</span></label>
                                     <div class="input-group">
-                                        <span
-                                            class="input-group-text">$</span>
+                                        <span class="input-group-text">$</span>
                                         <input type="number" step="0.01" min="0"
                                             class="form-control @error('precio_venta') is-invalid @enderror"
                                             id="precio_venta" name="precio_venta"
@@ -174,18 +173,56 @@
                                     @enderror
                                 </div>
 
-                                <div class="col-md-4">
-                                    <label class="form-label" for="stock">Stock <span
-                                            class="text-danger">*</span></label>
-                                    <div class="input-group input-group-merge">
-                                        <span class="input-group-text"><i class="bx bx-layer"></i></span>
-                                        <input type="number" min="0"
-                                            class="form-control @error('stock') is-invalid @enderror" id="stock"
-                                            name="stock" value="{{ old('stock', $producto->stock) }}" required />
+                                <div class="col-12">
+                                    <hr class="my-2">
+                                    <h6 class="fw-bold text-secondary mb-3">
+                                        <i class="bx bx-store me-1"></i> Stock por sucursal
+                                    </h6>
+
+                                    <div class="row g-3">
+                                        @foreach ($sucursales as $sucursal)
+                                            @php
+                                                $stockActual =
+                                                    $producto->sucursales->firstWhere('id', $sucursal->id)?->pivot
+                                                        ->stock ?? 0;
+                                            @endphp
+
+                                            <div class="col-md-4">
+                                                <label class="form-label" for="stock_{{ $sucursal->id }}">
+                                                    {{ $sucursal->nombre }}
+
+                                                    @if ($sucursal->principal)
+                                                        <span class="badge bg-label-primary ms-1">Principal</span>
+                                                    @endif
+                                                </label>
+
+                                                <div class="input-group input-group-merge">
+                                                    <span class="input-group-text">
+                                                        <i class="bx bx-layer"></i>
+                                                    </span>
+                                                    <input type="number" min="0" step="1"
+                                                        class="form-control @error('stocks.' . $sucursal->id) is-invalid @enderror"
+                                                        id="stock_{{ $sucursal->id }}"
+                                                        name="stocks[{{ $sucursal->id }}]"
+                                                        value="{{ old('stocks.' . $sucursal->id, $stockActual) }}"
+                                                        required>
+                                                </div>
+
+                                                @error('stocks.' . $sucursal->id)
+                                                    <div class="invalid-feedback d-block">{{ $message }}</div>
+                                                @enderror
+                                            </div>
+                                        @endforeach
                                     </div>
-                                    @error('stock')
-                                        <div class="invalid-feedback d-block">{{ $message }}</div>
+
+                                    @error('stocks')
+                                        <div class="text-danger small mt-2">{{ $message }}</div>
                                     @enderror
+
+                                    <small class="text-muted d-block mt-2">
+                                        <i class="bx bx-info-circle me-1"></i>
+                                        Podés modificar el inventario de cualquiera de las sucursales desde aquí.
+                                    </small>
                                 </div>
                             </div>
                         </div>

@@ -42,7 +42,17 @@
                                 <i class="bx bx-info-circle me-1"></i>
                                 Información General
                             </h6>
+                            <div class="alert alert-info d-flex align-items-center mb-3">
+                                <i class="bx bx-store fs-4 me-2"></i>
+                                <div>
+                                    <strong>Sucursal de destino:</strong>
+                                    {{ $sucursalActiva->nombre ?? 'Sin sucursal seleccionada' }}
 
+                                    <div class="small">
+                                        Los productos de esta compra ingresarán al stock de esta sucursal.
+                                    </div>
+                                </div>
+                            </div>
                             <div class="row g-3">
 
                                 <div class="col-md-6">
@@ -192,7 +202,7 @@
                                                 <th style="min-width: 260px;">Producto</th>
                                                 <th style="min-width: 50px;">Cantidad</th>
                                                 <th style="min-width: 140px;">Precio Unitario</th>
-                                              
+
                                                 <th style="min-width: 140px;">Subtotal</th>
                                                 <th width="50">Acción</th>
                                             </tr>
@@ -241,7 +251,7 @@
                                                             value="{{ $detalle['precio_unitario'] ?? 0 }}" required />
                                                     </td>
 
-                                                  
+
 
                                                     <td>
                                                         <input type="text"
@@ -529,7 +539,7 @@
 
                 if (
                     e.target.classList.contains('cantidad') ||
-                    e.target.classList.contains('precio-unitario') 
+                    e.target.classList.contains('precio-unitario')
                 ) {
                     calcularTotales();
                 }
@@ -601,7 +611,7 @@
                         parseFloat(fila.querySelector('.precio-unitario').value) || 0
                     );
 
-                   
+
 
                     const subtotal = Math.max(0, (cantidad * precio));
 

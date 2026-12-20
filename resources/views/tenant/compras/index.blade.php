@@ -7,7 +7,7 @@
 
         <div class="card-header d-flex justify-content-between align-items-center py-3 flex-wrap gap-2">
             <h5 class="mb-0 fw-bold">
-              Registro de Compras
+                Registro de Compras
             </h5>
 
             <a href="{{ url('/compras/create') }}" class="btn btn-primary">
@@ -24,6 +24,7 @@
                     <tr>
                         <th>#</th>
                         <th>Fecha</th>
+                        <th>Sucursal</th>
                         <th>Proveedor</th>
                         <th>Comprobante</th>
                         <th>Productos</th>
@@ -44,6 +45,13 @@
                             <td>
                                 <span class="fw-semibold">
                                     {{ \Carbon\Carbon::parse($compra->fecha)->format('d/m/Y') }}
+                                </span>
+                            </td>
+
+                            <td>
+                                <span class="badge bg-label-info">
+                                    <i class="bx bx-store me-1"></i>
+                                    {{ $compra->sucursal->nombre ?? 'Sin sucursal' }}
                                 </span>
                             </td>
 
@@ -127,7 +135,7 @@
                     @empty
 
                         <tr>
-                            <td colspan="8" class="text-center py-5 text-muted">
+                            <td colspan="9" class="text-center py-5 text-muted">
                                 <i class="bx bx-cart-download display-4 d-block mb-2 text-secondary"></i>
 
                                 <p class="mb-0 fs-6">

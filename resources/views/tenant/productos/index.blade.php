@@ -8,22 +8,11 @@
             <h5 class="mb-0 fw-bold">
                 <i class="bx bx-package me-2 text-primary"></i> Catálogo de Productos
             </h5>
-          {{--   @if (!tenant()->puedeCrearProductos())
-                <button type="button" class="btn btn-secondary shadow-sm"
-                    onclick="Swal.fire({
-                    icon: 'warning',
-                    title: '¡Límite de Productos Alcanzado!',
-                    text: 'Has alcanzado el límite máximo de {{ tenant()->plan->limite_productos }} productos permitidos en tu plan {{ tenant()->plan->nombre }}. Contacta al administrador para subir de plan.',
-                    confirmButtonText: 'Entendido',
-                    confirmButtonColor: '#696cff'
-                })">
-                    <i class="bx bx-lock-alt me-1"></i> Nuevo Producto
-                </button>
-            @else --}}
-                <a href="{{ url('/productos/create') }}" class="btn btn-primary">
-                    <i class="bx bx-plus-circle me-1"></i> Nuevo Producto
-                </a>
-         {{--    @endif --}}
+
+            <a href="{{ url('/productos/create') }}" class="btn btn-primary">
+                <i class="bx bx-plus-circle me-1"></i> Nuevo Producto
+            </a>
+
         </div>
         <hr class="m-0" />
 
@@ -31,7 +20,7 @@
             <table class="table table-striped table-hover align-middle">
                 <thead class="table-light">
                     <tr>
-                        <th>#</th>                    
+                        <th>#</th>
                         <th>Producto</th>
                         <th>Categoría</th>
                         <th>Precio Venta</th>
@@ -42,10 +31,9 @@
                 </thead>
                 <tbody class="table-border-bottom-0">
                     @forelse ($productos as $producto)
-                       
                         <tr>
                             <td class="fw-bold text-muted">{{ $productos->firstItem() + $loop->index }}</td>
-                            
+
                             <td>
                                 <div class="d-flex flex-column">
                                     <span class="fw-bold text-dark fs-6">{{ $producto->nombre }}</span>
@@ -69,21 +57,26 @@
                                 </span>
                                 @if ($producto->precio_compra > 0)
                                     <br>
-                                    <small class="text-muted">Costo: $ {{ number_format($producto->precio_compra, 2) }}</small>
+                                    <small class="text-muted">Costo: $
+                                        {{ number_format($producto->precio_compra, 2) }}</small>
                                 @endif
                             </td>
                             <td>
-                                @if ($producto->stock <= 0)
+                                @php
+                                    $stockSucursal = $producto->sucursales->first()?->pivot->stock ?? 0;
+                                @endphp
+
+                                @if ($stockSucursal <= 0)
                                     <span class="badge bg-label-danger fw-bold">
                                         <i class="bx bx-error-circle me-1"></i> Agotado (0)
                                     </span>
-                                @elseif($producto->stock <= 5)
+                                @elseif($stockSucursal <= 5)
                                     <span class="badge bg-label-warning fw-bold">
-                                        <i class="bx bx-time-five me-1"></i> Bajo ({{ $producto->stock }})
+                                        <i class="bx bx-time-five me-1"></i> Bajo ({{ $stockSucursal }})
                                     </span>
                                 @else
                                     <span class="badge bg-label-success fw-bold">
-                                        <i class="bx bx-check-circle me-1"></i> {{ $producto->stock }} unid.
+                                        <i class="bx bx-check-circle me-1"></i> {{ $stockSucursal }} unid.
                                     </span>
                                 @endif
                             </td>
@@ -99,7 +92,7 @@
                                 @endif
                             </td>
                             <td class="text-center">
-                               
+
                                 <a href="{{ url('/productos/' . $producto->id . '/edit') }}"
                                     class="btn btn-sm btn-icon btn-outline-warning me-1" title="Editar Producto">
                                     <i class="bx bx-edit-alt"></i>

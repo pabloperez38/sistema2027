@@ -8,30 +8,27 @@ use App\Models\Compra;
 use App\Models\CompraDetalle;
 use App\Models\Producto;
 use App\Models\Proveedor;
+use App\Models\Sucursal;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class CompraController extends Controller
 {
-    /**
-     * Display a listing of the resource.
-     */
     public function index()
     {
-        $compras = Compra::with(['proveedor', 'detalles'])
+        $compras = Compra::with(['proveedor', 'detalles', 'sucursal'])
             ->orderBy('fecha', 'desc')
             ->paginate(10);
 
         return view('tenant.compras.index', compact('compras'));
     }
 
-    /**
-     * Show the form for creating a new resource.
-     */
     public function create()
     {
-        $proveedores = Proveedor::orderBy('nombre')
-            ->get();
+        $proveedores = Proveedor::orderBy('nombre')->get();
+
+        $sucursalActiva = Sucursal::find(session('sucursal_activa'));
 
         $productos = Producto::where('estado', true)
             ->orderBy('nombre')
@@ -42,15 +39,25 @@ class CompraController extends Controller
         return view('tenant.compras.create', compact(
             'proveedores',
             'productos',
-            'ajuste'
+            'ajuste',
+            'sucursalActiva'
         ));
     }
 
-    /**
-     * Store a newly created resource in storage.
-     */
     public function store(Request $request)
     {
+        $sucursalId = session('sucursal_activa');
+
+        $sucursal = Sucursal::where('id', $sucursalId)
+            ->where('activa', true)
+            ->first();
+
+        if (!$sucursal) {
+            return redirect()
+                ->back()
+                ->with('error', 'No hay una sucursal activa válida seleccionada.');
+        }
+
         $validated = $request->validate([
             'proveedor_id' => 'required|exists:proveedores,id',
             'fecha' => 'required|date',
@@ -76,13 +83,12 @@ class CompraController extends Controller
             'detalles.*.precio_unitario' => 'required|numeric|min:0',
         ]);
 
-        DB::transaction(function () use ($validated) {
+        DB::transaction(function () use ($validated, $sucursal) {
 
             $subtotal = 0;
 
             foreach ($validated['detalles'] as $detalle) {
-                $subtotal +=
-                    $detalle['cantidad'] * $detalle['precio_unitario'];
+                $subtotal += $detalle['cantidad'] * $detalle['precio_unitario'];
             }
 
             $descuento = $validated['descuento'] ?? 0;
@@ -91,13 +97,14 @@ class CompraController extends Controller
             $total = $subtotal - $descuento + $impuestos;
 
             if ($total < 0) {
-                throw \Illuminate\Validation\ValidationException::withMessages([
+                throw ValidationException::withMessages([
                     'descuento' => 'El descuento no puede superar el importe de la compra.',
                 ]);
             }
 
             $compra = Compra::create([
                 'proveedor_id' => $validated['proveedor_id'],
+                'sucursal_id' => $sucursal->id,
                 'fecha' => $validated['fecha'],
                 'tipo_comprobante' => $validated['tipo_comprobante'] ?? null,
                 'numero_comprobante' => $validated['numero_comprobante'] ?? null,
@@ -115,20 +122,29 @@ class CompraController extends Controller
                     ->lockForUpdate()
                     ->firstOrFail();
 
-                $cantidad = $detalle['cantidad'];
+                $cantidad = (int) $detalle['cantidad'];
                 $precio = $detalle['precio_unitario'];
-
-                $subtotalDetalle = $cantidad * $precio;
 
                 CompraDetalle::create([
                     'compra_id' => $compra->id,
                     'producto_id' => $producto->id,
                     'cantidad' => $cantidad,
                     'precio_unitario' => $precio,
-                    'subtotal' => $subtotalDetalle,
+                    'subtotal' => $cantidad * $precio,
                 ]);
 
-                $producto->increment('stock', $cantidad);
+                DB::table('sucursal_producto')->insertOrIgnore([
+                    'sucursal_id' => $sucursal->id,
+                    'producto_id' => $producto->id,
+                    'stock' => 0,
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+
+                DB::table('sucursal_producto')
+                    ->where('sucursal_id', $sucursal->id)
+                    ->where('producto_id', $producto->id)
+                    ->increment('stock', $cantidad);
             }
         });
 
@@ -137,20 +153,15 @@ class CompraController extends Controller
             ->with('success', 'Compra registrada correctamente.');
     }
 
-    /**
-     * Display the specified resource.
-     */
     public function show(Compra $compra)
     {
-        $compra->load(['proveedor', 'detalles.producto']);
+        $compra->load(['proveedor', 'detalles.producto', 'sucursal']);
 
         return view('tenant.compras.show', compact('compra'));
     }
 
-
     public function edit(Compra $compra)
     {
-        // No permitir editar compras anuladas.
         if (!$compra->estado) {
             return redirect()
                 ->route('compras.index')
@@ -161,9 +172,9 @@ class CompraController extends Controller
 
         $proveedores = Proveedor::orderBy('nombre')->get();
 
-        // Incluimos productos activos y también los que ya están
-        // en la compra, aunque actualmente estén inactivos.
         $idsProductos = $compra->detalles->pluck('producto_id');
+
+        $sucursalActiva = Sucursal::find(session('sucursal_activa'));
 
         $productos = Producto::where('estado', true)
             ->orWhereIn('id', $idsProductos)
@@ -176,7 +187,8 @@ class CompraController extends Controller
             'compra',
             'proveedores',
             'productos',
-            'ajuste'
+            'ajuste',
+            'sucursalActiva'
         ));
     }
 
@@ -188,7 +200,6 @@ class CompraController extends Controller
                 ->with('error', 'No se puede editar una compra anulada.');
         }
 
-        // Obtener los productos que ya pertenecen a esta compra.
         $productosAnteriores = $compra->detalles()
             ->pluck('producto_id')
             ->unique()
@@ -202,21 +213,16 @@ class CompraController extends Controller
             'descuento' => 'nullable|numeric|min:0',
             'impuestos' => 'nullable|numeric|min:0',
             'observaciones' => 'nullable|string',
-
             'detalles' => 'required|array|min:1',
 
             'detalles.*.producto_id' => [
                 'required',
                 'exists:productos,id',
                 function ($attribute, $value, $fail) use ($productosAnteriores) {
-
-                    // Si el producto ya pertenecía a la compra,
-                    // permitimos conservarlo aunque esté inactivo.
                     if (in_array($value, $productosAnteriores)) {
                         return;
                     }
 
-                    // Si es un producto nuevo, debe estar activo.
                     $producto = Producto::find($value);
 
                     if ($producto && !$producto->estado) {
@@ -231,16 +237,31 @@ class CompraController extends Controller
 
         DB::transaction(function () use ($validated, $compra) {
 
-            // Cantidades originales agrupadas por producto.
+            $compra = Compra::whereKey($compra->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if (!$compra->estado) {
+                throw ValidationException::withMessages([
+                    'compra' => 'La compra ya se encuentra anulada.',
+                ]);
+            }
+
+            $sucursalId = $compra->sucursal_id;
+
+            if (!$sucursalId || !Sucursal::whereKey($sucursalId)->exists()) {
+                throw ValidationException::withMessages([
+                    'compra' => 'La compra no tiene una sucursal válida asignada.',
+                ]);
+            }
+
             $cantidadesAnteriores = $compra->detalles()
                 ->selectRaw('producto_id, SUM(cantidad) as cantidad')
                 ->groupBy('producto_id')
                 ->pluck('cantidad', 'producto_id')
                 ->toArray();
 
-            // Cantidades nuevas agrupadas por producto.
             $cantidadesNuevas = [];
-
             $subtotal = 0;
 
             foreach ($validated['detalles'] as $detalle) {
@@ -259,32 +280,29 @@ class CompraController extends Controller
             $total = $subtotal - $descuento + $impuestos;
 
             if ($total < 0) {
-                throw \Illuminate\Validation\ValidationException::withMessages([
+                throw ValidationException::withMessages([
                     'descuento' => 'El descuento no puede superar el importe de la compra.',
                 ]);
             }
 
-            // Bloquear los productos involucrados para evitar
-            // modificaciones simultáneas del stock.
             $idsProductos = collect(array_keys($cantidadesAnteriores))
                 ->merge(array_keys($cantidadesNuevas))
                 ->unique()
                 ->sort()
                 ->values();
 
-            $productosBloqueados = Producto::whereIn('id', $idsProductos)
+            $productos = Producto::whereIn('id', $idsProductos)
                 ->orderBy('id')
                 ->lockForUpdate()
                 ->get()
                 ->keyBy('id');
 
-            // Ajustar solamente la diferencia entre cantidades.
             foreach ($idsProductos as $productoId) {
 
-                $producto = $productosBloqueados->get($productoId);
+                $producto = $productos->get($productoId);
 
                 if (!$producto) {
-                    throw \Illuminate\Validation\ValidationException::withMessages([
+                    throw ValidationException::withMessages([
                         'detalles' => 'Uno de los productos seleccionados ya no existe.',
                     ]);
                 }
@@ -294,22 +312,36 @@ class CompraController extends Controller
 
                 $diferencia = $cantidadNueva - $cantidadAnterior;
 
-                $nuevoStock = (int) $producto->stock + $diferencia;
+                DB::table('sucursal_producto')->insertOrIgnore([
+                    'sucursal_id' => $sucursalId,
+                    'producto_id' => $productoId,
+                    'stock' => 0,
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+
+                $stockActual = (int) DB::table('sucursal_producto')
+                    ->where('sucursal_id', $sucursalId)
+                    ->where('producto_id', $productoId)
+                    ->lockForUpdate()
+                    ->value('stock');
+
+                $nuevoStock = $stockActual + $diferencia;
 
                 if ($nuevoStock < 0) {
-                    throw \Illuminate\Validation\ValidationException::withMessages([
-                        'detalles' => "No hay stock suficiente de {$producto->nombre} para reducir esta compra.",
+                    throw ValidationException::withMessages([
+                        'detalles' => "No hay stock suficiente de {$producto->nombre} para modificar esta compra.",
                     ]);
                 }
 
-                if ($diferencia > 0) {
-                    $producto->increment('stock', $diferencia);
-                } elseif ($diferencia < 0) {
-                    $producto->decrement('stock', abs($diferencia));
+                if ($diferencia !== 0) {
+                    DB::table('sucursal_producto')
+                        ->where('sucursal_id', $sucursalId)
+                        ->where('producto_id', $productoId)
+                        ->update(['stock' => $nuevoStock]);
                 }
             }
 
-            // Actualizar los datos generales.
             $compra->update([
                 'proveedor_id' => $validated['proveedor_id'],
                 'fecha' => $validated['fecha'],
@@ -322,7 +354,6 @@ class CompraController extends Controller
                 'observaciones' => $validated['observaciones'] ?? null,
             ]);
 
-            // Reemplazar los detalles anteriores por los nuevos.
             $compra->detalles()->delete();
 
             foreach ($validated['detalles'] as $detalle) {
@@ -345,22 +376,26 @@ class CompraController extends Controller
             ->with('success', 'Compra actualizada correctamente.');
     }
 
-
-    /**
-     * Remove the specified resource from storage.
-     */
-
     public function destroy(Compra $compra)
     {
-        // Si ya está anulada, no hacemos nada
         if (!$compra->estado) {
-            return redirect()->route('compras.index')
+            return redirect()
+                ->route('compras.index')
                 ->with('error', 'La compra ya se encuentra anulada.');
         }
 
         DB::transaction(function () use ($compra) {
 
-            // Cargar los detalles de la compra
+            $compra = Compra::whereKey($compra->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if (!$compra->estado) {
+                throw ValidationException::withMessages([
+                    'compra' => 'La compra ya se encuentra anulada.',
+                ]);
+            }
+
             $compra->load('detalles');
 
             foreach ($compra->detalles as $detalle) {
@@ -369,24 +404,31 @@ class CompraController extends Controller
                     ->lockForUpdate()
                     ->firstOrFail();
 
-                // Comprobar que exista stock suficiente
-                if ($producto->stock < $detalle->cantidad) {
-                    throw \Illuminate\Validation\ValidationException::withMessages([
-                        'stock' => "No hay stock suficiente del producto {$producto->nombre} para anular esta compra."
+                $filaStock = DB::table('sucursal_producto')
+                    ->where('sucursal_id', $compra->sucursal_id)
+                    ->where('producto_id', $producto->id)
+                    ->lockForUpdate()
+                    ->first();
+
+                if (!$filaStock || $filaStock->stock < $detalle->cantidad) {
+                    throw ValidationException::withMessages([
+                        'stock' => "No hay stock suficiente de {$producto->nombre} en la sucursal para anular esta compra.",
                     ]);
                 }
 
-                // Descontar del stock las unidades compradas
-                $producto->decrement('stock', $detalle->cantidad);
+                DB::table('sucursal_producto')
+                    ->where('sucursal_id', $compra->sucursal_id)
+                    ->where('producto_id', $producto->id)
+                    ->decrement('stock', $detalle->cantidad);
             }
 
-            // Marcar la compra como anulada
             $compra->update([
-                'estado' => false
+                'estado' => false,
             ]);
         });
 
-        return redirect()->route('compras.index')
+        return redirect()
+            ->route('compras.index')
             ->with('success', 'Compra anulada correctamente y stock actualizado.');
     }
 }

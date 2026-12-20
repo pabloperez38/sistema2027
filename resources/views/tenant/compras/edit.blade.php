@@ -49,7 +49,17 @@
                                 <i class="bx bx-info-circle me-1"></i>
                                 Información General
                             </h6>
+                            <div class="alert alert-info d-flex align-items-center mb-3">
+                                <i class="bx bx-store fs-4 me-2"></i>
+                                <div>
+                                    <strong>Sucursal de destino:</strong>
+                                    {{ $compra->sucursal->nombre ?? 'Sin sucursal asignada' }}
 
+                                    <div class="small">
+                                        El stock de esta compra se actualizará en esta sucursal.
+                                    </div>
+                                </div>
+                            </div>
                             <div class="row g-3">
 
                                 <div class="col-md-6">

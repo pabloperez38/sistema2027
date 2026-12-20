@@ -18,6 +18,7 @@ use Stancl\Tenancy\Middleware\PreventAccessFromCentralDomains;
 use App\Http\Controllers\Tenant\DashboardController;
 use App\Http\Middleware\Tenant\EstablecerSucursalActiva;
 use App\Http\Controllers\Tenant\SucursalController;
+use App\Http\Controllers\Tenant\TransferenciaController;
 /*
 |--------------------------------------------------------------------------
 | Tenant Routes
@@ -158,4 +159,20 @@ Route::middleware([
         ->except(['show'])
         ->parameters(['sucursales' => 'sucursal'])
         ->middleware(['auth', 'verified', 'suscripcion']);
+
+    // TRANSFERENCIAS
+    Route::prefix('transferencias')
+        ->name('transferencias.')
+        ->middleware(['auth', 'verified', 'suscripcion'])
+        ->controller(TransferenciaController::class)
+        ->group(function () {
+
+            Route::get('/', 'index')->name('index');
+
+            Route::get('/create', 'create')->name('create');
+
+            Route::post('/', 'store')->name('store');
+
+            Route::get('/{transferencia}', 'show')->name('show');
+        });
 });

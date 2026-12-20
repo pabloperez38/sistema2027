@@ -117,6 +117,45 @@
             </div>
         </div>
 
+        {{-- Sucursales --}}
+        <div class="col-md-6 col-lg-3 mb-4">
+            <div class="card h-100">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-start">
+                        <span class="fw-semibold">Sucursales</span>
+                        <span class="badge bg-label-warning rounded p-2">
+                            <i class="bx bx-store fs-4"></i>
+                        </span>
+                    </div>
+
+                    <h3 class="card-title mb-2 mt-3">
+                        {{ $totalSucursales }}
+                    </h3>
+
+                    <p class="mb-2 text-muted">
+                        @if ($limiteSucursales !== null)
+                            De {{ $limiteSucursales }} permitidas
+                        @else
+                            Límite ilimitado
+                        @endif
+                    </p>
+
+                    @if ($limiteSucursales !== null && $limiteSucursales > 0)
+                        <div class="progress" style="height: 8px;">
+                            <div class="progress-bar bg-warning" role="progressbar"
+                                style="width: {{ $porcentajeSucursales }}%" aria-valuenow="{{ $porcentajeSucursales }}"
+                                aria-valuemin="0" aria-valuemax="100">
+                            </div>
+                        </div>
+
+                        <small class="text-muted mt-2 d-block">
+                            {{ $porcentajeSucursales }}% utilizado
+                        </small>
+                    @endif
+                </div>
+            </div>
+        </div>
+
         {{-- Plan contratado --}}
         <div class="col-md-6 col-lg-3 mb-4">
             <div class="card h-100">
@@ -175,33 +214,56 @@
 
     {{-- Características del plan --}}
     @if ($tenant->plan)
-        <div class="row">
+        <div class="row mb-4">
             <div class="col-12">
                 <div class="card">
-                    <div class="card-header">
-                        <h5 class="mb-0">Características de tu plan</h5>
-                    </div>
-
                     <div class="card-body">
-                        <div class="row">
+                        <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-4">
+                            <div>
+                                <h5 class="mb-1">
+                                    <i class="bx bx-award text-primary me-2"></i>
+                                    Características de tu plan
+                                </h5>
+                                <p class="text-muted mb-0">
+                                    Servicios y beneficios incluidos en tu suscripción.
+                                </p>
+                            </div>
 
-                            <div class="col-md-6 mb-3">
+                            <span class="badge bg-label-primary fs-6">
+                                {{ $tenant->plan->nombre }}
+                            </span>
+                        </div>
+
+                        <div class="d-flex align-items-center p-3 rounded bg-lighter">
+                            <div class="avatar me-3">
+                                <span class="avatar-initial rounded bg-label-success">
+                                    <i class="bx bxl-whatsapp fs-4"></i>
+                                </span>
+                            </div>
+                            <div>
+                                <h6 class="mb-1">Soporte por WhatsApp</h6>
                                 @if ($tenant->plan->soporte_whatsapp)
-                                    <i class="bx bx-check-circle text-success me-2"></i>
-                                    Soporte por WhatsApp incluido
+                                    <span class="text-success small">
+                                        <i class="bx bx-check-circle me-1"></i>
+                                        Incluido en tu plan
+                                    </span>
                                 @else
-                                    <i class="bx bx-x-circle text-danger me-2"></i>
-                                    Sin soporte por WhatsApp
+                                    <span class="text-muted small">
+                                        <i class="bx bx-x-circle me-1"></i>
+                                        No incluido
+                                    </span>
                                 @endif
-                            </div>                          
-
+                            </div>
                         </div>
 
                         @if ($tenant->plan->descripcion)
                             <hr>
-                            <p class="mb-0">
-                                {{ $tenant->plan->descripcion }}
-                            </p>
+                            <div class="d-flex align-items-start">
+                                <i class="bx bx-info-circle text-primary fs-4 me-2"></i>
+                                <p class="mb-0 text-muted">
+                                    {{ $tenant->plan->descripcion }}
+                                </p>
+                            </div>
                         @endif
                     </div>
                 </div>

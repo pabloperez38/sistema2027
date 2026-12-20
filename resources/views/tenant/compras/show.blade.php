@@ -58,6 +58,14 @@
             <div class="row g-3 mb-4">
 
                 <div class="col-md-4">
+                    <label class="form-label text-muted">Sucursal de destino</label>
+                    <div class="fw-bold">
+                        <i class="bx bx-store me-1 text-primary"></i>
+                        {{ $compra->sucursal->nombre ?? 'Sin sucursal asignada' }}
+                    </div>
+                </div>
+
+                <div class="col-md-4">
                     <label class="form-label text-muted">Proveedor</label>
                     <div class="fw-bold">
                         {{ $compra->proveedor->nombre ?? 'Proveedor eliminado' }}

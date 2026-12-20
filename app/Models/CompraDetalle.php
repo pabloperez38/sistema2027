@@ -13,8 +13,7 @@ class CompraDetalle extends Model
         'compra_id',
         'producto_id',
         'cantidad',
-        'precio_unitario',
-        'descuento',
+        'precio_unitario',       
         'subtotal',
     ];
 
@@ -22,8 +21,7 @@ class CompraDetalle extends Model
     {
         return [
             'cantidad' => 'integer',
-            'precio_unitario' => 'decimal:2',
-            'descuento' => 'decimal:2',
+            'precio_unitario' => 'decimal:2',           
             'subtotal' => 'decimal:2',
         ];
     }
