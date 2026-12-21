@@ -132,9 +132,9 @@ Route::middleware([
 
             Route::get('/{venta}', 'show')->name('show');
 
-            Route::get('/{venta}/edit', 'edit')->name('edit');
+            //Route::get('/{venta}/edit', 'edit')->name('edit');
 
-            Route::put('/{venta}', 'update')->name('update');
+            //Route::put('/{venta}', 'update')->name('update');
 
             Route::patch('/{venta}/confirmar', 'confirmar')->name('confirmar');
 

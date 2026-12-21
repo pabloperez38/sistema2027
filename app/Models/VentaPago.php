@@ -25,6 +25,7 @@ class VentaPago extends Model
     {
         return $this->belongsTo(Venta::class);
     }
+
     public function cobro(): BelongsTo
     {
         return $this->belongsTo(Cobro::class);

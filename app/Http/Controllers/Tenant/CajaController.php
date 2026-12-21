@@ -11,11 +11,43 @@ use Illuminate\Validation\ValidationException;
 
 class CajaController extends Controller
 {
+    /**
+     * Obtener la caja principal de la sucursal activa.
+     */
+    private function cajaActiva(bool $bloquear = false): Caja
+    {
+        $sucursalId = session('sucursal_activa');
+
+        if (!$sucursalId) {
+            throw ValidationException::withMessages([
+                'sucursal' => 'No hay una sucursal activa seleccionada.'
+            ]);
+        }
+
+        $consulta = Caja::where('sucursal_id', $sucursalId)
+            ->where('nombre', 'Caja principal');
+
+        if ($bloquear) {
+            $consulta->lockForUpdate();
+        }
+
+        $caja = $consulta->first();
+
+        if (!$caja) {
+            throw ValidationException::withMessages([
+                'caja' => 'No se encontró la caja principal de esta sucursal.'
+            ]);
+        }
+
+        return $caja;
+    }
+
+    /**
+     * Mostrar el estado actual de la caja.
+     */
     public function index()
     {
-        $caja = Caja::firstOrCreate([
-            'nombre' => 'Caja principal'
-        ]);
+        $caja = $this->cajaActiva();
 
         $apertura = $caja->aperturas()
             ->whereNull('fecha_cierre')
@@ -38,6 +70,9 @@ class CajaController extends Controller
         ));
     }
 
+    /**
+     * Abrir la caja.
+     */
     public function abrir(Request $request)
     {
         $request->validate([
@@ -46,13 +81,7 @@ class CajaController extends Controller
 
         DB::transaction(function () use ($request) {
 
-            $caja = Caja::firstOrCreate([
-                'nombre' => 'Caja principal'
-            ]);
-
-            $caja = Caja::whereKey($caja->id)
-                ->lockForUpdate()
-                ->firstOrFail();
+            $caja = $this->cajaActiva(true);
 
             $aperturaActiva = $caja->aperturas()
                 ->whereNull('fecha_cierre')
@@ -75,6 +104,9 @@ class CajaController extends Controller
             ->with('success', 'Caja abierta correctamente.');
     }
 
+    /**
+     * Cerrar la caja.
+     */
     public function cerrar(Request $request)
     {
         $request->validate([
@@ -84,9 +116,7 @@ class CajaController extends Controller
 
         DB::transaction(function () use ($request) {
 
-            $caja = Caja::where('nombre', 'Caja principal')
-                ->lockForUpdate()
-                ->firstOrFail();
+            $caja = $this->cajaActiva(true);
 
             $apertura = $caja->aperturas()
                 ->whereNull('fecha_cierre')
@@ -147,15 +177,7 @@ class CajaController extends Controller
 
         DB::transaction(function () use ($validated) {
 
-            $caja = Caja::where('nombre', 'Caja principal')
-                ->lockForUpdate()
-                ->first();
-
-            if (!$caja) {
-                throw ValidationException::withMessages([
-                    'caja' => 'No se encontró la caja principal.'
-                ]);
-            }
+            $caja = $this->cajaActiva(true);
 
             $apertura = $caja->aperturas()
                 ->whereNull('fecha_cierre')
@@ -185,14 +207,13 @@ class CajaController extends Controller
             ->route('caja.index')
             ->with('success', $mensaje);
     }
+
     /**
      * Mostrar historial de aperturas y cierres.
      */
     public function historial()
     {
-        $caja = Caja::firstOrCreate([
-            'nombre' => 'Caja principal'
-        ]);
+        $caja = $this->cajaActiva();
 
         $historial = $caja->aperturas()
             ->latest('id')
@@ -210,12 +231,20 @@ class CajaController extends Controller
      */
     public function movimientos($apertura)
     {
-        $caja = Caja::where('nombre', 'Caja principal')
-            ->firstOrFail();
+        $caja = $this->cajaActiva();
 
-        // Verificamos que la apertura pertenezca a esta caja.
-        $apertura = $caja->aperturas()
-            ->findOrFail($apertura);
+        // Verificamos que la apertura pertenezca a la caja
+        // de la sucursal activa.
+        $apertura = $caja->aperturas()->find($apertura);
+
+        if (!$apertura) {
+            return redirect()
+                ->route('caja.historial')
+                ->with(
+                    'warning',
+                    'La apertura seleccionada no pertenece a la sucursal activa. Se muestra el historial de esta sucursal.'
+                );
+        }
 
         $movimientos = $apertura->movimientos()
             ->orderBy('created_at')
@@ -236,11 +265,13 @@ class CajaController extends Controller
         $fechaInicio = $apertura->fecha_apertura;
         $fechaFin = $apertura->fecha_cierre ?? now();
 
-        // Ventas realizadas durante esta apertura.
-        $ventas = Venta::whereBetween('fecha', [
-            $fechaInicio,
-            $fechaFin
-        ]);
+        // Ventas realizadas durante esta apertura
+        // y pertenecientes a la sucursal activa.
+        $ventas = Venta::where('sucursal_id', $caja->sucursal_id)
+            ->whereBetween('fecha', [
+                $fechaInicio,
+                $fechaFin
+            ]);
 
         // Ventas que continúan confirmadas.
         $totalVentas = (clone $ventas)

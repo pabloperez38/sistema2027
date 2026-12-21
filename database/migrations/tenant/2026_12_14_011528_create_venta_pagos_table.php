@@ -18,12 +18,14 @@ return new class extends Migration
                 ->constrained('ventas')
                 ->cascadeOnDelete();
 
+            $table->foreignId('cobro_id')
+                ->nullable()
+                ->constrained('cobros')
+                ->restrictOnDelete();
+
             $table->dateTime('fecha');
-
             $table->string('medio_pago');
-
             $table->decimal('monto', 12, 2);
-
             $table->text('observaciones')->nullable();
 
             $table->timestamps();

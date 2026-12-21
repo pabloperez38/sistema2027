@@ -10,6 +10,7 @@ class Cobro extends Model
 {
     protected $fillable = [
         'numero',
+        'sucursal_id',
         'cliente_id',
         'fecha',
         'total',
@@ -20,6 +21,11 @@ class Cobro extends Model
         'fecha' => 'datetime',
         'total' => 'decimal:2',
     ];
+
+    public function sucursal(): BelongsTo
+    {
+        return $this->belongsTo(Sucursal::class);
+    }
 
     public function cliente(): BelongsTo
     {

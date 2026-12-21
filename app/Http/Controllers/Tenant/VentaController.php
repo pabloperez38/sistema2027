@@ -6,23 +6,46 @@ use App\Http\Controllers\Controller;
 use App\Models\Ajuste;
 use App\Models\Caja;
 use App\Models\Cliente;
+use App\Models\Cobro;
 use App\Models\Producto;
+use App\Models\Sucursal;
 use App\Models\Venta;
 use App\Models\VentaDetalle;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use App\Models\Cobro;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class VentaController extends Controller
 {
     /**
-     * Listar ventas.
+     * Obtener y validar la sucursal activa.
+     */
+    private function sucursalActivaId(): int
+    {
+        $sucursalId = session('sucursal_activa');
+
+        $sucursal = Sucursal::where('activa', true)
+            ->find($sucursalId);
+
+        if (!$sucursal) {
+            throw ValidationException::withMessages([
+                'sucursal' => 'No hay una sucursal activa seleccionada.'
+            ]);
+        }
+
+        return (int) $sucursal->id;
+    }
+
+    /**
+     * Listar ventas de la sucursal activa.
      */
     public function index()
     {
+        $sucursalId = $this->sucursalActivaId();
+
         $ventas = Venta::with(['cliente', 'detalles'])
+            ->where('sucursal_id', $sucursalId)
             ->orderBy('fecha', 'desc')
             ->paginate(10);
 
@@ -34,8 +57,12 @@ class VentaController extends Controller
      */
     public function create()
     {
-        // Verificar que la caja esté abierta
-        $caja = Caja::where('nombre', 'Caja principal')->first();
+        $sucursalId = $this->sucursalActivaId();
+
+        // Verificar que la caja de esta sucursal esté abierta.
+        $caja = Caja::where('sucursal_id', $sucursalId)
+            ->where('nombre', 'Caja principal')
+            ->first();
 
         $apertura = $caja?->aperturas()
             ->whereNull('fecha_cierre')
@@ -51,9 +78,27 @@ class VentaController extends Controller
             ->orderBy('nombre')
             ->get();
 
+        // Cargar solamente productos disponibles en esta sucursal.
         $productos = Producto::where('estado', true)
+            ->whereHas('sucursales', function ($query) use ($sucursalId) {
+                $query->where('sucursales.id', $sucursalId);
+            })
+            ->with([
+                'sucursales' => function ($query) use ($sucursalId) {
+                    $query->where('sucursales.id', $sucursalId);
+                }
+            ])
             ->orderBy('nombre')
             ->get();
+
+        // Mantener el atributo stock para las vistas existentes,
+        // pero ahora representa el stock de la sucursal activa.
+        foreach ($productos as $producto) {
+            $producto->setAttribute(
+                'stock',
+                (int) $producto->sucursales->first()->pivot->stock
+            );
+        }
 
         $ajuste = Ajuste::first();
 
@@ -64,6 +109,9 @@ class VentaController extends Controller
         ));
     }
 
+    /**
+     * Registrar una venta.
+     */
     public function store(Request $request)
     {
         $validated = $request->validate([
@@ -85,31 +133,26 @@ class VentaController extends Controller
 
         DB::transaction(function () use ($validated) {
 
-            // -------------------------------------------------
-            // 1. Obtener y bloquear el cliente
-            // -------------------------------------------------
+            $sucursalId = $this->sucursalActivaId();
+
+            // 1. Obtener y bloquear el cliente.
 
             $cliente = Cliente::whereKey($validated['cliente_id'])
                 ->lockForUpdate()
                 ->firstOrFail();
 
-            // -------------------------------------------------
-            // 2. Calcular subtotal
-            // -------------------------------------------------
+            // 2. Calcular subtotal.
 
             $subtotal = 0;
 
             foreach ($validated['detalles'] as $detalle) {
-
                 $subtotal +=
                     $detalle['cantidad'] * $detalle['precio_unitario'];
             }
 
             $subtotal = round($subtotal, 2);
 
-            // -------------------------------------------------
-            // 3. Calcular descuento e impuestos
-            // -------------------------------------------------
+            // 3. Calcular descuento e impuestos.
 
             $descuentoPorcentaje = $validated['descuento_porcentaje'] ?? 0;
 
@@ -123,19 +166,16 @@ class VentaController extends Controller
             $total = round($subtotal - $descuento + $impuestos, 2);
 
             if ($total <= 0) {
-                throw \Illuminate\Validation\ValidationException::withMessages([
+                throw ValidationException::withMessages([
                     'detalles' => 'El total de la venta debe ser mayor a cero.',
                 ]);
             }
 
-            // -------------------------------------------------
-            // 4. Controlar stock disponible
-            // -------------------------------------------------
+            // 4. Agrupar cantidades por producto.
 
             $cantidades = [];
 
             foreach ($validated['detalles'] as $detalle) {
-
                 $productoId = $detalle['producto_id'];
 
                 $cantidades[$productoId] = (
@@ -143,6 +183,7 @@ class VentaController extends Controller
                 ) + $detalle['cantidad'];
             }
 
+            // Bloquear productos en orden para reducir conflictos.
             $productosBloqueados = Producto::whereIn(
                 'id',
                 array_keys($cantidades)
@@ -152,26 +193,41 @@ class VentaController extends Controller
                 ->get()
                 ->keyBy('id');
 
+            // Bloquear y verificar el stock de cada sucursal.
+            $stocks = [];
+
             foreach ($cantidades as $productoId => $cantidad) {
 
                 $producto = $productosBloqueados->get($productoId);
 
                 if (!$producto || !$producto->estado) {
-                    throw \Illuminate\Validation\ValidationException::withMessages([
+                    throw ValidationException::withMessages([
                         'detalles' => 'Uno de los productos seleccionados no está disponible.',
                     ]);
                 }
 
-                if ($producto->stock < $cantidad) {
-                    throw \Illuminate\Validation\ValidationException::withMessages([
-                        'detalles' => "Stock insuficiente para {$producto->nombre}. Disponible: {$producto->stock}. Solicitado: {$cantidad}.",
+                $stockSucursal = DB::table('sucursal_producto')
+                    ->where('sucursal_id', $sucursalId)
+                    ->where('producto_id', $productoId)
+                    ->lockForUpdate()
+                    ->first();
+
+                if (!$stockSucursal) {
+                    throw ValidationException::withMessages([
+                        'detalles' => "El producto {$producto->nombre} no está asociado a esta sucursal.",
                     ]);
                 }
+
+                if ($stockSucursal->stock < $cantidad) {
+                    throw ValidationException::withMessages([
+                        'detalles' => "Stock insuficiente para {$producto->nombre}. Disponible: {$stockSucursal->stock}. Solicitado: {$cantidad}.",
+                    ]);
+                }
+
+                $stocks[$productoId] = (int) $stockSucursal->stock;
             }
 
-            // -------------------------------------------------
-            // 5. Calcular pagos y saldo pendiente
-            // -------------------------------------------------
+            // 5. Calcular pagos y saldo pendiente.
 
             $pagos = $validated['pagos'] ?? [];
 
@@ -182,32 +238,24 @@ class VentaController extends Controller
             foreach ($pagos as $pago) {
 
                 $entregado = round((float) $pago['monto'], 2);
-
                 $medioPago = $pago['medio_pago'];
 
                 $aplicado = min($entregado, $saldoRestante);
-
-                // Transferencia y tarjeta no pueden superar
-                // el saldo pendiente.
 
                 if (
                     $medioPago !== 'efectivo' &&
                     $entregado > $saldoRestante
                 ) {
-                    throw \Illuminate\Validation\ValidationException::withMessages([
+                    throw ValidationException::withMessages([
                         'pagos' => 'El importe de una transferencia o tarjeta no puede superar el saldo pendiente.',
                     ]);
                 }
 
-                // El excedente de efectivo es el cambio.
-
                 if ($medioPago === 'efectivo') {
-
                     $cambioDevolver += $entregado - $aplicado;
                 }
 
                 if ($aplicado > 0) {
-
                     $pagosAplicados[] = [
                         'medio_pago' => $medioPago,
                         'monto' => $aplicado,
@@ -219,48 +267,17 @@ class VentaController extends Controller
 
             $saldoPendiente = max(0, $saldoRestante);
 
-            // Consumidor Final no puede tener deuda.
-
             if ($cliente->es_consumidor_final && $saldoPendiente > 0) {
-
-                throw \Illuminate\Validation\ValidationException::withMessages([
+                throw ValidationException::withMessages([
                     'pagos' => 'Consumidor Final no puede registrar ventas con saldo pendiente. Debe abonar el total de la venta.',
                 ]);
             }
 
-            // -------------------------------------------------
-            // 6. Verificar que la Caja esté abierta
-            // -------------------------------------------------
+            // 6. Verificar la apertura de caja de la sucursal.
 
-            $apertura = $this->obtenerAperturaCaja();
+            $apertura = $this->obtenerAperturaCaja($sucursalId);
 
-            if (count($pagosAplicados) > 0) {
-
-                $caja = Caja::where('nombre', 'Caja principal')
-                    ->lockForUpdate()
-                    ->first();
-
-                if (!$caja) {
-                    throw \Illuminate\Validation\ValidationException::withMessages([
-                        'caja' => 'No se encontró la caja principal.',
-                    ]);
-                }
-
-                $apertura = $caja->aperturas()
-                    ->whereNull('fecha_cierre')
-                    ->lockForUpdate()
-                    ->first();
-
-                if (!$apertura) {
-                    throw \Illuminate\Validation\ValidationException::withMessages([
-                        'caja' => 'No se pueden registrar cobros porque la caja está cerrada.',
-                    ]);
-                }
-            }
-
-            // -------------------------------------------------
-            // 7. Generar número correlativo
-            // -------------------------------------------------
+            // 7. Generar número correlativo.
 
             $ultimaVenta = Venta::orderByDesc('id')
                 ->lockForUpdate()
@@ -277,12 +294,11 @@ class VentaController extends Controller
                 STR_PAD_LEFT
             );
 
-            // -------------------------------------------------
-            // 8. Registrar la venta
-            // -------------------------------------------------
+            // 8. Registrar la venta con su sucursal.
 
             $venta = Venta::create([
                 'numero' => $numero,
+                'sucursal_id' => $sucursalId,
                 'cliente_id' => $cliente->id,
                 'fecha' => $validated['fecha'],
                 'subtotal' => $subtotal,
@@ -294,9 +310,7 @@ class VentaController extends Controller
                 'estado' => 'confirmada',
             ]);
 
-            // -------------------------------------------------
-            // 9. Registrar detalles y descontar stock
-            // -------------------------------------------------
+            // 9. Registrar detalles y descontar stock de la sucursal.
 
             foreach ($validated['detalles'] as $detalle) {
 
@@ -317,25 +331,21 @@ class VentaController extends Controller
                     'subtotal' => $subtotalDetalle,
                 ]);
 
-                $producto->decrement('stock', $cantidad);
+                DB::table('sucursal_producto')
+                    ->where('sucursal_id', $sucursalId)
+                    ->where('producto_id', $producto->id)
+                    ->decrement('stock', $cantidad);
             }
 
-            // -------------------------------------------------
-            // 10. Registrar pagos e ingresos en Caja
-            // -------------------------------------------------
+            // 10. Registrar pagos e ingresos en caja.
 
             foreach ($pagosAplicados as $pago) {
-
-                // Guardar solamente el importe aplicado.
-                // El cambio no se registra como pago.
 
                 $venta->pagos()->create([
                     'fecha' => $validated['fecha'],
                     'medio_pago' => $pago['medio_pago'],
                     'monto' => $pago['monto'],
                 ]);
-
-                // Registrar el cobro en Caja.
 
                 $apertura->movimientos()->create([
                     'tipo' => 'ingreso',
@@ -354,15 +364,24 @@ class VentaController extends Controller
             ->with('success', 'Venta registrada correctamente.');
     }
 
+    /**
+     * Mostrar una venta de la sucursal activa.
+     */
     public function show(Venta $venta)
     {
+        $sucursalId = $this->sucursalActivaId();
+
+        abort_unless(
+            $venta->sucursal_id == $sucursalId,
+            404
+        );
+
         $venta->load([
             'cliente',
             'detalles.producto',
             'pagos',
         ]);
 
-        // Saldo pendiente de esta venta
         $totalPagadoVenta = $venta->pagos->sum('monto');
 
         $saldoVenta = round($venta->total - $totalPagadoVenta, 2);
@@ -374,15 +393,19 @@ class VentaController extends Controller
         ));
     }
 
-    private function obtenerAperturaCaja()
+    /**
+     * Obtener la apertura de caja de una sucursal.
+     */
+    private function obtenerAperturaCaja(int $sucursalId)
     {
-        $caja = Caja::where('nombre', 'Caja principal')
+        $caja = Caja::where('sucursal_id', $sucursalId)
+            ->where('nombre', 'Caja principal')
             ->lockForUpdate()
-            ->first();            
+            ->first();
 
         if (!$caja) {
             throw ValidationException::withMessages([
-                'caja' => 'No se encontró la caja principal.',
+                'caja' => 'No se encontró la caja principal de esta sucursal.',
             ]);
         }
 
@@ -400,6 +423,9 @@ class VentaController extends Controller
         return $apertura;
     }
 
+    /**
+     * Registrar un movimiento de cobro en caja.
+     */
     private function registrarMovimientoCobro(
         $apertura,
         Cobro $cobro,
@@ -417,6 +443,9 @@ class VentaController extends Controller
         ]);
     }
 
+    /**
+     * Registrar un pago de una venta.
+     */
     public function registrarPagoVenta(Request $request, Venta $venta)
     {
         $validated = $request->validate([
@@ -427,6 +456,8 @@ class VentaController extends Controller
         ]);
 
         DB::transaction(function () use ($validated, $venta) {
+
+            $sucursalId = $this->sucursalActivaId();
 
             $venta = Venta::whereKey($venta->id)
                 ->lockForUpdate()
@@ -447,8 +478,10 @@ class VentaController extends Controller
                 ]);
             }
 
-            $totalCobro = round(collect($validated['pagos'])
-                ->sum('monto'), 2);
+            $totalCobro = round(
+                collect($validated['pagos'])->sum('monto'),
+                2
+            );
 
             if ($totalCobro > $saldo) {
                 throw ValidationException::withMessages([
@@ -456,10 +489,12 @@ class VentaController extends Controller
                 ]);
             }
 
-            $apertura = $this->obtenerAperturaCaja();
+            // El dinero se recibe en la sucursal activa.
+            $apertura = $this->obtenerAperturaCaja($sucursalId);
 
             $cobro = Cobro::create([
                 'numero' => 'C-' . now()->format('YmdHis') . '-' . strtoupper(Str::random(4)),
+                'sucursal_id' => $sucursalId,
                 'cliente_id' => $venta->cliente_id,
                 'fecha' => now(),
                 'total' => $totalCobro,
@@ -490,6 +525,10 @@ class VentaController extends Controller
         return back()->with('success', 'Pago registrado correctamente.');
     }
 
+    /**
+     * Saldar cuenta corriente del cliente.
+     * La deuda contempla todas las sucursales.
+     */
     public function saldarCuenta(Request $request, Cliente $cliente)
     {
         $validated = $request->validate([
@@ -501,6 +540,8 @@ class VentaController extends Controller
 
         DB::transaction(function () use ($validated, $cliente) {
 
+            $sucursalId = $this->sucursalActivaId();
+
             $cliente = Cliente::whereKey($cliente->id)
                 ->lockForUpdate()
                 ->firstOrFail();
@@ -511,7 +552,7 @@ class VentaController extends Controller
                 ]);
             }
 
-            // Buscar las ventas pendientes, de la más antigua a la más nueva.
+            // Buscar las ventas pendientes de todas las sucursales.
             $ventas = Venta::where('cliente_id', $cliente->id)
                 ->where('estado', 'confirmada')
                 ->orderBy('fecha')
@@ -537,7 +578,10 @@ class VentaController extends Controller
                 }
             }
 
-            $deudaTotal = round(collect($deudas)->sum('saldo'), 2);
+            $deudaTotal = round(
+                collect($deudas)->sum('saldo'),
+                2
+            );
 
             if ($deudaTotal <= 0) {
                 throw ValidationException::withMessages([
@@ -545,8 +589,10 @@ class VentaController extends Controller
                 ]);
             }
 
-            $totalCobro = round(collect($validated['pagos'])
-                ->sum('monto'), 2);
+            $totalCobro = round(
+                collect($validated['pagos'])->sum('monto'),
+                2
+            );
 
             if ($totalCobro > $deudaTotal) {
                 throw ValidationException::withMessages([
@@ -554,11 +600,12 @@ class VentaController extends Controller
                 ]);
             }
 
-            $apertura = $this->obtenerAperturaCaja();
+            // El cobro se recibe en la sucursal activa.
+            $apertura = $this->obtenerAperturaCaja($sucursalId);
 
-            // Crear la operación general de cobro.
             $cobro = Cobro::create([
                 'numero' => 'C-' . now()->format('YmdHis') . '-' . strtoupper(Str::random(4)),
+                'sucursal_id' => $sucursalId,
                 'cliente_id' => $cliente->id,
                 'fecha' => now(),
                 'total' => $totalCobro,
@@ -600,7 +647,6 @@ class VentaController extends Controller
 
                 unset($deuda);
 
-                // Un movimiento de Caja por cada medio de pago recibido.
                 $this->registrarMovimientoCobro(
                     $apertura,
                     $cobro,
@@ -610,17 +656,24 @@ class VentaController extends Controller
             }
         });
 
-        return back()->with('success', 'Cuenta corriente actualizada correctamente.');
+        return back()->with(
+            'success',
+            'Cuenta corriente actualizada correctamente.'
+        );
     }
 
+    /**
+     * Mostrar cuenta corriente global del cliente.
+     */
     public function cuentaCorriente(Cliente $cliente)
     {
         if ($cliente->es_consumidor_final) {
-            return redirect()->route('clientes.index')
+            return redirect()
+                ->route('clientes.index')
                 ->with('error', 'Consumidor Final no puede tener cuenta corriente.');
         }
 
-        // Obtener las ventas confirmadas del cliente.
+        // Incluir las ventas confirmadas de todas las sucursales.
         $ventasCliente = Venta::with('pagos.cobro')
             ->where('cliente_id', $cliente->id)
             ->where('estado', 'confirmada')
@@ -628,7 +681,6 @@ class VentaController extends Controller
             ->orderByDesc('id')
             ->get();
 
-        // Resumen general de la cuenta.
         $totalVentas = $ventasCliente->sum('total');
 
         $totalPagado = $ventasCliente->sum(function ($venta) {
@@ -646,13 +698,23 @@ class VentaController extends Controller
         ));
     }
 
+    /**
+     * Anular una venta de la sucursal activa.
+     */
+    /**
+     * Anular una venta de la sucursal activa.
+     */
     public function anular(Venta $venta)
     {
         try {
+
             DB::transaction(function () use ($venta) {
 
-                // Bloqueamos la venta para evitar anulaciones simultáneas.
+                $sucursalId = $this->sucursalActivaId();
+
+                // Solo se pueden anular ventas de la sucursal activa.
                 $venta = Venta::whereKey($venta->id)
+                    ->where('sucursal_id', $sucursalId)
                     ->lockForUpdate()
                     ->firstOrFail();
 
@@ -662,10 +724,69 @@ class VentaController extends Controller
                     ]);
                 }
 
-                // Cargamos los detalles y pagos originales.
-                $venta->load(['detalles', 'pagos']);
+                // Cargar pagos y sus cobros asociados.
+                $venta->load([
+                    'detalles',
+                    'pagos.cobro',
+                ]);
 
-                // 1. Recuperar el stock.
+                // 1. Identificar en qué sucursales se recibieron los pagos.
+
+                $pagosPorSucursal = $venta->pagos->groupBy(function ($pago) use ($venta) {
+
+                    // Si tiene cobro, usamos la sucursal donde se recibió.
+                    // Si no tiene cobro, corresponde a la sucursal de origen.
+                    return $pago->cobro
+                        ? $pago->cobro->sucursal_id
+                        : $venta->sucursal_id;
+                });
+
+                // 2. Comprobar todas las cajas antes de modificar nada.
+
+                $sucursalesConDevolucion = $pagosPorSucursal
+                    ->filter(fn($pagos) => round((float) $pagos->sum('monto'), 2) > 0)
+                    ->keys()
+                    ->sort()
+                    ->values();
+
+                $aperturasPorSucursal = [];
+
+                if ($sucursalesConDevolucion->isNotEmpty()) {
+
+                    $cajas = Caja::whereIn('sucursal_id', $sucursalesConDevolucion)
+                        ->where('nombre', 'Caja principal')
+                        ->orderBy('sucursal_id')
+                        ->lockForUpdate()
+                        ->get()
+                        ->keyBy('sucursal_id');
+
+                    foreach ($sucursalesConDevolucion as $idSucursal) {
+
+                        $caja = $cajas->get($idSucursal);
+
+                        if (!$caja) {
+                            throw ValidationException::withMessages([
+                                'venta' => "No se encontró la caja principal de la sucursal {$idSucursal}.",
+                            ]);
+                        }
+
+                        $apertura = $caja->aperturas()
+                            ->whereNull('fecha_cierre')
+                            ->lockForUpdate()
+                            ->first();
+
+                        if (!$apertura) {
+                            throw ValidationException::withMessages([
+                                'venta' => "No se puede anular la venta porque la caja de la sucursal {$idSucursal} está cerrada.",
+                            ]);
+                        }
+
+                        $aperturasPorSucursal[$idSucursal] = $apertura;
+                    }
+                }
+
+                // 3. Recuperar stock en la sucursal de origen.
+
                 $productoIds = $venta->detalles
                     ->pluck('producto_id')
                     ->unique()
@@ -679,6 +800,7 @@ class VentaController extends Controller
                     ->keyBy('id');
 
                 foreach ($venta->detalles as $detalle) {
+
                     $producto = $productos->get($detalle->producto_id);
 
                     if (!$producto) {
@@ -687,37 +809,39 @@ class VentaController extends Controller
                         ]);
                     }
 
-                    $producto->increment('stock', $detalle->cantidad);
-                }
-
-                // 2. Calcular lo que realmente pagó el cliente,
-                // agrupando los importes por medio de pago.
-                $pagosPorMedio = $venta->pagos
-                    ->groupBy('medio_pago');
-
-                $totalDevolucion = (float) $venta->pagos->sum('monto');
-
-                // 3. Registrar las devoluciones en caja.
-                if ($totalDevolucion > 0) {
-
-                    $caja = Caja::where('nombre', 'Caja principal')
-                        ->lockForUpdate()
-                        ->firstOrFail();
-
-                    $apertura = $caja->aperturas()
-                        ->whereNull('fecha_cierre')
+                    $stockSucursal = DB::table('sucursal_producto')
+                        ->where('sucursal_id', $venta->sucursal_id)
+                        ->where('producto_id', $detalle->producto_id)
                         ->lockForUpdate()
                         ->first();
 
-                    if (!$apertura) {
+                    if (!$stockSucursal) {
                         throw ValidationException::withMessages([
-                            'venta' => 'No se puede anular esta venta porque no hay una caja abierta para registrar la devolución.',
+                            'venta' => "No existe el stock del producto {$producto->nombre} en la sucursal de origen.",
                         ]);
                     }
 
-                    foreach ($pagosPorMedio as $medioPago => $pagos) {
+                    DB::table('sucursal_producto')
+                        ->where('sucursal_id', $venta->sucursal_id)
+                        ->where('producto_id', $detalle->producto_id)
+                        ->increment('stock', $detalle->cantidad);
+                }
 
-                        $monto = round((float) $pagos->sum('monto'), 2);
+                // 4. Registrar las devoluciones en cada sucursal que recibió dinero.
+
+                foreach ($pagosPorSucursal as $idSucursal => $pagos) {
+
+                    $apertura = $aperturasPorSucursal[$idSucursal] ?? null;
+
+                    if (!$apertura) {
+                        continue;
+                    }
+
+                    $pagosPorMedio = $pagos->groupBy('medio_pago');
+
+                    foreach ($pagosPorMedio as $medioPago => $pagosDelMedio) {
+
+                        $monto = round((float) $pagosDelMedio->sum('monto'), 2);
 
                         if ($monto <= 0) {
                             continue;
@@ -730,13 +854,13 @@ class VentaController extends Controller
                             'monto' => $monto,
                             'referencia_tipo' => 'venta_anulacion',
                             'referencia_id' => $venta->id,
-                            'observaciones' => 'Devolución de los pagos registrados para esta venta.',
+                            'observaciones' => 'Devolución de pagos recibidos en esta sucursal.',
                         ]);
                     }
                 }
 
-                // 4. Anular la venta.
-                // Al dejar de estar confirmada, ya no se considera deuda pendiente.
+                // 5. Anular la venta.
+
                 $venta->update([
                     'estado' => 'anulada',
                 ]);
@@ -747,9 +871,10 @@ class VentaController extends Controller
                 ->with('swal', [
                     'icon' => 'success',
                     'title' => 'Venta anulada',
-                    'text' => 'La venta fue anulada, se recuperó el stock y se registraron las devoluciones correspondientes.',
+                    'text' => 'La venta fue anulada, se recuperó el stock y se registraron las devoluciones en las sucursales correspondientes.',
                 ]);
         } catch (ValidationException $e) {
+
             throw $e;
         } catch (\Throwable $e) {
 

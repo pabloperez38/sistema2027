@@ -38,8 +38,8 @@
                         <div class="input-group input-group-merge">
                             <span class="input-group-text"><i class="bx bx-toggle-left"></i></span>
                             <select class="form-select @error('estado') is-invalid @enderror" id="estado" name="estado" required>
-                                <option value="1" {{ old('estado', '1') == '1' ? 'selected' : '' }}>🟢 Activo (Visible en tienda)</option>
-                                <option value="0" {{ old('estado') == '0' ? 'selected' : '' }}>🔴 Inactivo (Pausado)</option>
+                                <option value="1" {{ old('estado', '1') == '1' ? 'selected' : '' }}>Activo</option>
+                                <option value="0" {{ old('estado') == '0' ? 'selected' : '' }}>Inactivo</option>
                             </select>
                         </div>
                         @error('estado')

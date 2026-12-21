@@ -51,6 +51,12 @@
 
         // Ventas netas: importe que permanece vigente.
         $totalVendidoNeto = $totalVentas;
+
+        // Total efectivamente cobrado durante esta apertura.
+        $totalCobrado =
+            $resumenMedios['efectivo']['ingresos'] +
+            $resumenMedios['transferencia']['ingresos'] +
+            $resumenMedios['tarjeta']['ingresos'];
     @endphp
 
     <div class="card shadow-sm">
@@ -218,13 +224,89 @@
 
             </div>
 
+            {{-- Recaudación efectiva --}}
+            <div class="card border-success shadow-sm mb-4">
+
+                <div class="card-body">
+
+                    <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-3">
+
+                        <div>
+                            <h6 class="mb-1 text-success">
+                                <i class="bx bx-wallet me-1"></i>
+                                Recaudación de esta apertura
+                            </h6>
+
+                            <small class="text-muted">
+                                Dinero efectivamente recibido y registrado en los movimientos de caja.
+                            </small>
+                        </div>
+
+                        <div class="text-end">
+                            <small class="text-muted d-block">Total cobrado</small>
+
+                            <h3 class="mb-0 text-success">
+                                $ {{ number_format($totalCobrado, 2, ',', '.') }}
+                            </h3>
+                        </div>
+
+                    </div>
+
+                    <hr>
+
+                    <div class="row g-3">
+
+                        <div class="col-md-4">
+                            <div class="p-3 rounded bg-label-success h-100">
+                                <small class="d-block mb-2">
+                                    <i class="bx bx-money me-1"></i>
+                                    Efectivo cobrado
+                                </small>
+
+                                <h5 class="mb-0 text-success">
+                                    $ {{ number_format($resumenMedios['efectivo']['ingresos'], 2, ',', '.') }}
+                                </h5>
+                            </div>
+                        </div>
+
+                        <div class="col-md-4">
+                            <div class="p-3 rounded bg-label-info h-100">
+                                <small class="d-block mb-2">
+                                    <i class="bx bx-transfer me-1"></i>
+                                    Transferencias cobradas
+                                </small>
+
+                                <h5 class="mb-0 text-info">
+                                    $ {{ number_format($resumenMedios['transferencia']['ingresos'], 2, ',', '.') }}
+                                </h5>
+                            </div>
+                        </div>
+
+                        <div class="col-md-4">
+                            <div class="p-3 rounded bg-label-primary h-100">
+                                <small class="d-block mb-2">
+                                    <i class="bx bx-credit-card me-1"></i>
+                                    Tarjetas cobradas
+                                </small>
+
+                                <h5 class="mb-0 text-primary">
+                                    $ {{ number_format($resumenMedios['tarjeta']['ingresos'], 2, ',', '.') }}
+                                </h5>
+                            </div>
+                        </div>
+
+                    </div>
+
+                </div>
+            </div>
+
             {{-- Resumen de ventas --}}
             <h6 class="mb-3">
                 <i class="bx bx-shopping-bag me-1"></i>
                 Resumen de ventas de esta apertura
             </h6>
 
-            <div class="row g-3 mb-4">
+            <div class="row g-3 mb-3">
 
                 <div class="col-md-4">
                     <div class="card bg-label-primary h-100">
@@ -352,12 +434,12 @@
                 @endforeach
             </div>
 
-
             {{-- Efectivo esperado en caja --}}
             <div class="row mb-4">
                 <div class="col-md-5 col-lg-4">
 
-                    <div class="card h-100 border-0 shadow" style="background: linear-gradient(135deg, #263449, #405878);">
+                    <div class="card h-100 border-0 shadow"
+                        style="background: linear-gradient(135deg, #263449, #405878);">
 
                         <div class="card-body p-4">
 

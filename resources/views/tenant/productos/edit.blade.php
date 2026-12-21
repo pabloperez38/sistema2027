@@ -91,11 +91,11 @@
                                         name="estado" required>
                                         <option value="1"
                                             {{ old('estado', (string) $producto->estado) == '1' ? 'selected' : '' }}>
-                                            🟢 Activo (Visible)
+                                            Activo (Visible)
                                         </option>
                                         <option value="0"
                                             {{ old('estado', (string) $producto->estado) == '0' ? 'selected' : '' }}>
-                                            🔴 Inactivo (Oculto)
+                                            Inactivo (Oculto)
                                         </option>
                                     </select>
                                 </div>

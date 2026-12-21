@@ -100,16 +100,7 @@
                                 <a href="{{ url('/ventas/' . $venta->id) }}"
                                     class="btn btn-sm btn-icon btn-outline-info me-1" title="Ver Venta">
                                     <i class="bx bx-show"></i>
-                                </a>
-
-                                @if ($venta->estado === 'pendiente')
-                                    <a href="{{ url('/ventas/' . $venta->id . '/edit') }}"
-                                        class="btn btn-sm btn-icon btn-outline-warning me-1" title="Editar Venta">
-                                        <i class="bx bx-edit-alt"></i>
-                                    </a>
-                                @endif
-
-
+                                </a>                          
 
                             </td>
                         </tr>

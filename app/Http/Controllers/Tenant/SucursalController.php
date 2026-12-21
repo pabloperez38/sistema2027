@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Sucursal;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use App\Models\Caja;
 
 class SucursalController extends Controller
 {
@@ -104,10 +105,16 @@ class SucursalController extends Controller
                 ];
             }
 
-            Sucursal::create([
+            $sucursal = Sucursal::create([
                 ...$validated,
                 'principal' => false,
                 'activa' => true,
+            ]);
+
+            Caja::create([
+                'sucursal_id' => $sucursal->id,
+                'nombre' => 'Caja principal',
+                'estado' => true,
             ]);
 
             return ['estado' => 'creado'];

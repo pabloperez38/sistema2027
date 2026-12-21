@@ -3,6 +3,8 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Sucursal extends Model
 {
@@ -22,10 +24,15 @@ class Sucursal extends Model
         'activa' => 'boolean',
     ];
 
-    public function productos()
+    public function productos(): BelongsToMany
     {
         return $this->belongsToMany(Producto::class, 'sucursal_producto')
             ->withPivot('stock')
             ->withTimestamps();
+    }
+
+    public function cajas(): HasMany
+    {
+        return $this->hasMany(Caja::class);
     }
 }

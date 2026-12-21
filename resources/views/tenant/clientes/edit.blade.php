@@ -76,7 +76,7 @@
                             <button type="submit" class="btn btn-primary me-2">
                                 <i class="bx bx-save me-1"></i> Actualizar Cliente
                             </button>
-                            <a href="{{ url('/proveedores') }}" class="btn btn-outline-secondary">
+                            <a href="{{ url('/clientes') }}" class="btn btn-outline-secondary">
                                 Cancelar
                             </a>
                         </div>

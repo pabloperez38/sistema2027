@@ -87,9 +87,9 @@
                                     <span class="input-group-text"><i class="bx bx-toggle-left"></i></span>
                                     <select class="form-select @error('estado') is-invalid @enderror" id="estado"
                                         name="estado" required>
-                                        <option value="1" {{ old('estado', '1') == '1' ? 'selected' : '' }}>🟢 Activo
+                                        <option value="1" {{ old('estado', '1') == '1' ? 'selected' : '' }}> Activo
                                             (Visible)</option>
-                                        <option value="0" {{ old('estado') == '0' ? 'selected' : '' }}>🔴 Inactivo
+                                        <option value="0" {{ old('estado') == '0' ? 'selected' : '' }}>Inactivo
                                             (Oculto)</option>
                                     </select>
                                 </div>
