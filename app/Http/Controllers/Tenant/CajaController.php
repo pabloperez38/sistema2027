@@ -18,9 +18,9 @@ class CajaController extends Controller
     {
         $sucursalId = session('sucursal_activa');
 
-        if (!$sucursalId) {
+        if (! $sucursalId) {
             throw ValidationException::withMessages([
-                'sucursal' => 'No hay una sucursal activa seleccionada.'
+                'sucursal' => 'No hay una sucursal activa seleccionada.',
             ]);
         }
 
@@ -33,9 +33,9 @@ class CajaController extends Controller
 
         $caja = $consulta->first();
 
-        if (!$caja) {
+        if (! $caja) {
             throw ValidationException::withMessages([
-                'caja' => 'No se encontró la caja principal de esta sucursal.'
+                'caja' => 'No se encontró la caja principal de esta sucursal.',
             ]);
         }
 
@@ -89,7 +89,7 @@ class CajaController extends Controller
 
             if ($aperturaActiva) {
                 throw ValidationException::withMessages([
-                    'monto_inicial' => 'La caja ya se encuentra abierta.'
+                    'monto_inicial' => 'La caja ya se encuentra abierta.',
                 ]);
             }
 
@@ -123,9 +123,9 @@ class CajaController extends Controller
                 ->lockForUpdate()
                 ->first();
 
-            if (!$apertura) {
+            if (! $apertura) {
                 throw ValidationException::withMessages([
-                    'monto_real' => 'No hay una caja abierta para cerrar.'
+                    'monto_real' => 'No hay una caja abierta para cerrar.',
                 ]);
             }
 
@@ -184,9 +184,9 @@ class CajaController extends Controller
                 ->lockForUpdate()
                 ->first();
 
-            if (!$apertura) {
+            if (! $apertura) {
                 throw ValidationException::withMessages([
-                    'caja' => 'No se pueden registrar movimientos porque la caja está cerrada.'
+                    'caja' => 'No se pueden registrar movimientos porque la caja está cerrada.',
                 ]);
             }
 
@@ -225,7 +225,6 @@ class CajaController extends Controller
         ));
     }
 
-
     /**
      * Mostrar los movimientos de una apertura determinada.
      */
@@ -237,7 +236,7 @@ class CajaController extends Controller
         // de la sucursal activa.
         $apertura = $caja->aperturas()->find($apertura);
 
-        if (!$apertura) {
+        if (! $apertura) {
             return redirect()
                 ->route('caja.historial')
                 ->with(
@@ -261,6 +260,30 @@ class CajaController extends Controller
 
         $saldoMovimientos = $totalIngresos - $totalEgresos;
 
+        $cobros = $movimientos
+            ->where('tipo', 'ingreso')
+            ->filter(function ($movimiento) {
+                return in_array(
+                    $movimiento->referencia_tipo,
+                    ['venta', 'cobro'],
+                    true
+                );
+            });
+
+        $totalCobradoPorMedio = [
+            'efectivo' => $cobros
+                ->where('medio_pago', 'efectivo')
+                ->sum('monto'),
+            'transferencia' => $cobros
+                ->where('medio_pago', 'transferencia')
+                ->sum('monto'),
+            'tarjeta' => $cobros
+                ->where('medio_pago', 'tarjeta')
+                ->sum('monto'),
+        ];
+
+        $totalCobrado = array_sum($totalCobradoPorMedio);
+
         // Período que comprende la apertura.
         $fechaInicio = $apertura->fecha_apertura;
         $fechaFin = $apertura->fecha_cierre ?? now();
@@ -270,7 +293,7 @@ class CajaController extends Controller
         $ventas = Venta::where('sucursal_id', $caja->sucursal_id)
             ->whereBetween('fecha', [
                 $fechaInicio,
-                $fechaFin
+                $fechaFin,
             ]);
 
         // Ventas que continúan confirmadas.
@@ -293,6 +316,8 @@ class CajaController extends Controller
             'totalIngresos',
             'totalEgresos',
             'saldoMovimientos',
+            'totalCobrado',
+            'totalCobradoPorMedio',
             'totalVentas',
             'totalVentasAnuladas',
             'ventasNetas'

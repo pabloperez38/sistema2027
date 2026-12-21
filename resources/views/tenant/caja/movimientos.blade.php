@@ -9,19 +9,19 @@
         $mediosPago = [
             'efectivo' => [
                 'nombre' => 'Efectivo',
-                'descripcion' => 'Dinero físico disponible en la caja.',
+                'descripcion' => 'Movimientos realizados con dinero físico.',
                 'icono' => 'bx-money',
                 'color' => 'success',
             ],
             'transferencia' => [
                 'nombre' => 'Transferencias',
-                'descripcion' => 'Dinero recibido o devuelto mediante transferencia bancaria.',
+                'descripcion' => 'Ingresos y egresos realizados mediante transferencias bancarias.',
                 'icono' => 'bx-transfer',
                 'color' => 'info',
             ],
             'tarjeta' => [
                 'nombre' => 'Tarjetas',
-                'descripcion' => 'Pagos y devoluciones realizados con tarjeta.',
+                'descripcion' => 'Ingresos y egresos registrados mediante pagos con tarjeta.',
                 'icono' => 'bx-credit-card',
                 'color' => 'primary',
             ],
@@ -51,12 +51,6 @@
 
         // Ventas netas: importe que permanece vigente.
         $totalVendidoNeto = $totalVentas;
-
-        // Total efectivamente cobrado durante esta apertura.
-        $totalCobrado =
-            $resumenMedios['efectivo']['ingresos'] +
-            $resumenMedios['transferencia']['ingresos'] +
-            $resumenMedios['tarjeta']['ingresos'];
     @endphp
 
     <div class="card shadow-sm">
@@ -71,7 +65,7 @@
                 </h5>
 
                 <small class="text-muted">
-                    Detalle de los movimientos de una apertura.
+                    Consulta de ingresos, egresos, cobros y efectivo correspondiente a esta apertura.
                 </small>
             </div>
 
@@ -143,25 +137,26 @@
                         <div class="row g-3">
 
                             <div class="col-md-4">
-                                <small class="text-muted d-block">Monto esperado</small>
+                                <small class="text-muted d-block">Efectivo esperado al cierre</small>
                                 <strong>
                                     $ {{ number_format($apertura->monto_esperado, 2, ',', '.') }}
                                 </strong>
                             </div>
 
                             <div class="col-md-4">
-                                <small class="text-muted d-block">Monto contado</small>
+                                <small class="text-muted d-block">Efectivo contado</small>
                                 <strong>
                                     $ {{ number_format($apertura->monto_real, 2, ',', '.') }}
                                 </strong>
                             </div>
 
                             <div class="col-md-4">
-                                <small class="text-muted d-block">Diferencia</small>
+                                <small class="text-muted d-block">Diferencia del arqueo</small>
 
                                 <strong
                                     class="{{ $apertura->diferencia < 0 ? 'text-danger' : ($apertura->diferencia > 0 ? 'text-success' : '') }}">
-                                    $ {{ number_format($apertura->diferencia, 2, ',', '.') }}
+                                    {{ $apertura->diferencia < 0 ? '-$ ' : '$ ' }}
+                                    {{ number_format(abs((float) $apertura->diferencia), 2, ',', '.') }}
                                 </strong>
                             </div>
 
@@ -179,10 +174,15 @@
             </div>
 
             {{-- Resumen general --}}
-            <h6 class="mb-3">
+            <h6 class="mb-1">
                 <i class="bx bx-bar-chart-alt-2 me-1"></i>
                 Resumen general de movimientos
             </h6>
+
+            <p class="text-muted small mb-3">
+                Total de dinero registrado como ingreso y egreso durante esta apertura,
+                independientemente de su origen o medio de pago.
+            </p>
 
             <div class="row g-3 mb-4">
 
@@ -193,7 +193,7 @@
                             <h4 class="mb-0 text-success">
                                 $ {{ number_format($totalIngresos, 2, ',', '.') }}
                             </h4>
-                            <small>Todos los medios de pago</small>
+                            <small>Incluye cobros de ventas e ingresos manuales.</small>
                         </div>
                     </div>
                 </div>
@@ -205,7 +205,7 @@
                             <h4 class="mb-0 text-danger">
                                 $ {{ number_format($totalEgresos, 2, ',', '.') }}
                             </h4>
-                            <small>Todos los medios de pago</small>
+                            <small>Incluye gastos y devoluciones registradas.</small>
                         </div>
                     </div>
                 </div>
@@ -217,14 +217,14 @@
                             <h4 class="mb-0 text-info">
                                 $ {{ number_format($saldoMovimientos, 2, ',', '.') }}
                             </h4>
-                            <small>Ingresos menos egresos</small>
+                            <small>Total de ingresos menos total de egresos.</small>
                         </div>
                     </div>
                 </div>
 
             </div>
 
-            {{-- Recaudación efectiva --}}
+            {{-- Recaudación comercial --}}
             <div class="card border-success shadow-sm mb-4">
 
                 <div class="card-body">
@@ -234,11 +234,12 @@
                         <div>
                             <h6 class="mb-1 text-success">
                                 <i class="bx bx-wallet me-1"></i>
-                                Recaudación de esta apertura
+                                Recaudación comercial de esta apertura
                             </h6>
 
                             <small class="text-muted">
-                                Dinero efectivamente recibido y registrado en los movimientos de caja.
+                                Cobros asociados a ventas y cuentas corrientes registrados durante esta apertura.
+                                No incluye ingresos manuales.
                             </small>
                         </div>
 
@@ -260,11 +261,11 @@
                             <div class="p-3 rounded bg-label-success h-100">
                                 <small class="d-block mb-2">
                                     <i class="bx bx-money me-1"></i>
-                                    Efectivo cobrado
+                                    Cobrado en efectivo
                                 </small>
 
                                 <h5 class="mb-0 text-success">
-                                    $ {{ number_format($resumenMedios['efectivo']['ingresos'], 2, ',', '.') }}
+                                    $ {{ number_format($totalCobradoPorMedio['efectivo'], 2, ',', '.') }}
                                 </h5>
                             </div>
                         </div>
@@ -273,11 +274,11 @@
                             <div class="p-3 rounded bg-label-info h-100">
                                 <small class="d-block mb-2">
                                     <i class="bx bx-transfer me-1"></i>
-                                    Transferencias cobradas
+                                    Cobrado por transferencia
                                 </small>
 
                                 <h5 class="mb-0 text-info">
-                                    $ {{ number_format($resumenMedios['transferencia']['ingresos'], 2, ',', '.') }}
+                                    $ {{ number_format($totalCobradoPorMedio['transferencia'], 2, ',', '.') }}
                                 </h5>
                             </div>
                         </div>
@@ -286,25 +287,37 @@
                             <div class="p-3 rounded bg-label-primary h-100">
                                 <small class="d-block mb-2">
                                     <i class="bx bx-credit-card me-1"></i>
-                                    Tarjetas cobradas
+                                    Cobrado con tarjeta
                                 </small>
 
                                 <h5 class="mb-0 text-primary">
-                                    $ {{ number_format($resumenMedios['tarjeta']['ingresos'], 2, ',', '.') }}
+                                    $ {{ number_format($totalCobradoPorMedio['tarjeta'], 2, ',', '.') }}
                                 </h5>
                             </div>
                         </div>
 
                     </div>
 
+                    <div class="alert alert-info mt-3 mb-0">
+                        <i class="bx bx-info-circle me-1"></i>
+                        Esta recaudación refleja los cobros comerciales registrados en esta apertura.
+                        Puede incluir pagos de ventas realizadas en aperturas anteriores.
+                        Los ingresos manuales y otros movimientos de caja no forman parte de este importe.
+                    </div>
+
                 </div>
             </div>
 
             {{-- Resumen de ventas --}}
-            <h6 class="mb-3">
+            <h6 class="mb-1">
                 <i class="bx bx-shopping-bag me-1"></i>
                 Resumen de ventas de esta apertura
             </h6>
+
+            <p class="text-muted small mb-3">
+                Importes de las ventas registradas durante el período de esta apertura.
+                Se muestran tanto las ventas que continúan confirmadas como las que fueron anuladas.
+            </p>
 
             <div class="row g-3 mb-3">
 
@@ -320,7 +333,7 @@
                                 $ {{ number_format($totalVendidoBruto, 2, ',', '.') }}
                             </h4>
 
-                            <small>Incluye las ventas posteriormente anuladas.</small>
+                            <small>Importe histórico de todas las ventas, incluidas las posteriormente anuladas.</small>
                         </div>
                     </div>
                 </div>
@@ -337,7 +350,7 @@
                                 $ {{ number_format($totalVentasAnuladas, 2, ',', '.') }}
                             </h4>
 
-                            <small>Importe de ventas que fueron anuladas.</small>
+                            <small>Importe de las ventas que fueron anuladas y ya no se consideran vigentes.</small>
                         </div>
                     </div>
                 </div>
@@ -354,7 +367,7 @@
                                 $ {{ number_format($totalVendidoNeto, 2, ',', '.') }}
                             </h4>
 
-                            <small>Ventas que permanecen confirmadas.</small>
+                            <small>Importe de las ventas que permanecen confirmadas.</small>
                         </div>
                     </div>
                 </div>
@@ -364,17 +377,23 @@
             <div class="alert alert-info mb-4">
                 <i class="bx bx-info-circle me-1"></i>
                 <strong>Importante:</strong>
-                el total vendido contempla las ventas realizadas durante esta apertura,
-                incluso aquellas que quedaron pendientes de cobro.
-                Los cobros recibidos se reflejan en los movimientos de caja y pueden
-                corresponder a ventas de aperturas anteriores.
+                el total vendido corresponde a las ventas registradas durante esta apertura,
+                independientemente de cuánto se haya cobrado.
+                Las ventas anuladas se conservan en el histórico, pero no forman parte de las ventas netas.
+                La devolución de dinero, cuando corresponde, se registra como un egreso en los movimientos de caja.
+                Los cobros recibidos durante esta apertura también pueden corresponder a ventas de aperturas anteriores.
             </div>
 
             {{-- Resumen por medio de pago --}}
-            <h6 class="mb-3">
+            <h6 class="mb-1">
                 <i class="bx bx-wallet me-1"></i>
-                Resumen por medio de pago
+                Resumen de movimientos por medio de pago
             </h6>
+
+            <p class="text-muted small mb-3">
+                Muestra todos los ingresos y egresos registrados con cada medio de pago.
+                No representa exclusivamente cobros de ventas.
+            </p>
 
             <div class="row g-3 mb-4">
 
@@ -447,7 +466,7 @@
 
                                 <div>
                                     <small class="text-white opacity-75 d-block">
-                                        RESULTADO DEL ARQUEO
+                                        CONTROL DE EFECTIVO
                                     </small>
 
                                     <h6 class="text-white mb-0 mt-1">
@@ -470,7 +489,6 @@
                             <div class="border-top border-white opacity-25 my-3"></div>
 
                             <small class="text-white opacity-75">
-                                <i class="bx bx-info-circle me-1"></i>
                                 Monto inicial + ingresos en efectivo - egresos en efectivo.
                             </small>
 
@@ -480,44 +498,60 @@
                 </div>
             </div>
 
-            {{-- Aclaración del arqueo --}}
+            {{-- Aclaración de los importes --}}
             <div class="alert alert-info mb-4">
 
                 <h6 class="alert-heading mb-2">
                     <i class="bx bx-info-circle me-1"></i>
-                    ¿Cómo se interpretan estos importes?
+                    ¿Cómo interpretar este resumen?
                 </h6>
-
-                <p class="mb-2">
-                    El resumen general y el resumen por medio de pago incluyen
-                    todos los ingresos y egresos registrados.
-                </p>
 
                 <ul class="mb-2">
                     <li>
-                        <strong>Efectivo:</strong> dinero físico que debería haber en el cajón.
+                        <strong>Resumen general:</strong>
+                        reúne todos los ingresos y egresos de la apertura, sin importar el medio de pago.
                     </li>
                     <li>
-                        <strong>Transferencias:</strong> operaciones realizadas mediante transferencias bancarias.
+                        <strong>Recaudación comercial:</strong>
+                        muestra los cobros asociados a ventas y cuentas corrientes. No incluye ingresos manuales.
                     </li>
                     <li>
-                        <strong>Tarjetas:</strong> operaciones realizadas mediante tarjetas de pago.
+                        <strong>Resumen de ventas:</strong>
+                        muestra las ventas realizadas durante esta apertura, diferenciando las anuladas de las que siguen
+                        confirmadas.
+                    </li>
+                    <li>
+                        <strong>Resumen por medio de pago:</strong>
+                        agrupa todos los ingresos y egresos según se hayan registrado en efectivo, transferencia o tarjeta.
+                    </li>
+                    <li>
+                        <strong>Efectivo esperado:</strong>
+                        representa el dinero físico que debería haber en la caja según los movimientos registrados.
                     </li>
                 </ul>
 
+                <hr>
+
                 <p class="mb-0">
-                    <strong>Importante:</strong> el arqueo de caja considera únicamente
-                    el monto inicial más los ingresos en efectivo menos los egresos en efectivo.
-                    Las transferencias y tarjetas no forman parte del dinero físico contado.
+                    <strong>Importante:</strong>
+                    el efectivo esperado se calcula sumando al monto inicial los ingresos en efectivo
+                    y restando los egresos en efectivo.
+                    Las transferencias y los pagos con tarjeta no forman parte del efectivo físico.
+                    Por eso, el saldo neto general de movimientos no debe confundirse con el dinero disponible en el cajón.
                 </p>
 
             </div>
 
             {{-- Tabla de movimientos --}}
-            <h6 class="mb-3">
+            <h6 class="mb-1">
                 <i class="bx bx-transfer-alt me-1"></i>
                 Detalle de movimientos
             </h6>
+
+            <p class="text-muted small mb-3">
+                Registro cronológico de las operaciones que afectaron esta apertura.
+                Cada movimiento muestra su tipo, concepto, medio de pago e importe.
+            </p>
 
             <div class="table-responsive">
 
@@ -537,7 +571,7 @@
 
                     <tbody>
 
-                        @forelse ($movimientos as $movimiento)
+                        @forelse ($movimientos->sortByDesc('created_at')->values() as $movimiento)
                             <tr>
 
                                 <td>{{ $loop->iteration }}</td>
@@ -611,7 +645,7 @@
                                 <tr>
                                     <td colspan="7" class="text-center py-4">
                                         <i class="bx bx-info-circle fs-3 d-block mb-2"></i>
-                                        Esta apertura no tiene movimientos registrados.
+                                        Esta apertura todavía no tiene movimientos registrados.
                                     </td>
                                 </tr>
                             @endforelse

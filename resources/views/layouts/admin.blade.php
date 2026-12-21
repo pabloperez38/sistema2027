@@ -100,25 +100,44 @@
                                 <a class="nav-link dropdown-toggle hide-arrow" href="javascript:void(0);"
                                     data-bs-toggle="dropdown">
                                     <div class="avatar avatar-online">
-                                        <img src="{{ asset('assets/img/avatars/1.png') }}" alt
-                                            class="w-px-40 h-auto rounded-circle" />
+                                        <div class="rounded-circle d-flex align-items-center justify-content-center bg-label-secondary"
+                                            style="width: 40px; height: 40px;">
+                                            <svg xmlns="http://www.w3.org/2000/svg" width="25" height="25"
+                                                viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                                stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                                                <circle cx="12" cy="8" r="4" />
+                                                <path d="M5 21v-2a7 7 0 0 1 14 0v2" />
+                                            </svg>
+                                        </div>
                                     </div>
                                 </a>
+
                                 <ul class="dropdown-menu dropdown-menu-end">
                                     <li>
                                         <a class="dropdown-item" href="#">
                                             <div class="d-flex">
                                                 <div class="flex-shrink-0 me-3">
                                                     <div class="avatar avatar-online">
-                                                        <img src="{{ asset('assets/img/avatars/1.png') }}" alt
-                                                            class="w-px-40 h-auto rounded-circle" />
+                                                        <div class="rounded-circle d-flex align-items-center justify-content-center bg-label-secondary"
+                                                            style="width: 40px; height: 40px;">
+                                                            <svg xmlns="http://www.w3.org/2000/svg" width="25"
+                                                                height="25" viewBox="0 0 24 24" fill="none"
+                                                                stroke="currentColor" stroke-width="1.7"
+                                                                stroke-linecap="round" stroke-linejoin="round">
+                                                                <circle cx="12" cy="8" r="4" />
+                                                                <path d="M5 21v-2a7 7 0 0 1 14 0v2" />
+                                                            </svg>
+                                                        </div>
                                                     </div>
                                                 </div>
+
                                                 <div class="flex-grow-1">
-                                                    <span
-                                                        class="fw-semibold d-block">{{ Auth::user()->name ?? 'Administrador' }}</span>
-                                                    <small
-                                                        class="text-muted">{{ Auth::user()->email ?? 'admin@mitienda.test' }}</small>
+                                                    <span class="fw-semibold d-block">
+                                                        {{ Auth::user()->name ?? 'Administrador' }}
+                                                    </span>
+                                                    <small class="text-muted">
+                                                        {{ Auth::user()->email ?? 'admin@mitienda.test' }}
+                                                    </small>
                                                 </div>
                                             </div>
                                         </a>
@@ -127,8 +146,8 @@
                                     <li>
                                         <div class="dropdown-divider"></div>
                                     </li>
+
                                     <li>
-                                        <!-- Formulario de Logout seguro -->
                                         <form method="POST" action="{{ url('/logout') }}">
                                             @csrf
                                             <button type="submit" class="dropdown-item text-danger">

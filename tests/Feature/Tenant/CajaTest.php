@@ -5,9 +5,9 @@ use App\Models\Caja;
 use App\Models\CajaApertura;
 use App\Models\CajaMovimiento;
 use App\Models\Sucursal;
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Validation\ValidationException;
 
 beforeEach(function () {
@@ -191,7 +191,7 @@ it('rechaza abrir la caja con un monto inicial negativo', function () {
         'monto_inicial' => -100,
     ]);
 
-    expect(fn() => app(CajaController::class)->abrir($request))
+    expect(fn () => app(CajaController::class)->abrir($request))
         ->toThrow(ValidationException::class);
 
     expect(CajaApertura::count())->toBe(0);
@@ -201,7 +201,7 @@ it('rechaza abrir la caja sin informar el monto inicial', function () {
 
     $request = Request::create('/caja/abrir', 'POST', []);
 
-    expect(fn() => app(CajaController::class)->abrir($request))
+    expect(fn () => app(CajaController::class)->abrir($request))
         ->toThrow(ValidationException::class);
 
     expect(CajaApertura::count())->toBe(0);
@@ -215,7 +215,7 @@ it('rechaza abrir una caja que ya está abierta', function () {
         'monto_inicial' => 2000,
     ]);
 
-    expect(fn() => app(CajaController::class)->abrir($request))
+    expect(fn () => app(CajaController::class)->abrir($request))
         ->toThrow(ValidationException::class);
 
     expect(CajaApertura::count())->toBe(1);
@@ -334,7 +334,7 @@ it('rechaza cerrar una caja cuando no hay una apertura activa', function () {
         'monto_real' => 1000,
     ]);
 
-    expect(fn() => app(CajaController::class)->cerrar($request))
+    expect(fn () => app(CajaController::class)->cerrar($request))
         ->toThrow(ValidationException::class);
 });
 
@@ -346,7 +346,7 @@ it('rechaza cerrar la caja con un monto real negativo', function () {
         'monto_real' => -100,
     ]);
 
-    expect(fn() => app(CajaController::class)->cerrar($request))
+    expect(fn () => app(CajaController::class)->cerrar($request))
         ->toThrow(ValidationException::class);
 });
 
@@ -356,7 +356,7 @@ it('rechaza cerrar la caja sin informar el monto real', function () {
 
     $request = Request::create('/caja/cerrar', 'POST', []);
 
-    expect(fn() => app(CajaController::class)->cerrar($request))
+    expect(fn () => app(CajaController::class)->cerrar($request))
         ->toThrow(ValidationException::class);
 });
 
@@ -421,7 +421,7 @@ it('permite registrar movimientos con transferencia y tarjeta', function () {
 
         $request = Request::create('/caja/movimiento', 'POST', [
             'tipo' => 'ingreso',
-            'concepto' => 'Ingreso por ' . $medio,
+            'concepto' => 'Ingreso por '.$medio,
             'medio_pago' => $medio,
             'monto' => 100,
         ]);
@@ -445,7 +445,7 @@ it('rechaza registrar un movimiento si no existe la caja principal', function ()
         'monto' => 100,
     ]);
 
-    expect(fn() => app(CajaController::class)->movimiento($request))
+    expect(fn () => app(CajaController::class)->movimiento($request))
         ->toThrow(ValidationException::class);
 
     expect(CajaMovimiento::count())->toBe(0);
@@ -466,7 +466,7 @@ it('rechaza registrar movimientos cuando la caja está cerrada', function () {
         'monto' => 100,
     ]);
 
-    expect(fn() => app(CajaController::class)->movimiento($request))
+    expect(fn () => app(CajaController::class)->movimiento($request))
         ->toThrow(ValidationException::class);
 
     expect(CajaMovimiento::count())->toBe(0);
@@ -483,7 +483,7 @@ it('rechaza un tipo de movimiento inválido', function () {
         'monto' => 100,
     ]);
 
-    expect(fn() => app(CajaController::class)->movimiento($request))
+    expect(fn () => app(CajaController::class)->movimiento($request))
         ->toThrow(ValidationException::class);
 
     expect(CajaMovimiento::count())->toBe(0);
@@ -500,7 +500,7 @@ it('rechaza un medio de pago inválido', function () {
         'monto' => 100,
     ]);
 
-    expect(fn() => app(CajaController::class)->movimiento($request))
+    expect(fn () => app(CajaController::class)->movimiento($request))
         ->toThrow(ValidationException::class);
 
     expect(CajaMovimiento::count())->toBe(0);
@@ -519,7 +519,7 @@ it('rechaza registrar un movimiento con monto cero o negativo', function () {
             'monto' => $monto,
         ]);
 
-        expect(fn() => app(CajaController::class)->movimiento($request))
+        expect(fn () => app(CajaController::class)->movimiento($request))
             ->toThrow(ValidationException::class);
     }
 
@@ -536,7 +536,7 @@ it('rechaza registrar un movimiento sin concepto', function () {
         'monto' => 100,
     ]);
 
-    expect(fn() => app(CajaController::class)->movimiento($request))
+    expect(fn () => app(CajaController::class)->movimiento($request))
         ->toThrow(ValidationException::class);
 
     expect(CajaMovimiento::count())->toBe(0);
@@ -605,6 +605,47 @@ it('muestra los movimientos y calcula sus totales', function () {
         ->and((float) $data['totalIngresos'])->toBe(700.0)
         ->and((float) $data['totalEgresos'])->toBe(150.0)
         ->and((float) $data['saldoMovimientos'])->toBe(550.0);
+});
+
+it('separa los cobros comerciales de los ingresos manuales', function () {
+    $apertura = ($this->crearCajaAbierta)();
+
+    CajaMovimiento::create([
+        'caja_apertura_id' => $apertura->id,
+        'tipo' => 'ingreso',
+        'concepto' => 'Cobro de venta',
+        'medio_pago' => 'efectivo',
+        'monto' => 500,
+        'referencia_tipo' => 'venta',
+        'referencia_id' => 10,
+    ]);
+
+    CajaMovimiento::create([
+        'caja_apertura_id' => $apertura->id,
+        'tipo' => 'ingreso',
+        'concepto' => 'Cobro por cuenta corriente',
+        'medio_pago' => 'tarjeta',
+        'monto' => 300,
+        'referencia_tipo' => 'cobro',
+        'referencia_id' => 11,
+    ]);
+
+    CajaMovimiento::create([
+        'caja_apertura_id' => $apertura->id,
+        'tipo' => 'ingreso',
+        'concepto' => 'Ingreso manual',
+        'medio_pago' => 'efectivo',
+        'monto' => 200,
+    ]);
+
+    $response = app(CajaController::class)->movimientos($apertura->id);
+    $data = $response->getData();
+
+    expect((float) $data['totalIngresos'])->toBe(1000.0)
+        ->and((float) $data['totalCobrado'])->toBe(800.0)
+        ->and((float) $data['totalCobradoPorMedio']['efectivo'])->toBe(500.0)
+        ->and((float) $data['totalCobradoPorMedio']['tarjeta'])->toBe(300.0)
+        ->and((float) $data['totalCobradoPorMedio']['transferencia'])->toBe(0.0);
 });
 
 it('calcula las ventas confirmadas y anuladas dentro del período de apertura', function () {

@@ -18,19 +18,32 @@ class ProductoController extends Controller
     /**
      * Display a listing of the resource.
      */
-    public function index()
+
+    public function index(Request $request)
     {
         $sucursalId = session('sucursal_activa');
+
+        $buscar = trim((string) $request->input('buscar', ''));
 
         $productos = Producto::with([
             'categoria',
             'sucursales' => function ($query) use ($sucursalId) {
                 $query->where('sucursales.id', $sucursalId);
             }
-        ])->latest()->paginate(10);
+        ])
+            ->when($buscar !== '', function ($query) use ($buscar) {
+                $query->where(function ($q) use ($buscar) {
+                    $q->where('nombre', 'LIKE', "%{$buscar}%")
+                        ->orWhere('codigo', 'LIKE', "%{$buscar}%");
+                });
+            })
+            ->latest()
+            ->paginate(10)
+            ->withQueryString();
 
         return view('tenant.productos.index', compact('productos'));
     }
+
 
     /**
      * Show the form for creating a new resource.
