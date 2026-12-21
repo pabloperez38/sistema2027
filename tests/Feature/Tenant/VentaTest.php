@@ -6,19 +6,17 @@ use App\Models\CajaApertura;
 use App\Models\CajaMovimiento;
 use App\Models\Categoria;
 use App\Models\Cliente;
+use App\Models\Cobro;
 use App\Models\Producto;
 use App\Models\Proveedor;
+use App\Models\Sucursal;
 use App\Models\Venta;
 use App\Models\VentaDetalle;
 use App\Models\VentaPago;
-use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
-use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Validation\ValidationException;
-use App\Models\Cobro;
-
 
 beforeEach(function () {
 
@@ -36,7 +34,36 @@ beforeEach(function () {
 
     $schema = DB::connection('tenant_testing')->getSchemaBuilder();
 
-    // Categorías
+    // =====================================================
+    // SUCURSALES
+    // =====================================================
+
+    $schema->create('sucursales', function (Blueprint $table) {
+        $table->id();
+        $table->string('nombre', 150);
+        $table->string('direccion')->nullable();
+        $table->string('telefono', 30)->nullable();
+        $table->string('email')->nullable();
+        $table->boolean('principal')->default(false);
+        $table->boolean('activa')->default(true);
+        $table->timestamps();
+    });
+
+    $this->sucursal = Sucursal::create([
+        'nombre' => 'Sucursal Principal',
+        'principal' => true,
+        'activa' => true,
+    ]);
+
+    // Establecer la sucursal activa.
+    session([
+        'sucursal_activa' => $this->sucursal->id,
+    ]);
+
+    // =====================================================
+    // CATEGORÍAS
+    // =====================================================
+
     $schema->create('categorias', function (Blueprint $table) {
         $table->id();
         $table->string('nombre');
@@ -45,29 +72,67 @@ beforeEach(function () {
         $table->timestamps();
     });
 
-    // Proveedores
+    // =====================================================
+    // PROVEEDORES
+    // =====================================================
+
     $schema->create('proveedores', function (Blueprint $table) {
         $table->id();
         $table->string('nombre');
         $table->timestamps();
     });
 
-    // Productos
+    // =====================================================
+    // PRODUCTOS
+    // =====================================================
+
     $schema->create('productos', function (Blueprint $table) {
         $table->id();
-        $table->foreignId('categoria_id')->constrained('categorias');
+        $table->foreignId('categoria_id')
+            ->constrained('categorias');
+
         $table->string('codigo')->nullable();
         $table->string('nombre');
         $table->string('slug');
         $table->decimal('precio_compra', 12, 2)->default(0);
         $table->decimal('precio_venta', 12, 2);
-        $table->foreignId('proveedor_id')->nullable()->constrained('proveedores');
+
+        $table->foreignId('proveedor_id')
+            ->nullable()
+            ->constrained('proveedores');
+
+        // Campo legacy. El stock operativo está en sucursal_producto.
         $table->integer('stock')->default(0);
+
         $table->boolean('estado')->default(true);
         $table->timestamps();
     });
 
-    // Clientes
+    // =====================================================
+    // STOCK POR SUCURSAL
+    // =====================================================
+
+    $schema->create('sucursal_producto', function (Blueprint $table) {
+        $table->id();
+
+        $table->foreignId('sucursal_id')
+            ->constrained('sucursales')
+            ->cascadeOnDelete();
+
+        $table->foreignId('producto_id')
+            ->constrained('productos')
+            ->cascadeOnDelete();
+
+        $table->unsignedInteger('stock')->default(0);
+        $table->timestamps();
+
+        $table->unique(['sucursal_id', 'producto_id']);
+    });
+
+    // =====================================================
+    // CLIENTES
+    // =====================================================
+
     $schema->create('clientes', function (Blueprint $table) {
         $table->id();
         $table->string('nombre');
@@ -77,11 +142,23 @@ beforeEach(function () {
         $table->timestamps();
     });
 
-    // Ventas
+    // =====================================================
+    // VENTAS
+    // =====================================================
+
     $schema->create('ventas', function (Blueprint $table) {
         $table->id();
         $table->string('numero')->unique();
-        $table->foreignId('cliente_id')->constrained('clientes')->restrictOnDelete();
+
+        $table->foreignId('sucursal_id')
+            ->nullable()
+            ->constrained('sucursales')
+            ->restrictOnDelete();
+
+        $table->foreignId('cliente_id')
+            ->constrained('clientes')
+            ->restrictOnDelete();
+
         $table->dateTime('fecha');
         $table->decimal('subtotal', 12, 2)->default(0);
         $table->decimal('descuento_porcentaje', 5, 2)->default(0);
@@ -89,33 +166,61 @@ beforeEach(function () {
         $table->decimal('impuestos', 12, 2)->default(0);
         $table->decimal('total', 12, 2)->default(0);
         $table->text('observaciones')->nullable();
-        $table->string('estado')->default('pendiente');
+
+        // Las ventas se registran directamente confirmadas.
+        $table->string('estado')->default('confirmada');
+
         $table->timestamps();
     });
 
-    // Detalles de venta
+    // =====================================================
+    // DETALLES DE VENTA
+    // =====================================================
+
     $schema->create('venta_detalles', function (Blueprint $table) {
         $table->id();
-        $table->foreignId('venta_id')->constrained('ventas')->cascadeOnDelete();
-        $table->foreignId('producto_id')->constrained('productos')->restrictOnDelete();
+
+        $table->foreignId('venta_id')
+            ->constrained('ventas')
+            ->cascadeOnDelete();
+
+        $table->foreignId('producto_id')
+            ->constrained('productos')
+            ->restrictOnDelete();
+
         $table->integer('cantidad');
         $table->decimal('precio_unitario', 12, 2);
         $table->decimal('subtotal', 12, 2);
         $table->timestamps();
     });
 
-    // Cajas
+    // =====================================================
+    // CAJAS
+    // =====================================================
+
     $schema->create('cajas', function (Blueprint $table) {
         $table->id();
+
+        $table->foreignId('sucursal_id')
+            ->constrained('sucursales')
+            ->restrictOnDelete();
+
         $table->string('nombre')->default('Caja principal');
         $table->boolean('estado')->default(true);
         $table->timestamps();
     });
 
-    // Aperturas
+    // =====================================================
+    // APERTURAS DE CAJA
+    // =====================================================
+
     $schema->create('caja_aperturas', function (Blueprint $table) {
         $table->id();
-        $table->foreignId('caja_id')->constrained('cajas')->restrictOnDelete();
+
+        $table->foreignId('caja_id')
+            ->constrained('cajas')
+            ->restrictOnDelete();
+
         $table->dateTime('fecha_apertura');
         $table->decimal('monto_inicial', 12, 2)->default(0);
         $table->dateTime('fecha_cierre')->nullable();
@@ -126,22 +231,45 @@ beforeEach(function () {
         $table->timestamps();
     });
 
-    // Cobros
+    // =====================================================
+    // COBROS
+    // =====================================================
+
     $schema->create('cobros', function (Blueprint $table) {
         $table->id();
         $table->string('numero')->unique();
-        $table->foreignId('cliente_id')->constrained('clientes')->restrictOnDelete();
+
+        $table->foreignId('sucursal_id')
+            ->nullable()
+            ->constrained('sucursales')
+            ->restrictOnDelete();
+
+        $table->foreignId('cliente_id')
+            ->constrained('clientes')
+            ->restrictOnDelete();
+
         $table->dateTime('fecha');
         $table->decimal('total', 12, 2)->default(0);
         $table->text('observaciones')->nullable();
         $table->timestamps();
     });
 
-    // Pagos de ventas
+    // =====================================================
+    // PAGOS DE VENTAS
+    // =====================================================
+
     $schema->create('venta_pagos', function (Blueprint $table) {
         $table->id();
-        $table->foreignId('venta_id')->constrained('ventas')->cascadeOnDelete();
-        $table->foreignId('cobro_id')->nullable()->constrained('cobros')->restrictOnDelete();
+
+        $table->foreignId('venta_id')
+            ->constrained('ventas')
+            ->cascadeOnDelete();
+
+        $table->foreignId('cobro_id')
+            ->nullable()
+            ->constrained('cobros')
+            ->restrictOnDelete();
+
         $table->dateTime('fecha');
         $table->string('medio_pago');
         $table->decimal('monto', 12, 2);
@@ -149,10 +277,17 @@ beforeEach(function () {
         $table->timestamps();
     });
 
-    // Movimientos de caja
+    // =====================================================
+    // MOVIMIENTOS DE CAJA
+    // =====================================================
+
     $schema->create('caja_movimientos', function (Blueprint $table) {
         $table->id();
-        $table->foreignId('caja_apertura_id')->constrained('caja_aperturas')->restrictOnDelete();
+
+        $table->foreignId('caja_apertura_id')
+            ->constrained('caja_aperturas')
+            ->restrictOnDelete();
+
         $table->string('tipo');
         $table->string('concepto');
         $table->string('medio_pago')->nullable();
@@ -163,7 +298,10 @@ beforeEach(function () {
         $table->timestamps();
     });
 
-    // Datos comunes para las pruebas
+    // =====================================================
+    // DATOS COMUNES
+    // =====================================================
+
     $categoria = DB::table('categorias')->insertGetId([
         'nombre' => 'General',
         'slug' => 'general',
@@ -183,16 +321,12 @@ beforeEach(function () {
         'es_consumidor_final' => false,
     ]);
 
-    Caja::create([
+    // Caja de la sucursal principal.
+    $caja = Caja::create([
+        'sucursal_id' => $this->sucursal->id,
         'nombre' => 'Caja principal',
         'estado' => true,
     ]);
-
-    expect(
-        Caja::where('nombre', 'Caja principal')->exists()
-    )->toBeTrue();
-
-    $caja = Caja::where('nombre', 'Caja principal')->first();
 
     CajaApertura::create([
         'caja_id' => $caja->id,
@@ -201,6 +335,7 @@ beforeEach(function () {
         'fecha_cierre' => null,
     ]);
 
+    // Producto de prueba.
     $this->producto = Producto::create([
         'categoria_id' => $categoria,
         'proveedor_id' => $proveedor,
@@ -211,6 +346,23 @@ beforeEach(function () {
         'stock' => 20,
         'estado' => true,
     ]);
+
+    // Stock operativo: 20 unidades en la sucursal principal.
+    DB::table('sucursal_producto')->insert([
+        'sucursal_id' => $this->sucursal->id,
+        'producto_id' => $this->producto->id,
+        'stock' => 20,
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+
+    // Helper para consultar el stock real de la sucursal.
+    $this->stockSucursal = function () {
+        return (int) DB::table('sucursal_producto')
+            ->where('sucursal_id', $this->sucursal->id)
+            ->where('producto_id', $this->producto->id)
+            ->value('stock');
+    };
 
     $this->crearCajaAbierta = function () {
         return CajaApertura::whereNull('fecha_cierre')->first();
@@ -250,10 +402,11 @@ test('registra una venta correctamente y descuenta el stock', function () {
 
     expect($venta)->not->toBeNull()
         ->and($venta->estado)->toBe('confirmada')
+        ->and($venta->sucursal_id)->toBe($this->sucursal->id)
         ->and((float) $venta->subtotal)->toBe(200.0)
         ->and((float) $venta->total)->toBe(200.0);
 
-    expect($this->producto->fresh()->stock)->toBe(18);
+    expect(($this->stockSucursal)())->toBe(18);
 
     expect(VentaDetalle::where('venta_id', $venta->id)->count())->toBe(1);
 });
@@ -316,7 +469,10 @@ test('calcula correctamente los impuestos', function () {
 
 test('rechaza una venta cuando no hay stock suficiente', function () {
 
-    $this->producto->update(['stock' => 1]);
+    DB::table('sucursal_producto')
+        ->where('sucursal_id', $this->sucursal->id)
+        ->where('producto_id', $this->producto->id)
+        ->update(['stock' => 1]);
 
     $request = Request::create('/ventas', 'POST', [
         'cliente_id' => $this->cliente->id,
@@ -336,7 +492,7 @@ test('rechaza una venta cuando no hay stock suficiente', function () {
         ->toThrow(ValidationException::class);
 
     expect(Venta::count())->toBe(0)
-        ->and($this->producto->fresh()->stock)->toBe(1);
+        ->and(($this->stockSucursal)())->toBe(1);
 });
 
 /*
@@ -376,9 +532,11 @@ test('registra una venta con pago en efectivo y movimiento de caja', function ()
     expect(VentaPago::where('venta_id', $venta->id)->count())->toBe(1)
         ->and((float) VentaPago::first()->monto)->toBe(100.0);
 
-    expect(CajaMovimiento::where('caja_apertura_id', $apertura->id)
-        ->where('tipo', 'ingreso')
-        ->count())->toBe(1);
+    expect(
+        CajaMovimiento::where('caja_apertura_id', $apertura->id)
+            ->where('tipo', 'ingreso')
+            ->count()
+    )->toBe(1);
 });
 
 test('rechaza pagos si no existe una apertura de caja', function () {
@@ -412,7 +570,7 @@ test('rechaza pagos si no existe una apertura de caja', function () {
 
     expect(Venta::count())->toBe(0)
         ->and(VentaPago::count())->toBe(0)
-        ->and($this->producto->fresh()->stock)->toBe(20);
+        ->and(($this->stockSucursal)())->toBe(20);
 });
 
 /*
@@ -444,7 +602,7 @@ test('anula una venta y recupera el stock', function () {
     app(VentaController::class)->anular($venta);
 
     expect($venta->fresh()->estado)->toBe('anulada')
-        ->and($this->producto->fresh()->stock)->toBe(20);
+        ->and(($this->stockSucursal)())->toBe(20);
 });
 
 test('no permite anular una venta que ya está anulada', function () {
@@ -472,7 +630,7 @@ test('no permite anular una venta que ya está anulada', function () {
     expect(fn() => app(VentaController::class)->anular($venta->fresh()))
         ->toThrow(ValidationException::class);
 
-    expect($this->producto->fresh()->stock)->toBe(20);
+    expect(($this->stockSucursal)())->toBe(20);
 });
 
 /*
@@ -503,14 +661,18 @@ test('registra un pago parcial de una venta', function () {
     $venta = Venta::first();
 
     // Registramos un pago parcial de $50.
-    $requestPago = Request::create('/ventas/' . $venta->id . '/registrar-pago', 'POST', [
-        'pagos' => [
-            [
-                'medio_pago' => 'efectivo',
-                'monto' => 50,
+    $requestPago = Request::create(
+        '/ventas/' . $venta->id . '/registrar-pago',
+        'POST',
+        [
+            'pagos' => [
+                [
+                    'medio_pago' => 'efectivo',
+                    'monto' => 50,
+                ],
             ],
-        ],
-    ]);
+        ]
+    );
 
     app(VentaController::class)->registrarPagoVenta($requestPago, $venta);
 
@@ -519,7 +681,6 @@ test('registra un pago parcial de una venta', function () {
         ->and(Cobro::count())->toBe(1)
         ->and(CajaMovimiento::where('tipo', 'ingreso')->count())->toBe(1);
 });
-
 
 test('permite completar el pago de una venta', function () {
 
@@ -541,14 +702,18 @@ test('permite completar el pago de una venta', function () {
 
     $venta = Venta::first();
 
-    $requestPago = Request::create('/ventas/' . $venta->id . '/registrar-pago', 'POST', [
-        'pagos' => [
-            [
-                'medio_pago' => 'efectivo',
-                'monto' => 100,
+    $requestPago = Request::create(
+        '/ventas/' . $venta->id . '/registrar-pago',
+        'POST',
+        [
+            'pagos' => [
+                [
+                    'medio_pago' => 'efectivo',
+                    'monto' => 100,
+                ],
             ],
-        ],
-    ]);
+        ]
+    );
 
     app(VentaController::class)->registrarPagoVenta($requestPago, $venta);
 
@@ -556,7 +721,6 @@ test('permite completar el pago de una venta', function () {
         ->and((float) Cobro::first()->total)->toBe(100.0)
         ->and(VentaPago::where('venta_id', $venta->id)->count())->toBe(1);
 });
-
 
 test('rechaza un pago superior al saldo pendiente de una venta', function () {
 
@@ -578,14 +742,18 @@ test('rechaza un pago superior al saldo pendiente de una venta', function () {
 
     $venta = Venta::first();
 
-    $requestPago = Request::create('/ventas/' . $venta->id . '/registrar-pago', 'POST', [
-        'pagos' => [
-            [
-                'medio_pago' => 'efectivo',
-                'monto' => 150,
+    $requestPago = Request::create(
+        '/ventas/' . $venta->id . '/registrar-pago',
+        'POST',
+        [
+            'pagos' => [
+                [
+                    'medio_pago' => 'efectivo',
+                    'monto' => 150,
+                ],
             ],
-        ],
-    ]);
+        ]
+    );
 
     expect(fn() => app(VentaController::class)->registrarPagoVenta($requestPago, $venta))
         ->toThrow(ValidationException::class);
@@ -594,7 +762,6 @@ test('rechaza un pago superior al saldo pendiente de una venta', function () {
         ->and(Cobro::count())->toBe(0)
         ->and(CajaMovimiento::count())->toBe(0);
 });
-
 
 /*
 |--------------------------------------------------------------------------
@@ -623,14 +790,18 @@ test('al anular una venta con pago recupera el stock y registra un egreso', func
     $venta = Venta::first();
 
     // Registramos un pago de $200.
-    $requestPago = Request::create('/ventas/' . $venta->id . '/registrar-pago', 'POST', [
-        'pagos' => [
-            [
-                'medio_pago' => 'efectivo',
-                'monto' => 200,
+    $requestPago = Request::create(
+        '/ventas/' . $venta->id . '/registrar-pago',
+        'POST',
+        [
+            'pagos' => [
+                [
+                    'medio_pago' => 'efectivo',
+                    'monto' => 200,
+                ],
             ],
-        ],
-    ]);
+        ]
+    );
 
     app(VentaController::class)->registrarPagoVenta($requestPago, $venta);
 
@@ -638,14 +809,16 @@ test('al anular una venta con pago recupera el stock y registra un egreso', func
     app(VentaController::class)->anular($venta->fresh());
 
     expect($venta->fresh()->estado)->toBe('anulada')
-        ->and($this->producto->fresh()->stock)->toBe(20)
+        ->and(($this->stockSucursal)())->toBe(20)
         ->and(CajaMovimiento::where('tipo', 'ingreso')->count())->toBe(1)
         ->and(CajaMovimiento::where('tipo', 'egreso')->count())->toBe(1);
 });
 
-// ======================================================
-// CUENTA CORRIENTE
-// ======================================================
+/*
+|--------------------------------------------------------------------------
+| CUENTA CORRIENTE
+|--------------------------------------------------------------------------
+*/
 
 it('consulta la cuenta corriente y calcula correctamente los saldos', function () {
 
@@ -750,10 +923,10 @@ it('permite saldar la deuda de una sola venta', function () {
         ->toBe('500.00');
 
     expect(
-    CajaMovimiento::where('referencia_tipo', 'cobro')
-        ->where('tipo', 'ingreso')
-        ->count()
-)->toBe(1);
+        CajaMovimiento::where('referencia_tipo', 'cobro')
+            ->where('tipo', 'ingreso')
+            ->count()
+    )->toBe(1);
 });
 
 it('distribuye el pago entre varias ventas desde la más antigua', function () {
@@ -804,11 +977,11 @@ it('distribuye el pago entre varias ventas desde la más antigua', function () {
     expect(Cobro::where('cliente_id', $cliente->id)->first()->total)
         ->toBe('500.00');
 
-   expect(
-    CajaMovimiento::where('referencia_tipo', 'cobro')
-        ->where('tipo', 'ingreso')
-        ->count()
-)->toBe(1);
+    expect(
+        CajaMovimiento::where('referencia_tipo', 'cobro')
+            ->where('tipo', 'ingreso')
+            ->count()
+    )->toBe(1);
 });
 
 it('rechaza un cobro superior a la deuda total del cliente', function () {

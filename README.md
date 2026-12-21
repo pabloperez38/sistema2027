@@ -1,43 +1,78 @@
-# Sistema de Ventas
+# Ventanexo - Sistema de Ventas
 
-Aplicación web Laravel para administrar tiendas independientes desde una plataforma central. Cada tienda (tenant) se identifica por su dominio y utiliza una base de datos propia.
+Ventanexo es una aplicación web Laravel para administrar múltiples comercios desde una plataforma central. Cada comercio funciona como un tenant independiente, identificado por dominio y con su propia base de datos.
 
-## Funcionalidades
+## Capacidades implementadas
 
 ### Administración central
 
-- Alta, edición, consulta y eliminación de tiendas.
-- Creación del subdominio y de la base de datos de cada tienda.
-- Gestión de planes con precio, periodicidad, límites de productos y categorías y características comerciales.
-- Asignación y renovación de suscripciones.
+- Administración de tenants con alta, edición, consulta y eliminación.
+- Creación automática de la base de datos y dominio del tenant.
+- Ejecución automática de migraciones tenant y de datos iniciales al crear una tienda.
+- Administración de planes con precio, periodicidad, estado, características y límites.
+- Configuración de límites de productos, categorías y sucursales por plan.
+- Opciones de soporte por WhatsApp y dominio personalizado en los planes.
+- Gestión del estado y las fechas de vigencia de cada suscripción.
+- Renovación de suscripciones desde el panel central.
+- Restricción de las rutas administrativas centrales.
+- Comprobación de disponibilidad de subdominios y bloqueo de nombres reservados.
 
-### Operación de cada tienda
+### Operación por tenant
 
-- Inicio de sesión, registro, recuperación de contraseña, verificación de correo y perfil.
-- Ajustes del negocio.
-- Categorías, productos, proveedores y clientes.
-- Compras y gestión de sus detalles.
-- Caja: apertura, cierre, movimientos e historial.
-- Ventas: registro, edición, confirmación, anulación y registro de pagos.
-- Cobro de saldos de clientes y actualización masiva de precios.
+- Inicio de sesión, registro, recuperación de contraseña y verificación de correo.
+- Perfil de usuario y modificación de contraseña.
+- Ajustes generales del negocio.
+- Gestión de categorías.
+- Gestión de productos, código, proveedor, precio de compra y precio de venta.
+- Gestión de proveedores y clientes.
+- Gestión de sucursales y selección de la sucursal activa.
+- Stock principal y stock separado por sucursal.
+- Compras con proveedores, sucursales y detalles de productos.
+- Registro de ventas y sus detalles.
+- Confirmación y anulación de ventas.
+- Registro de pagos y cobranza de saldos de clientes.
+- Consulta de cuenta corriente de clientes.
+- Apertura y cierre de caja.
+- Registro de movimientos de caja e historial de aperturas.
+- Consulta de movimientos asociados a una apertura.
+- Actualización masiva y previsualización de precios.
+- Transferencias de productos entre sucursales.
+- Dashboard con totales operativos y uso de los límites contratados.
+- Página de suscripción vencida y bloqueo de rutas operativas por el estado de suscripción.
 
-## Arquitectura
+### Arquitectura multi-tenant
 
-- **Aplicación central:** sus rutas se definen en `routes/web.php`. Administra tiendas y planes.
-- **Aplicación tenant:** sus rutas se definen en `routes/tenant.php`. Stancl Tenancy identifica la tienda por dominio e inicializa su contexto.
-- **Aislamiento:** cada tenant tiene su propia base de datos. Tenancy también configura el contexto de caché, archivos y colas.
-- **Creación de tenants:** el evento de creación crea la base, ejecuta las migraciones de `database/migrations/tenant` y ejecuta `DatabaseSeeder`.
-- **Suscripciones:** el sistema guarda plan, estado y fechas de vigencia. Los límites de productos y categorías se configuran desde los planes.
+- Stancl Tenancy identifica el tenant por su dominio.
+- Los dominios centrales se configuran con `CENTRAL_DOMAIN`.
+- Las rutas centrales usan `routes/web.php`.
+- Las rutas de negocio tenant usan `routes/tenant.php`.
+- El middleware de tenancy inicializa el tenant antes de resolver las operaciones.
+- Las rutas tenant quedan aisladas de los dominios centrales.
+- Cada tenant utiliza una base de datos propia con contexto separado.
+- Tenancy configura aislamiento de base de datos, caché, archivos y colas.
+- El prefijo configurado para las bases tenant es `admin_ventanexo_`.
+- La sucursal activa se conserva en la sesión y se restablece entre principal y disponibles.
 
-## Tecnologías y requisitos
+## Tecnologías
 
-- PHP 8.3 o superior y Composer.
+- PHP 8.4 para el entorno actual.
 - Laravel 13.
-- Node.js y npm para compilar los recursos de frontend.
-- Base de datos compatible con el driver configurado. La configuración de tenancy incluye SQLite, MySQL/MariaDB y PostgreSQL.
-- Para desarrollo con subdominios, un dominio local o virtual host que resuelva tanto el dominio central como sus subdominios.
+- Stancl Tenancy 3.
+- Laravel Breeze para autenticación.
+- Blade y componentes de vistas.
+- Tailwind CSS, Alpine.js y Vite.
+- Pest y PHPUnit para pruebas.
+- Composer y npm.
+- SQLite, MySQL/MariaDB o PostgreSQL según la configuración central y el sistema de base tenant.
 
-Paquetes principales: Stancl Tenancy 3, Laravel Breeze, Blade, Tailwind CSS, Alpine.js, Vite y Pest.
+## Requisitos
+
+- PHP 8.3 o superior.
+- Composer.
+- Node.js y npm.
+- Una base de datos central disponible.
+- Permisos de creación de bases de datos si se administran tenants en MySQL/MariaDB.
+- DNS o virtual host local para el dominio central y los subdominios.
 
 ## Instalación local
 
@@ -57,14 +92,22 @@ Desde PowerShell, en la raíz del proyecto:
    php artisan key:generate
    ```
 
-3. Configurar `.env`. El dominio central debe ser el mismo para `APP_URL`, `CENTRAL_DOMAIN` y los dominios locales:
+3. Configurar el dominio central. `APP_URL` y `CENTRAL_DOMAIN` deben usar el mismo dominio:
 
    ```dotenv
    APP_URL=http://sistemadeventas.localhost
    CENTRAL_DOMAIN=sistemadeventas.localhost
    ```
 
-   Para MySQL/MariaDB, configurar también la conexión central:
+4. Para usar SQLite, que es la configuración de ejemplo, crear el archivo central si todavía no existe:
+
+   ```powershell
+   if (-not (Test-Path 'database\database.sqlite')) {
+       New-Item 'database\database.sqlite' -ItemType File
+   }
+   ```
+
+   Para MySQL/MariaDB, configurar la conexión central:
 
    ```dotenv
    DB_CONNECTION=mysql
@@ -75,136 +118,190 @@ Desde PowerShell, en la raíz del proyecto:
    DB_PASSWORD=
    ```
 
-   La configuración de ejemplo usa SQLite. Si se mantiene, crear el archivo local antes de migrar, si todavía no existe:
-
-   ```powershell
-   if (-not (Test-Path 'database\database.sqlite')) {
-       New-Item 'database\database.sqlite' -ItemType File
-   }
-   ```
-
-4. Crear las tablas centrales:
+5. Crear las tablas centrales:
 
    ```powershell
    php artisan migrate
    ```
 
-5. Compilar los recursos y crear el enlace de almacenamiento público:
+6. Compilar los recursos y crear el enlace de almacenamiento público:
 
    ```powershell
    npm run build
    php artisan storage:link
    ```
 
-6. Iniciar Laravel y Vite en terminales separadas:
+7. Iniciar Laravel y Vite en terminales separadas:
 
    ```powershell
    php artisan serve
    npm run dev
    ```
 
-   Si se usa WAMP/Apache, configurar el virtual host para que apunte al directorio `public` y resolver el dominio central y los subdominios de tenants.
+Si se usa WAMP/Apache, configurar el virtual host para que apunte al directorio `public` y resolver tanto el dominio central como los subdominios tenant.
 
-## Acceso y rutas
+## Configuración de dominios
 
-Con el ejemplo anterior:
+Con el ejemplo local:
 
-- Inicio central: `http://sistemadeventas.localhost`
+- Dominio central: `http://sistemadeventas.localhost`
 - Panel central: `http://sistemadeventas.localhost/dashboard`
-- Tiendas: `http://<subdominio>.sistemadeventas.localhost`
-- Panel de una tienda: `http://<subdominio>.sistemadeventas.localhost/dashboard`
+- Administración de tenants: `http://sistemadeventas.localhost/admin/tenants`
+- Administración de planes: `http://sistemadeventas.localhost/admin/planes`
+- Tenant: `http://<subdominio>.sistemadeventas.localhost`
+- Dashboard tenant: `http://<subdominio>.sistemadeventas.localhost/dashboard`
 
-Rutas centrales principales:
+El dominio central se configura en `config/tenancy.php` mediante `CENTRAL_DOMAIN`. Las bases de datos creadas por tenancy reciben el prefijo `admin_ventanexo_` y el identificador del tenant como sufijo de nombre.
 
-- `/admin/tenants`: administración de tiendas.
-- `/admin/planes`: administración de planes.
-- `/tenants/check-subdomain`: comprobación de disponibilidad del subdominio.
+## Rutas centrales
 
-Rutas de negocio dentro de cada tenant:
+- `/dashboard`: dashboard central autenticado.
+- `/admin/tenants`: listado y gestión de tenants.
+- `/admin/tenants/create`: creación de tenants.
+- `/admin/tenants/{tenant}`: consulta de un tenant.
+- `/admin/tenants/{tenant}/edit`: edición de un tenant.
+- `/tenants/check-subdomain`: comprobación de subdominios.
+- `/admin/planes`: listado y gestión de planes.
+- `/admin/planes/create`: creación de planes.
+- `/admin/planes/{plan}/edit`: edición de planes.
+- `/up`: comprobación de salud incluida por Laravel.
 
-- `/ajustes`
-- `/categorias`
-- `/productos`
-- `/proveedores`
-- `/clientes`
-- `/compras`
-- `/caja`
-- `/ventas`
-- `/actualizacion-precios`
+## Rutas principales de cada tenant
 
-Las rutas de autenticación se comparten entre los dominios central y tenant. El acceso a cada dominio depende de la configuración DNS/virtual host y de `CENTRAL_DOMAIN`.
+- `/dashboard`: resumen del tenant.
+- `/ajustes`: ajustes del comercio.
+- `/categorias`: categorías de productos.
+- `/productos`: catálogo y stock.
+- `/proveedores`: proveedores.
+- `/clientes`: clientes y cuenta corriente.
+- `/compras`: compras y detalles.
+- `/ventas`: ventas, pagos y confirmaciones.
+- `/caja`: caja, aperturas y movimientos.
+- `/sucursales`: sucursales.
+- `/transferencias`: movimientos de stock entre sucursales.
+- `/actualizacion-precios`: actualización masiva de precios.
+- `/suscripcion-vencida`: aviso de suspensión por suscripción.
 
-## Tiendas, migraciones y datos iniciales
+Las rutas operativas tenant requieren autenticación, correo verificado y suscripción vigente o de prueba permitida.
 
-Una tienda se crea desde `/admin/tenants`. Se solicitan el nombre comercial, subdominio, plan, duración de suscripción y los datos de su usuario propietario. Al crearla, la aplicación crea su base de datos, aplica las migraciones tenant, ejecuta el seeder configurado y crea el usuario propietario.
+## Creación y administración de tenants
 
-Ejecutar o actualizar migraciones en todos los tenants:
+Desde `/admin/tenants/create` se solicita:
+
+- Nombre comercial.
+- Subdominio.
+- Plan.
+- Duración inicial de la suscripción.
+- Nombre, correo y contraseña del usuario propietario.
+
+Al crear el tenant, el sistema:
+
+1. Crea el tenant central.
+2. Crea su dominio.
+3. Crea la base de datos tenant.
+4. Ejecuta las migraciones de `database/migrations/tenant`.
+5. Ejecuta el seeder configurado.
+6. Crea el usuario propietario dentro del tenant.
+
+## Migraciones y seeders
+
+Ejecutar las migraciones pendientes en todos los tenants:
 
 ```powershell
 php artisan tenants:migrate
 ```
 
-Limitar la migración a un tenant:
+Limitar la operación a un tenant:
 
 ```powershell
 php artisan tenants:migrate --tenants=<tenant-id>
 ```
 
-Ejecutar el seeder configurado para un tenant:
+Ejecutar las migraciones centrales:
+
+```powershell
+php artisan migrate
+```
+
+Consultar el estado de las migraciones centrales:
+
+```powershell
+php artisan migrate:status
+```
+
+Ejecutar el seeder configurado en un tenant:
 
 ```powershell
 php artisan tenants:seed --tenants=<tenant-id>
 ```
 
-El seeder configurado por defecto ejecuta `DatabaseSeeder`, que crea el cliente **Consumidor Final**. Existe también `TenantDatabaseSeeder` para datos de demostración, pero no es el seeder predeterminado: elimina las categorías y productos existentes antes de regenerarlos y contiene una instrucción específica de MySQL. No ejecutarlo sobre datos que se quieran conservar.
+El seeder predeterminado crea el cliente **Consumidor Final** mediante `DatabaseSeeder`.
 
-Las bases de datos tenant usan el prefijo `sistemadeventas_` seguido del identificador del tenant, según `config/tenancy.php`.
+Existe además `TenantDatabaseSeeder`, orientado a datos demostrativos. Genera categorías y 1000 productos de ejemplo. Antes de ejecutarlo se recomienda usarlo únicamente sobre una base que pueda ser modificada o recreada, porque elimina categorías y productos existentes.
 
-## Estructura principal
+## Suscripciones y límites
 
-```text
-app/
-├── Http/Controllers/
-│   ├── Auth/
-│   ├── Tenant/
-│   ├── PlanController.php
-│   └── TenantController.php
-├── Models/
-└── Providers/
+El tenant almacena:
 
-database/
-├── migrations/
-│   └── tenant/
-├── seeders/
-└── factories/
+- Plan contratado.
+- Estado de suscripción.
+- Fecha de inicio.
+- Fecha de finalización.
 
-resources/views/
-├── admin/
-└── tenant/
+El middleware `suscripcion` permite continuar a las rutas protegidas cuando el estado es válido y la suscripción no está vencida. Cuando no está vigente, redirige a `/suscripcion-vencida`.
 
-routes/
-├── web.php
-├── tenant.php
-└── auth.php
-```
+Los planes pueden establecer límites para:
 
-## Pruebas y comandos útiles
+- Productos.
+- Categorías.
+- Sucursales.
 
-Ejecutar las pruebas:
+Un límite `null` representa una cantidad ilimitada.
+
+## Aislamiento y seguridad
+
+- Las rutas central y tenant se separan por dominio.
+- Las rutas administrativas centrales están protegidas por autenticación, verificación y `central.admin`.
+- Las operaciones tenant están protegidas por autenticación, verificación y suscripción.
+- Stancl Tenancy usa el dominio para inicializar la base de datos correspondiente.
+- Las bases tenant tienen tablas y datos independientes.
+- El sistema utiliza bloqueos transaccionales en operaciones sensibles de inventario y caja.
+
+## Pruebas
+
+La suite usa Pest sobre Laravel:
 
 ```powershell
 php artisan test
 ```
 
-Consultar rutas, tenants y migraciones:
+También puede ejecutarse directamente:
+
+```powershell
+vendor/bin/pest
+```
+
+Ejecutar una prueba específica:
+
+```powershell
+php artisan test --filter=TenantSuscripcionTest
+```
+
+## Comandos útiles
+
+Consultar rutas:
 
 ```powershell
 php artisan route:list
-php artisan tenants:list
-php artisan migrate:status
 ```
 
-Limpiar cachés de Laravel:
+Consultar tenants registrados:
+
+```powershell
+php artisan tenants:list
+```
+
+Limpiar cachés:
 
 ```powershell
 php artisan optimize:clear
@@ -214,4 +311,42 @@ Compilar los recursos para producción:
 
 ```powershell
 npm run build
+```
+
+## Estructura principal
+
+```text
+app/
+├── Http/
+│   ├── Controllers/
+│   │   ├── Auth/
+│   │   └── Tenant/
+│   ├── Middleware/
+│   │   └── Tenant/
+│   └── Requests/
+├── Models/
+└── Providers/
+
+config/
+database/
+├── factories/
+├── migrations/
+│   └── tenant/
+└── seeders/
+
+resources/
+└── views/
+    ├── admin/
+    ├── tenant/
+    ├── auth/
+    └── profile/
+
+routes/
+├── web.php
+├── tenant.php
+└── auth.php
+
+tests/
+└── Feature/
+    └── Tenant/
 ```

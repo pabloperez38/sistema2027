@@ -1,4 +1,3 @@
-
 <?php
 
 use App\Http\Controllers\Tenant\DashboardController;
@@ -45,6 +44,7 @@ beforeEach(function () {
         $table->string('intervalo')->default('mensual');
         $table->unsignedInteger('limite_productos')->nullable();
         $table->unsignedInteger('limite_categorias')->nullable();
+        $table->unsignedInteger('limite_sucursales')->nullable();
         $table->string('color')->default('primary');
         $table->boolean('soporte_whatsapp')->default(false);
         $table->boolean('dominio_personalizado')->default(false);
@@ -54,11 +54,33 @@ beforeEach(function () {
     });
 
     // --------------------------------------------------
-    // BASE TENANT: CATEGORÍAS Y PRODUCTOS
+    // BASE TENANT: SUCURSALES, CATEGORÍAS Y PRODUCTOS
     // --------------------------------------------------
 
     $schemaTenant = DB::connection('tenant_testing')
         ->getSchemaBuilder();
+
+    $schemaTenant->create('sucursales', function ($table) {
+        $table->id();
+        $table->string('nombre', 150);
+        $table->string('direccion')->nullable();
+        $table->string('telefono', 30)->nullable();
+        $table->string('email')->nullable();
+        $table->boolean('principal')->default(false);
+        $table->boolean('activa')->default(true);
+        $table->timestamps();
+    });
+
+    // Sucursal principal, igual que en la migración real.
+    DB::connection('tenant_testing')
+        ->table('sucursales')
+        ->insert([
+            'nombre' => 'Sucursal Principal',
+            'principal' => true,
+            'activa' => true,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
 
     $schemaTenant->create('categorias', function ($table) {
         $table->id();
@@ -169,7 +191,8 @@ it('cuenta correctamente los productos y categorías', function () {
     $response = app(DashboardController::class)->index();
 
     expect($response->getData()['totalProductos'])->toBe(2)
-        ->and($response->getData()['totalCategorias'])->toBe(2);
+        ->and($response->getData()['totalCategorias'])->toBe(2)
+        ->and($response->getData()['totalSucursales'])->toBe(1);
 });
 
 it('obtiene correctamente los límites del plan contratado', function () {

@@ -1,10 +1,10 @@
-
 <?php
 
 use App\Http\Controllers\Tenant\CajaController;
 use App\Models\Caja;
 use App\Models\CajaApertura;
 use App\Models\CajaMovimiento;
+use App\Models\Sucursal;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Database\Schema\Blueprint;
@@ -26,9 +26,24 @@ beforeEach(function () {
 
     $schema = DB::connection('tenant_testing')->getSchemaBuilder();
 
+    // Sucursales
+    $schema->create('sucursales', function (Blueprint $table) {
+        $table->id();
+        $table->string('nombre', 150);
+        $table->string('direccion')->nullable();
+        $table->string('telefono', 30)->nullable();
+        $table->string('email')->nullable();
+        $table->boolean('principal')->default(false);
+        $table->boolean('activa')->default(true);
+        $table->timestamps();
+    });
+
     // Cajas
     $schema->create('cajas', function (Blueprint $table) {
         $table->id();
+        $table->foreignId('sucursal_id')
+            ->constrained('sucursales')
+            ->restrictOnDelete();
         $table->string('nombre')->default('Caja principal');
         $table->boolean('estado')->default(true);
         $table->timestamps();
@@ -37,7 +52,9 @@ beforeEach(function () {
     // Aperturas y cierres
     $schema->create('caja_aperturas', function (Blueprint $table) {
         $table->id();
-        $table->foreignId('caja_id')->constrained('cajas')->restrictOnDelete();
+        $table->foreignId('caja_id')
+            ->constrained('cajas')
+            ->restrictOnDelete();
         $table->dateTime('fecha_apertura');
         $table->decimal('monto_inicial', 12, 2)->default(0);
         $table->dateTime('fecha_cierre')->nullable();
@@ -64,11 +81,12 @@ beforeEach(function () {
         $table->timestamps();
     });
 
-    // Ventas: necesarias para consultar los movimientos de una apertura.
+    // Ventas
     $schema->create('ventas', function (Blueprint $table) {
         $table->id();
         $table->string('numero')->unique();
         $table->unsignedBigInteger('cliente_id');
+        $table->unsignedBigInteger('sucursal_id');
         $table->dateTime('fecha');
         $table->decimal('subtotal', 12, 2)->default(0);
         $table->decimal('descuento_porcentaje', 5, 2)->default(0);
@@ -76,12 +94,25 @@ beforeEach(function () {
         $table->decimal('impuestos', 12, 2)->default(0);
         $table->decimal('total', 12, 2)->default(0);
         $table->text('observaciones')->nullable();
-        $table->string('estado')->default('pendiente');
+        $table->string('estado')->default('confirmada');
         $table->timestamps();
     });
 
-    // Caja principal para las pruebas.
-    $this->caja = Caja::create([
+    // Sucursal principal para las pruebas.
+    $this->sucursal = Sucursal::create([
+        'nombre' => 'Sucursal Principal',
+        'principal' => true,
+        'activa' => true,
+    ]);
+
+    // Establecer la sucursal activa.
+    session([
+        'sucursal_activa' => $this->sucursal->id,
+    ]);
+
+    // Caja principal asociada a la sucursal.
+    $this->caja = Caja::forceCreate([
+        'sucursal_id' => $this->sucursal->id,
         'nombre' => 'Caja principal',
         'estado' => true,
     ]);
@@ -238,7 +269,6 @@ it('calcula el monto esperado considerando solamente movimientos en efectivo', f
 
     $apertura = ($this->crearCajaAbierta)(1000);
 
-    // Ingreso en efectivo.
     CajaMovimiento::create([
         'caja_apertura_id' => $apertura->id,
         'tipo' => 'ingreso',
@@ -247,7 +277,6 @@ it('calcula el monto esperado considerando solamente movimientos en efectivo', f
         'monto' => 500,
     ]);
 
-    // Egreso en efectivo.
     CajaMovimiento::create([
         'caja_apertura_id' => $apertura->id,
         'tipo' => 'egreso',
@@ -256,7 +285,6 @@ it('calcula el monto esperado considerando solamente movimientos en efectivo', f
         'monto' => 100,
     ]);
 
-    // Transferencia: no debe afectar el efectivo esperado.
     CajaMovimiento::create([
         'caja_apertura_id' => $apertura->id,
         'tipo' => 'ingreso',
@@ -265,7 +293,6 @@ it('calcula el monto esperado considerando solamente movimientos en efectivo', f
         'monto' => 300,
     ]);
 
-    // Tarjeta: tampoco debe afectar el efectivo esperado.
     CajaMovimiento::create([
         'caja_apertura_id' => $apertura->id,
         'tipo' => 'ingreso',
@@ -282,7 +309,6 @@ it('calcula el monto esperado considerando solamente movimientos en efectivo', f
 
     $apertura = $apertura->fresh();
 
-    // 1000 inicial + 500 ingreso - 100 egreso.
     expect((float) $apertura->monto_esperado)->toBe(1400.0)
         ->and((float) $apertura->monto_real)->toBe(1450.0)
         ->and((float) $apertura->diferencia)->toBe(50.0);
@@ -595,6 +621,7 @@ it('calcula las ventas confirmadas y anuladas dentro del período de apertura', 
     DB::table('ventas')->insert([
         'numero' => 'V-001',
         'cliente_id' => 1,
+        'sucursal_id' => $this->sucursal->id,
         'fecha' => now()->subDay(),
         'subtotal' => 1000,
         'total' => 1000,
@@ -607,22 +634,11 @@ it('calcula las ventas confirmadas y anuladas dentro del período de apertura', 
     DB::table('ventas')->insert([
         'numero' => 'V-002',
         'cliente_id' => 1,
+        'sucursal_id' => $this->sucursal->id,
         'fecha' => now()->subDay(),
         'subtotal' => 500,
         'total' => 500,
         'estado' => 'anulada',
-        'created_at' => now(),
-        'updated_at' => now(),
-    ]);
-
-    // Venta pendiente: no debe sumarse.
-    DB::table('ventas')->insert([
-        'numero' => 'V-003',
-        'cliente_id' => 1,
-        'fecha' => now()->subDay(),
-        'subtotal' => 300,
-        'total' => 300,
-        'estado' => 'pendiente',
         'created_at' => now(),
         'updated_at' => now(),
     ]);
@@ -638,7 +654,8 @@ it('calcula las ventas confirmadas y anuladas dentro del período de apertura', 
 
 it('rechaza consultar movimientos de una apertura de otra caja', function () {
 
-    $otraCaja = Caja::create([
+    $otraCaja = Caja::forceCreate([
+        'sucursal_id' => $this->sucursal->id,
         'nombre' => 'Otra caja',
         'estado' => true,
     ]);
@@ -649,6 +666,12 @@ it('rechaza consultar movimientos de una apertura de otra caja', function () {
         'monto_inicial' => 500,
     ]);
 
-    expect(fn() => app(CajaController::class)->movimientos($otraApertura->id))
-        ->toThrow(\Illuminate\Database\Eloquent\ModelNotFoundException::class);
+    $response = app(CajaController::class)
+        ->movimientos($otraApertura->id);
+
+    expect($response->isRedirect())->toBeTrue()
+        ->and($response->getSession()->get('warning'))
+        ->toBe(
+            'La apertura seleccionada no pertenece a la sucursal activa. Se muestra el historial de esta sucursal.'
+        );
 });

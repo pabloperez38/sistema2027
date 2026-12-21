@@ -1,9 +1,11 @@
+
 <?php
 
 use App\Http\Controllers\Tenant\ProductoController;
 use App\Models\Categoria;
 use App\Models\Producto;
 use App\Models\Proveedor;
+use App\Models\Sucursal;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -58,6 +60,37 @@ beforeEach(function () {
         $table->timestamps();
     });
 
+    // Sucursales
+    $schema->create('sucursales', function ($table) {
+        $table->id();
+        $table->string('nombre', 150);
+        $table->string('direccion')->nullable();
+        $table->string('telefono', 30)->nullable();
+        $table->string('email')->nullable();
+        $table->boolean('principal')->default(false);
+        $table->boolean('activa')->default(true);
+        $table->timestamps();
+    });
+
+    // Stock independiente por sucursal
+    $schema->create('sucursal_producto', function ($table) {
+        $table->id();
+
+        $table->foreignId('sucursal_id')
+            ->constrained('sucursales')
+            ->cascadeOnDelete();
+
+        $table->foreignId('producto_id')
+            ->constrained('productos')
+            ->cascadeOnDelete();
+
+        $table->unsignedInteger('stock')->default(0);
+
+        $table->timestamps();
+
+        $table->unique(['sucursal_id', 'producto_id']);
+    });
+
     $schema->create('compra_detalles', function ($table) {
         $table->id();
         $table->foreignId('producto_id')->constrained('productos');
@@ -69,6 +102,13 @@ beforeEach(function () {
         $table->foreignId('producto_id')->constrained('productos');
         $table->timestamps();
     });
+
+    // Crear la sucursal principal, como hace la migración real.
+    $this->sucursal = Sucursal::create([
+        'nombre' => 'Sucursal Principal',
+        'principal' => true,
+        'activa' => true,
+    ]);
 
     $this->categoria = Categoria::create([
         'nombre' => 'Electrónica',
@@ -92,7 +132,12 @@ beforeEach(function () {
         'estado' => true,
     ]);
 
-        // Helper para configurar un tenant y su plan de prueba
+    // Asociar el producto con la sucursal y asignar su stock.
+    $this->producto->sucursales()->attach($this->sucursal->id, [
+        'stock' => 10,
+    ]);
+
+    // Helper para configurar un tenant y su plan de prueba.
     $this->configurarTenant = function (?int $limiteProductos, bool $conPlan = true) {
 
         $tenant = new Tenant([
@@ -111,7 +156,6 @@ beforeEach(function () {
 
         app(Tenancy::class)->tenant = $tenant;
     };
-
 });
 
 afterEach(function () {
@@ -130,6 +174,9 @@ afterEach(function () {
 
 it('muestra el listado de productos', function () {
     $controller = new ProductoController();
+
+    // Simular la sucursal activa.
+    session(['sucursal_activa' => $this->sucursal->id]);
 
     $response = $controller->index();
 
@@ -160,6 +207,9 @@ it('muestra el formulario de creación de productos', function () {
 
     expect($response->getData()['proveedores'])
         ->toHaveCount(1);
+
+    expect($response->getData()['sucursales'])
+        ->toHaveCount(1);
 });
 
 
@@ -182,6 +232,12 @@ it('muestra el formulario de edición de un producto', function () {
 
     expect($response->getData()['categorias'])
         ->toHaveCount(1);
+
+    expect($response->getData()['sucursales'])
+        ->toHaveCount(1);
+
+    expect($response->getData()['producto']->sucursales)
+        ->toHaveCount(1);
 });
 
 
@@ -201,7 +257,9 @@ it('actualiza los datos de un producto', function () {
         'proveedor_id' => $this->proveedor->id,
         'precio_compra' => 2000,
         'precio_venta' => 3000,
-        'stock' => 15,
+        'stocks' => [
+            $this->sucursal->id => 15,
+        ],
         'estado' => 1,
     ]);
 
@@ -209,9 +267,15 @@ it('actualiza los datos de un producto', function () {
 
     $this->producto->refresh();
 
+    $stockSucursal = $this->producto->sucursales()
+        ->where('sucursales.id', $this->sucursal->id)
+        ->first()
+        ->pivot
+        ->stock;
+
     expect($this->producto->nombre)->toBe('Teclado mecánico');
     expect($this->producto->slug)->toBe('teclado-mecanico');
-    expect((int) $this->producto->stock)->toBe(15);
+    expect((int) $stockSucursal)->toBe(15);
 
     expect($response->getSession()->get('swal')['icon'])
         ->toBe('success');
@@ -227,7 +291,9 @@ it('conserva el slug si el nombre no cambia', function () {
         'proveedor_id' => $this->proveedor->id,
         'precio_compra' => 1000,
         'precio_venta' => 1800,
-        'stock' => 10,
+        'stocks' => [
+            $this->sucursal->id => 10,
+        ],
         'estado' => 1,
     ]);
 
@@ -248,7 +314,9 @@ it('permite quitar el proveedor de un producto', function () {
         'proveedor_id' => null,
         'precio_compra' => 1000,
         'precio_venta' => 1800,
-        'stock' => 10,
+        'stocks' => [
+            $this->sucursal->id => 10,
+        ],
         'estado' => 1,
     ]);
 
@@ -274,7 +342,9 @@ it('rechaza un producto sin nombre', function () {
         'nombre' => '',
         'categoria_id' => $this->categoria->id,
         'precio_venta' => 1500,
-        'stock' => 10,
+        'stocks' => [
+            $this->sucursal->id => 10,
+        ],
         'estado' => 1,
     ]);
 
@@ -290,7 +360,9 @@ it('rechaza un precio de venta negativo', function () {
         'nombre' => 'Teclado',
         'categoria_id' => $this->categoria->id,
         'precio_venta' => -100,
-        'stock' => 10,
+        'stocks' => [
+            $this->sucursal->id => 10,
+        ],
         'estado' => 1,
     ]);
 
@@ -306,7 +378,9 @@ it('rechaza un stock negativo', function () {
         'nombre' => 'Teclado',
         'categoria_id' => $this->categoria->id,
         'precio_venta' => 1500,
-        'stock' => -5,
+        'stocks' => [
+            $this->sucursal->id => -5,
+        ],
         'estado' => 1,
     ]);
 
@@ -322,7 +396,9 @@ it('rechaza una categoría inexistente', function () {
         'nombre' => 'Teclado',
         'categoria_id' => 999,
         'precio_venta' => 1500,
-        'stock' => 10,
+        'stocks' => [
+            $this->sucursal->id => 10,
+        ],
         'estado' => 1,
     ]);
 
@@ -405,6 +481,7 @@ it('no permite eliminar un producto que tiene compras y ventas', function () {
         ->toBe('warning');
 });
 
+
 /*
 |--------------------------------------------------------------------------
 | STORE
@@ -423,7 +500,9 @@ it('crea un producto correctamente', function () {
         'proveedor_id' => $this->proveedor->id,
         'precio_compra' => 2000,
         'precio_venta' => 3500,
-        'stock' => 20,
+        'stocks' => [
+            $this->sucursal->id => 20,
+        ],
         'estado' => 1,
     ]);
 
@@ -436,7 +515,13 @@ it('crea un producto correctamente', function () {
     expect($producto->slug)->toBe('mouse-inalambrico');
     expect((float) $producto->precio_compra)->toBe(2000.0);
     expect((float) $producto->precio_venta)->toBe(3500.0);
+
+    // Stock de la columna antigua, mantenido temporalmente.
     expect((int) $producto->stock)->toBe(20);
+
+    // Stock real asociado a la sucursal.
+    expect((int) $producto->sucursales()->first()->pivot->stock)
+        ->toBe(20);
 
     expect($response->getSession()->get('swal')['icon'])
         ->toBe('success');
@@ -455,7 +540,9 @@ it('rechaza un código duplicado al crear un producto', function () {
         'proveedor_id' => $this->proveedor->id,
         'precio_compra' => 1000,
         'precio_venta' => 1500,
-        'stock' => 5,
+        'stocks' => [
+            $this->sucursal->id => 5,
+        ],
         'estado' => 1,
     ]);
 
@@ -480,6 +567,10 @@ it('rechaza un código que pertenece a otro producto al actualizar', function ()
         'estado' => true,
     ]);
 
+    $otroProducto->sucursales()->attach($this->sucursal->id, [
+        'stock' => 5,
+    ]);
+
     $controller = new ProductoController();
 
     $request = Request::create('/productos/1', 'PUT', [
@@ -489,7 +580,9 @@ it('rechaza un código que pertenece a otro producto al actualizar', function ()
         'proveedor_id' => $this->proveedor->id,
         'precio_compra' => 1000,
         'precio_venta' => 1500,
-        'stock' => 10,
+        'stocks' => [
+            $this->sucursal->id => 10,
+        ],
         'estado' => 1,
     ]);
 
@@ -517,7 +610,9 @@ it('rechaza la creación cuando el tenant no tiene un plan', function () {
         'nombre' => 'Mouse',
         'categoria_id' => $this->categoria->id,
         'precio_venta' => 2000,
-        'stock' => 5,
+        'stocks' => [
+            $this->sucursal->id => 5,
+        ],
         'estado' => 1,
     ]);
 
@@ -542,7 +637,9 @@ it('permite crear productos mientras no se alcance el límite del plan', functio
         'nombre' => 'Mouse',
         'categoria_id' => $this->categoria->id,
         'precio_venta' => 2000,
-        'stock' => 5,
+        'stocks' => [
+            $this->sucursal->id => 5,
+        ],
         'estado' => 1,
     ]);
 
@@ -567,7 +664,9 @@ it('impide superar el límite de productos del plan', function () {
         'nombre' => 'Mouse',
         'categoria_id' => $this->categoria->id,
         'precio_venta' => 2000,
-        'stock' => 5,
+        'stocks' => [
+            $this->sucursal->id => 5,
+        ],
         'estado' => 1,
     ]);
 
@@ -592,7 +691,9 @@ it('permite crear productos cuando el plan es ilimitado', function () {
         'nombre' => 'Mouse',
         'categoria_id' => $this->categoria->id,
         'precio_venta' => 2000,
-        'stock' => 5,
+        'stocks' => [
+            $this->sucursal->id => 5,
+        ],
         'estado' => 1,
     ]);
 

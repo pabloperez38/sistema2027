@@ -1,8 +1,16 @@
 PENDIENTES DE AUDITORIA - SISTEMA VENTANEXO
-Fecha de actualizacion: 2026-12-18
+Fecha de actualizacion: 2026-12-21
 Entorno revisado: C:\wamp64\www\sistemadeventas
 
-Estado de verificacion: 245 pruebas aprobadas con 696 aserciones.
+Estado de verificacion:
+- 265 pruebas aprobadas con 702 aserciones.
+- Composer: manifest valido.
+- Vite: compilacion de produccion aprobada.
+- Rutas: 115 rutas detectadas sin errores de registro.
+- Health check local /up: HTTP 200, "Application up".
+- Entorno local: PHP 8.4.15, Laravel 13.46.0, MySQL, MySQLi.
+- El entorno revisado es local; no confirma la configuracion real de produccion.
+
 Este archivo contiene solo asuntos que siguen pendientes o requieren una decision.
 Los asuntos resueltos quedaron eliminados de esta revision.
 
@@ -11,50 +19,74 @@ PENDIENTES DE PRIORIDAD ALTA
 ----------------------------
 
 1. Definir y aplicar roles y permisos internos por tenant
+Estado:
+- Existe un unico control central principal mediante es_admin.
+- Las rutas operativas tenant autentican, verifican correo y suscripcion,
+  pero no definen roles internos ni permisos por operacion.
 Accion pendiente:
-- Definir roles y permisos necesarios para cada operacion.
-- Proteger rutas y acciones sensibles segun el rol del usuario.
+- Definir los roles necesarios y las operaciones permitidas para cada uno.
+- Agregar politicas o permisos y aplicar autorizacion en rutas y acciones
+  sensibles.
 - Agregar pruebas de acceso permitido y denegado por rol.
 
-2. Agregar pruebas automatizadas de suscripciones
+2. Completar las pruebas de suscripcion y bloqueo de rutas
+Estado:
+- Hay pruebas de vencimiento y de ejecucion directa del middleware.
+- Todavia no consta cobertura suficiente de la solicitud HTTP completa para
+  todos los estados y rutas protegidas.
 Accion pendiente:
-- Definir si prueba_gratis sin fecha de fin permite acceso.
-- Cubrir con Pest suscripcion activa, prueba vigente, prueba vencida,
-  vencida, cancelada y fecha de fin nula.
-- Cubrir tambien el bloqueo de las rutas cuando el estado o vencimiento no
-  permiten continuar.
+- Confirmar el comportamiento esperado de prueba_gratis sin fecha de fin.
+- Cubrir activa, prueba vigente, prueba vencida, vencida, cancelada y
+  fecha de fin nula.
+- Cubrir el bloqueo HTTP de las rutas operativas para cada estado invalido.
 
 
 PENDIENTES DE PRIORIDAD MEDIA
-----------------------------
+-----------------------------
 
-3. Evitar superacion concurrente de limites de productos y categorias
+3. Verificar limites concurrentes de productos, categorias y sucursales
+Estado:
+- Productos, categorias y sucursales usan bloqueo lockForUpdate sobre el
+  tenant dentro de una transaccion central.
+- Falta validar el comportamiento real bajo concurrencia y documentar que
+  el bloqueo funciona con el motor de base de datos elegido.
 Accion pendiente:
-- Serializar la comprobacion y la creacion dentro de una transaccion o mediante
-  un bloqueo seguro compatible con la base de datos del tenant.
-- Agregar una prueba concurrente si la infraestructura de pruebas lo permite.
+- Ejecutar pruebas concurrentes reales o documentar una limitacion si la
+  infraestructura de pruebas no puede representarlas.
+- Revisar especialmente la separacion entre transaccion central y transaccion
+  tenant, que debe permanecer consistente ante errores parciales.
 
 4. Incorporar validaciones y recuperacion al despliegue
 Accion pendiente:
 - Confirmar que el checkout remoto de despliegue sea desechable y aislado.
-- Ejecutar Pest, validacion de Composer y build antes de desplegar.
-- Agregar una comprobacion de salud posterior y documentar y probar rollback.
+- Ejecutar Pest, composer validate y npm run build antes de desplegar.
 - Revisar por separado deploy-ventanexo antes de modificar produccion.
+- Agregar comprobacion de salud posterior y documentar y probar rollback.
 
 5. Definir y comprobar backups y restauracion
 Accion pendiente:
 - Definir backups centrales y por tenant, retencion, cifrado y acceso.
 - Probar la restauracion periodicamente y documentar los pasos.
 - Confirmar el alcance de la eliminacion de tenants y su relacion con backups.
+- Verificar que los archivos del almacenamiento y las bases quedan cubiertos.
 
 6. Centralizar y corregir la configuracion de dominio
+Estado confirmado:
+- config/tenancy.php usa env('CENTRAL_DOMAIN') en lugar de config().
+- app/Http/Controllers/TenantController.php usa env('CENTRAL_DOMAIN').
+- Las vistas admin/tenants/create y edit usan env('CENTRAL_DOMAIN').
+- .env.example no incluye CENTRAL_DOMAIN.
 Accion pendiente:
-- Reemplazar env('CENTRAL_DOMAIN') en codigo y vistas por config().
+- Reemplazar todas las lecturas directas de env() por config().
 - Agregar CENTRAL_DOMAIN a .env.example.
-- Corregir README.md para indicar el prefijo real admin_ventanexo_ definido
-  en config/tenancy.php.
+- Mantener el prefijo admin_ventanexo_ definido en config/tenancy.php.
+- Agregar pruebas de consistencia del dominio central configurado.
 
 7. Agregar historial auditable de movimientos de inventario
+Estado:
+- No se encontro una tabla o capa de auditoria general para cambios de stock.
+- Existen historial de caja y movimientos comerciales, pero no una trazabilidad
+  completa y uniforme de entradas, salidas y ajustes de inventario.
 Accion pendiente:
 - Confirmar si el negocio requiere trazabilidad completa del inventario.
 - Si aplica, registrar entradas, salidas y ajustes con usuario, motivo y
@@ -66,12 +98,16 @@ PENDIENTES DE VERIFICACION OPERATIVA
 ------------------------------------
 
 8. Verificar produccion y configurar monitoreo
+Estado local:
+- APP_DEBUG esta habilitado y el entorno local es local.
+- Debe verificarse separadamente que produccion use production,
+  APP_DEBUG=false y credenciales reales configuradas.
 Accion pendiente:
-- Verificar APP_ENV=production, APP_DEBUG=false, HTTPS, cookies seguras y
-  credenciales de correo.
-- Definir alertas para disponibilidad de base central y tenants, errores,
-  espacio en disco y almacenamiento.
-- Verificar el comportamiento real de /up en produccion.
+- Verificar HTTPS y cookies seguras en produccion.
+- Verificar credenciales de correo y enviar una prueba real.
+- Definir alertas para base central y tenants, errores, disponibilidad,
+  disco y almacenamiento.
+- Confirmar el comportamiento real de /up detras del servidor web de produccion.
 
 
 PENDIENTE DE DEFINICION FUNCIONAL
