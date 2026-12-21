@@ -3,14 +3,14 @@
 
 use App\Http\Controllers\Tenant\ProductoController;
 use App\Models\Categoria;
+use App\Models\Plan;
 use App\Models\Producto;
 use App\Models\Proveedor;
 use App\Models\Sucursal;
+use App\Models\Tenant;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
-use App\Models\Plan;
-use App\Models\Tenant;
 use Stancl\Tenancy\Tenancy;
 
 beforeEach(function () {
@@ -165,7 +165,6 @@ afterEach(function () {
     DB::setDefaultConnection(config('database.default'));
 });
 
-
 /*
 |--------------------------------------------------------------------------
 | INDEX
@@ -173,7 +172,7 @@ afterEach(function () {
 */
 
 it('muestra el listado de productos', function () {
-    $controller = new ProductoController();
+    $controller = new ProductoController;
 
     // Simular la sucursal activa.
     session(['sucursal_activa' => $this->sucursal->id]);
@@ -187,7 +186,6 @@ it('muestra el listado de productos', function () {
         ->toBe(1);
 });
 
-
 /*
 |--------------------------------------------------------------------------
 | CREATE
@@ -195,7 +193,7 @@ it('muestra el listado de productos', function () {
 */
 
 it('muestra el formulario de creación de productos', function () {
-    $controller = new ProductoController();
+    $controller = new ProductoController;
 
     $response = $controller->create();
 
@@ -212,7 +210,6 @@ it('muestra el formulario de creación de productos', function () {
         ->toHaveCount(1);
 });
 
-
 /*
 |--------------------------------------------------------------------------
 | EDIT
@@ -220,7 +217,7 @@ it('muestra el formulario de creación de productos', function () {
 */
 
 it('muestra el formulario de edición de un producto', function () {
-    $controller = new ProductoController();
+    $controller = new ProductoController;
 
     $response = $controller->edit($this->producto);
 
@@ -240,7 +237,6 @@ it('muestra el formulario de edición de un producto', function () {
         ->toHaveCount(1);
 });
 
-
 /*
 |--------------------------------------------------------------------------
 | UPDATE
@@ -248,7 +244,7 @@ it('muestra el formulario de edición de un producto', function () {
 */
 
 it('actualiza los datos de un producto', function () {
-    $controller = new ProductoController();
+    $controller = new ProductoController;
 
     $request = Request::create('/productos/1', 'PUT', [
         'codigo' => 'PROD001',
@@ -282,7 +278,7 @@ it('actualiza los datos de un producto', function () {
 });
 
 it('conserva el slug si el nombre no cambia', function () {
-    $controller = new ProductoController();
+    $controller = new ProductoController;
 
     $request = Request::create('/productos/1', 'PUT', [
         'codigo' => 'PROD001',
@@ -305,7 +301,7 @@ it('conserva el slug si el nombre no cambia', function () {
 });
 
 it('permite quitar el proveedor de un producto', function () {
-    $controller = new ProductoController();
+    $controller = new ProductoController;
 
     $request = Request::create('/productos/1', 'PUT', [
         'codigo' => 'PROD001',
@@ -327,7 +323,6 @@ it('permite quitar el proveedor de un producto', function () {
     expect($this->producto->proveedor_id)->toBeNull();
 });
 
-
 /*
 |--------------------------------------------------------------------------
 | VALIDACIONES DE UPDATE
@@ -335,7 +330,7 @@ it('permite quitar el proveedor de un producto', function () {
 */
 
 it('rechaza un producto sin nombre', function () {
-    $controller = new ProductoController();
+    $controller = new ProductoController;
 
     $request = Request::create('/productos/1', 'PUT', [
         'codigo' => 'PROD001',
@@ -353,7 +348,7 @@ it('rechaza un producto sin nombre', function () {
 });
 
 it('rechaza un precio de venta negativo', function () {
-    $controller = new ProductoController();
+    $controller = new ProductoController;
 
     $request = Request::create('/productos/1', 'PUT', [
         'codigo' => 'PROD001',
@@ -371,7 +366,7 @@ it('rechaza un precio de venta negativo', function () {
 });
 
 it('rechaza un stock negativo', function () {
-    $controller = new ProductoController();
+    $controller = new ProductoController;
 
     $request = Request::create('/productos/1', 'PUT', [
         'codigo' => 'PROD001',
@@ -389,7 +384,7 @@ it('rechaza un stock negativo', function () {
 });
 
 it('rechaza una categoría inexistente', function () {
-    $controller = new ProductoController();
+    $controller = new ProductoController;
 
     $request = Request::create('/productos/1', 'PUT', [
         'codigo' => 'PROD001',
@@ -406,7 +401,6 @@ it('rechaza una categoría inexistente', function () {
         ->toThrow(ValidationException::class);
 });
 
-
 /*
 |--------------------------------------------------------------------------
 | DESTROY
@@ -414,7 +408,7 @@ it('rechaza una categoría inexistente', function () {
 */
 
 it('elimina un producto que no tiene movimientos', function () {
-    $controller = new ProductoController();
+    $controller = new ProductoController;
 
     $response = $controller->destroy($this->producto);
 
@@ -431,7 +425,7 @@ it('no permite eliminar un producto que tiene compras', function () {
         'updated_at' => now(),
     ]);
 
-    $controller = new ProductoController();
+    $controller = new ProductoController;
 
     $response = $controller->destroy($this->producto);
 
@@ -448,7 +442,7 @@ it('no permite eliminar un producto que tiene ventas', function () {
         'updated_at' => now(),
     ]);
 
-    $controller = new ProductoController();
+    $controller = new ProductoController;
 
     $response = $controller->destroy($this->producto);
 
@@ -471,7 +465,7 @@ it('no permite eliminar un producto que tiene compras y ventas', function () {
         'updated_at' => now(),
     ]);
 
-    $controller = new ProductoController();
+    $controller = new ProductoController;
 
     $response = $controller->destroy($this->producto);
 
@@ -480,7 +474,6 @@ it('no permite eliminar un producto que tiene compras y ventas', function () {
     expect($response->getSession()->get('swal')['icon'])
         ->toBe('warning');
 });
-
 
 /*
 |--------------------------------------------------------------------------
@@ -491,7 +484,7 @@ it('no permite eliminar un producto que tiene compras y ventas', function () {
 it('crea un producto correctamente', function () {
     ($this->configurarTenant)(10);
 
-    $controller = new ProductoController();
+    $controller = new ProductoController;
 
     $request = Request::create('/productos', 'POST', [
         'codigo' => 'PROD002',
@@ -527,11 +520,10 @@ it('crea un producto correctamente', function () {
         ->toBe('success');
 });
 
-
 it('rechaza un código duplicado al crear un producto', function () {
     ($this->configurarTenant)(10);
 
-    $controller = new ProductoController();
+    $controller = new ProductoController;
 
     $request = Request::create('/productos', 'POST', [
         'codigo' => 'PROD001',
@@ -552,7 +544,6 @@ it('rechaza un código duplicado al crear un producto', function () {
     expect(Producto::count())->toBe(1);
 });
 
-
 it('rechaza un código que pertenece a otro producto al actualizar', function () {
 
     $otroProducto = Producto::create([
@@ -571,7 +562,7 @@ it('rechaza un código que pertenece a otro producto al actualizar', function ()
         'stock' => 5,
     ]);
 
-    $controller = new ProductoController();
+    $controller = new ProductoController;
 
     $request = Request::create('/productos/1', 'PUT', [
         'codigo' => 'PROD002',
@@ -592,7 +583,6 @@ it('rechaza un código que pertenece a otro producto al actualizar', function ()
     expect($this->producto->fresh()->codigo)->toBe('PROD001');
 });
 
-
 /*
 |--------------------------------------------------------------------------
 | LÍMITES DEL PLAN
@@ -603,7 +593,7 @@ it('rechaza la creación cuando el tenant no tiene un plan', function () {
 
     ($this->configurarTenant)(null, false);
 
-    $controller = new ProductoController();
+    $controller = new ProductoController;
 
     $request = Request::create('/productos', 'POST', [
         'codigo' => 'PROD002',
@@ -624,13 +614,12 @@ it('rechaza la creación cuando el tenant no tiene un plan', function () {
         ->toBe('error');
 });
 
-
 it('permite crear productos mientras no se alcance el límite del plan', function () {
 
     // Ya existe un producto. El plan permite 2.
     ($this->configurarTenant)(2);
 
-    $controller = new ProductoController();
+    $controller = new ProductoController;
 
     $request = Request::create('/productos', 'POST', [
         'codigo' => 'PROD002',
@@ -651,13 +640,12 @@ it('permite crear productos mientras no se alcance el límite del plan', functio
         ->toBe('success');
 });
 
-
 it('impide superar el límite de productos del plan', function () {
 
     // Ya existe un producto y el límite contratado es 1.
     ($this->configurarTenant)(1);
 
-    $controller = new ProductoController();
+    $controller = new ProductoController;
 
     $request = Request::create('/productos', 'POST', [
         'codigo' => 'PROD002',
@@ -678,13 +666,52 @@ it('impide superar el límite de productos del plan', function () {
         ->toBe('warning');
 });
 
+it('mantiene el limite de productos ante dos solicitudes consecutivas', function () {
+    // Ya existe un producto y el plan permite crear uno adicional.
+    ($this->configurarTenant)(2);
+
+    $controller = new ProductoController;
+
+    $primeraSolicitud = Request::create('/productos', 'POST', [
+        'codigo' => 'PROD002',
+        'nombre' => 'Mouse',
+        'categoria_id' => $this->categoria->id,
+        'precio_venta' => 2000,
+        'stocks' => [
+            $this->sucursal->id => 5,
+        ],
+        'estado' => 1,
+    ]);
+
+    $primeraRespuesta = $controller->store($primeraSolicitud);
+
+    expect($primeraRespuesta->getSession()->get('swal')['icon'])
+        ->toBe('success');
+
+    $segundaSolicitud = Request::create('/productos', 'POST', [
+        'codigo' => 'PROD003',
+        'nombre' => 'Monitor',
+        'categoria_id' => $this->categoria->id,
+        'precio_venta' => 3000,
+        'stocks' => [
+            $this->sucursal->id => 3,
+        ],
+        'estado' => 1,
+    ]);
+
+    $segundaRespuesta = $controller->store($segundaSolicitud);
+
+    expect(Producto::count())->toBe(2);
+    expect($segundaRespuesta->getSession()->get('swal')['icon'])
+        ->toBe('warning');
+});
 
 it('permite crear productos cuando el plan es ilimitado', function () {
 
     // NULL significa ilimitado.
     ($this->configurarTenant)(null);
 
-    $controller = new ProductoController();
+    $controller = new ProductoController;
 
     $request = Request::create('/productos', 'POST', [
         'codigo' => 'PROD002',

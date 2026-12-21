@@ -3,8 +3,8 @@
 
 use App\Http\Controllers\Tenant\CategoriaController;
 use App\Models\Categoria;
-use App\Models\Producto;
 use App\Models\Plan;
+use App\Models\Producto;
 use App\Models\Tenant;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -78,7 +78,6 @@ afterEach(function () {
     DB::setDefaultConnection(config('database.default'));
 });
 
-
 /*
 |--------------------------------------------------------------------------
 | INDEX
@@ -87,7 +86,7 @@ afterEach(function () {
 
 it('muestra el listado de categorías', function () {
 
-    $controller = new CategoriaController();
+    $controller = new CategoriaController;
 
     $response = $controller->index();
 
@@ -98,7 +97,6 @@ it('muestra el listado de categorías', function () {
         ->toBe(1);
 });
 
-
 /*
 |--------------------------------------------------------------------------
 | CREATE
@@ -107,14 +105,13 @@ it('muestra el listado de categorías', function () {
 
 it('muestra el formulario de creación de categorías', function () {
 
-    $controller = new CategoriaController();
+    $controller = new CategoriaController;
 
     $response = $controller->create();
 
     expect($response->getName())
         ->toBe('tenant.categorias.create');
 });
-
 
 /*
 |--------------------------------------------------------------------------
@@ -124,7 +121,7 @@ it('muestra el formulario de creación de categorías', function () {
 
 it('muestra el formulario de edición de una categoría', function () {
 
-    $controller = new CategoriaController();
+    $controller = new CategoriaController;
 
     $response = $controller->edit($this->categoria->id);
 
@@ -134,7 +131,6 @@ it('muestra el formulario de edición de una categoría', function () {
     expect($response->getData()['categoria']->id)
         ->toBe($this->categoria->id);
 });
-
 
 /*
 |--------------------------------------------------------------------------
@@ -146,7 +142,7 @@ it('crea una categoría correctamente', function () {
 
     ($this->configurarTenant)(10);
 
-    $controller = new CategoriaController();
+    $controller = new CategoriaController;
 
     $request = Request::create('/categorias', 'POST', [
         'nombre' => 'Informática',
@@ -165,12 +161,11 @@ it('crea una categoría correctamente', function () {
         ->toBe('success');
 });
 
-
 it('rechaza la creación de una categoría sin nombre', function () {
 
     ($this->configurarTenant)(10);
 
-    $controller = new CategoriaController();
+    $controller = new CategoriaController;
 
     $request = Request::create('/categorias', 'POST', [
         'nombre' => '',
@@ -183,12 +178,11 @@ it('rechaza la creación de una categoría sin nombre', function () {
     expect(Categoria::count())->toBe(1);
 });
 
-
 it('rechaza la creación de una categoría con nombre duplicado', function () {
 
     ($this->configurarTenant)(10);
 
-    $controller = new CategoriaController();
+    $controller = new CategoriaController;
 
     $request = Request::create('/categorias', 'POST', [
         'nombre' => 'Electrónica',
@@ -201,7 +195,6 @@ it('rechaza la creación de una categoría con nombre duplicado', function () {
     expect(Categoria::count())->toBe(1);
 });
 
-
 /*
 |--------------------------------------------------------------------------
 | UPDATE
@@ -210,7 +203,7 @@ it('rechaza la creación de una categoría con nombre duplicado', function () {
 
 it('actualiza correctamente una categoría', function () {
 
-    $controller = new CategoriaController();
+    $controller = new CategoriaController;
 
     $request = Request::create('/categorias/1', 'PUT', [
         'nombre' => 'Tecnología',
@@ -229,10 +222,9 @@ it('actualiza correctamente una categoría', function () {
         ->toBe('success');
 });
 
-
 it('permite conservar el mismo nombre al actualizar una categoría', function () {
 
-    $controller = new CategoriaController();
+    $controller = new CategoriaController;
 
     $request = Request::create('/categorias/1', 'PUT', [
         'nombre' => 'Electrónica',
@@ -250,10 +242,9 @@ it('permite conservar el mismo nombre al actualizar una categoría', function ()
         ->toBe('success');
 });
 
-
 it('rechaza actualizar una categoría sin nombre', function () {
 
-    $controller = new CategoriaController();
+    $controller = new CategoriaController;
 
     $request = Request::create('/categorias/1', 'PUT', [
         'nombre' => '',
@@ -264,7 +255,6 @@ it('rechaza actualizar una categoría sin nombre', function () {
         ->toThrow(ValidationException::class);
 });
 
-
 it('rechaza actualizar una categoría con el nombre de otra existente', function () {
 
     $otraCategoria = Categoria::create([
@@ -273,7 +263,7 @@ it('rechaza actualizar una categoría con el nombre de otra existente', function
         'estado' => true,
     ]);
 
-    $controller = new CategoriaController();
+    $controller = new CategoriaController;
 
     $request = Request::create('/categorias/1', 'PUT', [
         'nombre' => 'Hogar',
@@ -287,7 +277,6 @@ it('rechaza actualizar una categoría con el nombre de otra existente', function
         ->toBe('Electrónica');
 });
 
-
 /*
 |--------------------------------------------------------------------------
 | DESTROY
@@ -296,7 +285,7 @@ it('rechaza actualizar una categoría con el nombre de otra existente', function
 
 it('elimina una categoría que no tiene productos asociados', function () {
 
-    $controller = new CategoriaController();
+    $controller = new CategoriaController;
 
     $response = $controller->destroy($this->categoria->id);
 
@@ -307,7 +296,6 @@ it('elimina una categoría que no tiene productos asociados', function () {
         ->toBe('success');
 });
 
-
 it('no permite eliminar una categoría que tiene productos asociados', function () {
 
     Producto::create([
@@ -315,7 +303,7 @@ it('no permite eliminar una categoría que tiene productos asociados', function 
         'nombre' => 'Teclado',
     ]);
 
-    $controller = new CategoriaController();
+    $controller = new CategoriaController;
 
     $response = $controller->destroy($this->categoria->id);
 
@@ -325,7 +313,6 @@ it('no permite eliminar una categoría que tiene productos asociados', function 
     expect($response->getSession()->get('swal')['icon'])
         ->toBe('error');
 });
-
 
 /*
 |--------------------------------------------------------------------------
@@ -337,7 +324,7 @@ it('rechaza la creación cuando el tenant no tiene un plan', function () {
 
     ($this->configurarTenant)(null, false);
 
-    $controller = new CategoriaController();
+    $controller = new CategoriaController;
 
     $request = Request::create('/categorias', 'POST', [
         'nombre' => 'Informática',
@@ -352,13 +339,12 @@ it('rechaza la creación cuando el tenant no tiene un plan', function () {
         ->toBe('error');
 });
 
-
 it('permite crear categorías mientras no se alcance el límite del plan', function () {
 
     // Ya existe una categoría. El plan permite 2.
     ($this->configurarTenant)(2);
 
-    $controller = new CategoriaController();
+    $controller = new CategoriaController;
 
     $request = Request::create('/categorias', 'POST', [
         'nombre' => 'Informática',
@@ -373,13 +359,12 @@ it('permite crear categorías mientras no se alcance el límite del plan', funct
         ->toBe('success');
 });
 
-
 it('impide superar el límite de categorías del plan', function () {
 
     // Ya existe una categoría y el límite contratado es 1.
     ($this->configurarTenant)(1);
 
-    $controller = new CategoriaController();
+    $controller = new CategoriaController;
 
     $request = Request::create('/categorias', 'POST', [
         'nombre' => 'Informática',
@@ -394,13 +379,40 @@ it('impide superar el límite de categorías del plan', function () {
         ->toBe('warning');
 });
 
+it('mantiene el limite de categorias ante dos solicitudes consecutivas', function () {
+    // Ya existe una categoría y el plan permite crear una adicional.
+    ($this->configurarTenant)(2);
+
+    $controller = new CategoriaController;
+
+    $primeraSolicitud = Request::create('/categorias', 'POST', [
+        'nombre' => 'Informática',
+        'estado' => 1,
+    ]);
+
+    $primeraRespuesta = $controller->store($primeraSolicitud);
+
+    expect($primeraRespuesta->getSession()->get('swal')['icon'])
+        ->toBe('success');
+
+    $segundaSolicitud = Request::create('/categorias', 'POST', [
+        'nombre' => 'Oficina',
+        'estado' => 1,
+    ]);
+
+    $segundaRespuesta = $controller->store($segundaSolicitud);
+
+    expect(Categoria::count())->toBe(2);
+    expect($segundaRespuesta->getSession()->get('swal')['icon'])
+        ->toBe('warning');
+});
 
 it('permite crear categorías cuando el plan es ilimitado', function () {
 
     // NULL significa ilimitado.
     ($this->configurarTenant)(null);
 
-    $controller = new CategoriaController();
+    $controller = new CategoriaController;
 
     $request = Request::create('/categorias', 'POST', [
         'nombre' => 'Informática',

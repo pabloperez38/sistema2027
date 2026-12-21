@@ -3,7 +3,8 @@ Fecha de actualizacion: 2026-12-21
 Entorno revisado: C:\wamp64\www\sistemadeventas
 
 Estado de verificacion:
-- 265 pruebas aprobadas con 702 aserciones.
+- 285 pruebas aprobadas con 768 aserciones.
+- Se agregaron 3 pruebas del borde de concurrencia para stock y limites.
 - Composer: manifest valido.
 - Vite: compilacion de produccion aprobada.
 - Rutas: 115 rutas detectadas sin errores de registro.
@@ -48,6 +49,11 @@ PENDIENTES DE PRIORIDAD MEDIA
 Estado:
 - Productos, categorias y sucursales usan bloqueo lockForUpdate sobre el
   tenant dentro de una transaccion central.
+- Se agregaron pruebas del borde: stock compartido, limite de productos y
+  limite de categorias.
+- Estas pruebas representan solicitudes consecutivas que alcanzan el limite;
+  el entorno actual no permite una ejecucion simultanea multiproceso fiable
+  con las bases SQLite temporales.
 - Falta validar el comportamiento real bajo concurrencia y documentar que
   el bloqueo funciona con el motor de base de datos elegido.
 Accion pendiente:

@@ -4,11 +4,9 @@ use App\Http\Controllers\Tenant\VentaController;
 use App\Models\Caja;
 use App\Models\CajaApertura;
 use App\Models\CajaMovimiento;
-use App\Models\Categoria;
 use App\Models\Cliente;
 use App\Models\Cobro;
 use App\Models\Producto;
-use App\Models\Proveedor;
 use App\Models\Sucursal;
 use App\Models\Venta;
 use App\Models\VentaDetalle;
@@ -488,11 +486,49 @@ test('rechaza una venta cuando no hay stock suficiente', function () {
         ],
     ]);
 
-    expect(fn() => app(VentaController::class)->store($request))
+    expect(fn () => app(VentaController::class)->store($request))
         ->toThrow(ValidationException::class);
 
     expect(Venta::count())->toBe(0)
         ->and(($this->stockSucursal)())->toBe(1);
+});
+
+test('mantiene el stock cuando dos solicitudes alcanzan el limite disponible', function () {
+    $primeraSolicitud = Request::create('/ventas', 'POST', [
+        'cliente_id' => $this->cliente->id,
+        'fecha' => now()->format('Y-m-d H:i:s'),
+        'descuento_porcentaje' => 0,
+        'impuestos' => 0,
+        'detalles' => [
+            [
+                'producto_id' => $this->producto->id,
+                'cantidad' => 12,
+                'precio_unitario' => 100,
+            ],
+        ],
+    ]);
+
+    app(VentaController::class)->store($primeraSolicitud);
+
+    $segundaSolicitud = Request::create('/ventas', 'POST', [
+        'cliente_id' => $this->cliente->id,
+        'fecha' => now()->format('Y-m-d H:i:s'),
+        'descuento_porcentaje' => 0,
+        'impuestos' => 0,
+        'detalles' => [
+            [
+                'producto_id' => $this->producto->id,
+                'cantidad' => 9,
+                'precio_unitario' => 100,
+            ],
+        ],
+    ]);
+
+    expect(fn () => app(VentaController::class)->store($segundaSolicitud))
+        ->toThrow(ValidationException::class);
+
+    expect(Venta::count())->toBe(1)
+        ->and(($this->stockSucursal)())->toBe(8);
 });
 
 /*
@@ -565,7 +601,7 @@ test('rechaza pagos si no existe una apertura de caja', function () {
         ],
     ]);
 
-    expect(fn() => app(VentaController::class)->store($request))
+    expect(fn () => app(VentaController::class)->store($request))
         ->toThrow(ValidationException::class);
 
     expect(Venta::count())->toBe(0)
@@ -627,7 +663,7 @@ test('no permite anular una venta que ya está anulada', function () {
 
     app(VentaController::class)->anular($venta);
 
-    expect(fn() => app(VentaController::class)->anular($venta->fresh()))
+    expect(fn () => app(VentaController::class)->anular($venta->fresh()))
         ->toThrow(ValidationException::class);
 
     expect(($this->stockSucursal)())->toBe(20);
@@ -662,7 +698,7 @@ test('registra un pago parcial de una venta', function () {
 
     // Registramos un pago parcial de $50.
     $requestPago = Request::create(
-        '/ventas/' . $venta->id . '/registrar-pago',
+        '/ventas/'.$venta->id.'/registrar-pago',
         'POST',
         [
             'pagos' => [
@@ -703,7 +739,7 @@ test('permite completar el pago de una venta', function () {
     $venta = Venta::first();
 
     $requestPago = Request::create(
-        '/ventas/' . $venta->id . '/registrar-pago',
+        '/ventas/'.$venta->id.'/registrar-pago',
         'POST',
         [
             'pagos' => [
@@ -743,7 +779,7 @@ test('rechaza un pago superior al saldo pendiente de una venta', function () {
     $venta = Venta::first();
 
     $requestPago = Request::create(
-        '/ventas/' . $venta->id . '/registrar-pago',
+        '/ventas/'.$venta->id.'/registrar-pago',
         'POST',
         [
             'pagos' => [
@@ -755,7 +791,7 @@ test('rechaza un pago superior al saldo pendiente de una venta', function () {
         ]
     );
 
-    expect(fn() => app(VentaController::class)->registrarPagoVenta($requestPago, $venta))
+    expect(fn () => app(VentaController::class)->registrarPagoVenta($requestPago, $venta))
         ->toThrow(ValidationException::class);
 
     expect(VentaPago::count())->toBe(0)
@@ -791,7 +827,7 @@ test('al anular una venta con pago recupera el stock y registra un egreso', func
 
     // Registramos un pago de $200.
     $requestPago = Request::create(
-        '/ventas/' . $venta->id . '/registrar-pago',
+        '/ventas/'.$venta->id.'/registrar-pago',
         'POST',
         [
             'pagos' => [

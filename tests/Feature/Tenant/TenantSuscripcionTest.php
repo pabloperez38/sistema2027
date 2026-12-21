@@ -6,9 +6,15 @@ use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 use App\Models\Tenant;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\Route;
 
 beforeEach(function () {
     Carbon::setTestNow(Carbon::parse('2026-12-18 12:00:00'));
+
+    Route::middleware(VerificarSuscripcion::class)
+        ->get('/__suscripcion-http-test', function () {
+            return response('Acceso permitido', 200);
+        });
 });
 
 afterEach(function () {
@@ -185,3 +191,48 @@ it('ejecuta el middleware y redirige una suscripcion vencida', function () {
 
     expect($response->isRedirect())->toBeTrue();
 });
+
+it('permite solicitudes HTTP segun estados de suscripcion permitidos', function (
+    string $estado,
+    ?string $fechaFin
+) {
+    $tenant = new Tenant([
+        'id' => 'tenant-http-permitido',
+        'estado_suscripcion' => $estado,
+        'fecha_fin_suscripcion' => $fechaFin,
+    ]);
+
+    tenancy()->initialize($tenant);
+
+    $this->get('/__suscripcion-http-test')
+        ->assertOk()
+        ->assertSeeText('Acceso permitido');
+})->with([
+    'activa con fecha futura' => ['activa', '2026-12-25'],
+    'activa que vence hoy' => ['activa', '2026-12-18'],
+    'activa sin fecha de fin' => ['activa', null],
+    'prueba gratis vigente' => ['prueba_gratis', '2026-12-25'],
+    'prueba gratis sin fecha de fin' => ['prueba_gratis', null],
+]);
+
+it('redirige solicitudes HTTP segun estados de suscripcion bloqueados', function (
+    string $estado,
+    ?string $fechaFin
+) {
+    $tenant = new Tenant([
+        'id' => 'tenant-http-bloqueado',
+        'estado_suscripcion' => $estado,
+        'fecha_fin_suscripcion' => $fechaFin,
+    ]);
+
+    tenancy()->initialize($tenant);
+
+    $this->get('/__suscripcion-http-test')
+        ->assertRedirect(route('suscripcion.vencida'));
+})->with([
+    'activa vencida' => ['activa', '2026-12-17'],
+    'prueba gratis vencida' => ['prueba_gratis', '2026-12-17'],
+    'cancelada' => ['cancelada', '2026-12-25'],
+    'vencida' => ['vencida', '2026-12-25'],
+    'estado nulo' => ['', null],
+]);
