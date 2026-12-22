@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Cliente extends Model
 {
@@ -11,11 +12,17 @@ class Cliente extends Model
         'telefono',
         'direccion',
         'es_consumidor_final',
+        'lista_precio_id',
     ];
 
     protected $casts = [
         'es_consumidor_final' => 'boolean',
     ];
+
+    public function listaPrecio(): BelongsTo
+    {
+        return $this->belongsTo(ListaPrecio::class, 'lista_precio_id');
+    }
 
     public function cobros()
     {

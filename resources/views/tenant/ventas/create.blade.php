@@ -8,9 +8,10 @@
             [
                 'producto_id' => '',
                 'cantidad' => '1',
-                'precio_unitario' => '0.00',
+                'precio_unitario' => '',
             ],
         ]);
+
         $pagosOld = old('pagos', []);
     @endphp
 
@@ -56,11 +57,12 @@
                                         </span>
 
                                         <select class="form-select @error('cliente_id') is-invalid @enderror"
-                                            id="cliente_id" name="cliente_id" required>                                        
+                                            id="cliente_id" name="cliente_id" required>
 
                                             @foreach ($clientes as $cliente)
                                                 <option value="{{ $cliente->id }}"
                                                     data-consumidor-final="{{ $cliente->es_consumidor_final ? '1' : '0' }}"
+                                                    data-lista-precio="{{ $cliente->lista_precio_id ?? $listaPredeterminadaId }}"
                                                     {{ old('cliente_id', $cliente->es_consumidor_final ? $cliente->id : '') == $cliente->id ? 'selected' : '' }}>
 
                                                     {{ $cliente->nombre }}
@@ -158,9 +160,11 @@
 
                                                             @foreach ($productos as $producto)
                                                                 <option value="{{ $producto->id }}"
-                                                                    data-precio="{{ $producto->precio_venta ?? 0 }}"
+                                                                    data-precios='@json($producto->listasPrecios->mapWithKeys(fn($lista) => [$lista->id => $lista->pivot->precio]))'
                                                                     {{ ($detalle['producto_id'] ?? '') == $producto->id ? 'selected' : '' }}>
+
                                                                     {{ $producto->nombre }}
+
                                                                     @if ($producto->codigo)
                                                                         ({{ $producto->codigo }})
                                                                     @endif
@@ -184,7 +188,7 @@
                                                         <input type="number" step="0.01" min="0"
                                                             class="form-control precio-unitario"
                                                             name="detalles[{{ $i }}][precio_unitario]"
-                                                            value="{{ $detalle['precio_unitario'] ?? 0 }}" required />
+                                                            value="" readonly required />
                                                     </td>
 
                                                     <td>
@@ -268,24 +272,7 @@
                                             {{ $ajuste->divisa ?? '$' }}
                                             <span id="descuentoGeneral">0,00</span>
                                         </strong>
-                                    </div>
-
-                                    <div class="mb-3">
-                                        <label class="form-label" for="impuestos">Impuestos</label>
-
-                                        <div class="input-group">
-                                            <span class="input-group-text">{{ $ajuste->divisa ?? '$' }}</span>
-
-                                            <input type="number" step="0.01" min="0"
-                                                class="form-control @error('impuestos') is-invalid @enderror"
-                                                id="impuestos" name="impuestos"
-                                                value="{{ old('impuestos', '0.00') }}" />
-                                        </div>
-
-                                        @error('impuestos')
-                                            <div class="invalid-feedback d-block">{{ $message }}</div>
-                                        @enderror
-                                    </div>
+                                    </div>                                  
 
                                     <hr />
 
@@ -301,9 +288,6 @@
                                 </div>
                             </div>
                         </div>
-
-
-                        <!-- Formas de pago -->
 
                         <!-- Formas de pago -->
                         <div class="card border shadow-none mb-4">
@@ -439,7 +423,6 @@
                             </div>
                         </div>
 
-
                         <!-- Observaciones -->
                         <div class="mb-4">
                             <label class="form-label" for="observaciones">Observaciones</label>
@@ -516,7 +499,6 @@
             const btnAgregarPago = document.getElementById('btnAgregarPago');
 
             let indicePago = {{ count($pagosOld) }};
-
             let indice = {{ count($detallesOld) }};
 
             function convertirMonedaANumero(valor) {
@@ -528,7 +510,15 @@
                 ) || 0;
             }
 
+            function formatoMoneda(valor) {
+                return Number(valor).toLocaleString('es-AR', {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2
+                });
+            }
+
             function obtenerSaldoSinFila(filaActual) {
+
                 const totalVenta = convertirMonedaANumero(
                     document.getElementById('totalPagoVenta').textContent
                 );
@@ -536,6 +526,7 @@
                 let saldo = totalVenta;
 
                 tbodyPagos.querySelectorAll('.fila-pago').forEach(fila => {
+
                     if (fila === filaActual) return;
 
                     const importe = convertirMonedaANumero(
@@ -543,13 +534,14 @@
                     );
 
                     const aplicado = Math.min(importe, saldo);
+
                     saldo -= aplicado;
                 });
 
                 return Math.max(0, saldo);
             }
 
-            // Inicializar buscador Select2
+            // Inicializar buscador Select2.
             function inicializarBuscador(elemento) {
 
                 $(elemento).select2({
@@ -570,20 +562,58 @@
                 });
             }
 
-            // Inicializar buscadores existentes
+            // Inicializar buscadores existentes.
             $('.producto-select').each(function() {
                 inicializarBuscador(this);
             });
 
-            function formatoMoneda(valor) {
-                return Number(valor).toLocaleString('es-AR', {
-                    minimumFractionDigits: 2,
-                    maximumFractionDigits: 2
-                });
-            }
-            // Agregar una forma de pago
+            // Actualizar el precio según la lista del cliente.
+            function actualizarPrecioFila(fila) {
 
-            // Agregar una forma de pago
+                const productoSelect = fila.querySelector('.producto-select');
+                const precioInput = fila.querySelector('.precio-unitario');
+
+                const opcionProducto = productoSelect.selectedOptions[0];
+
+                if (!opcionProducto || !opcionProducto.value) {
+                    precioInput.value = '';
+                    calcularTotales();
+                    return;
+                }
+
+                const clienteSelect = document.getElementById('cliente_id');
+                const opcionCliente = clienteSelect.selectedOptions[0];
+
+                const listaPrecioId = opcionCliente?.dataset.listaPrecio;
+
+                let precios = {};
+
+                try {
+                    precios = JSON.parse(opcionProducto.dataset.precios || '{}');
+                } catch (error) {
+                    console.error('Error leyendo los precios del producto:', error);
+                }
+
+                const precio = precios[listaPrecioId];
+
+                if (precio !== undefined && precio !== null) {
+
+                    precioInput.value = Number(precio).toFixed(2);
+
+                } else {
+
+                    precioInput.value = '';
+
+                    console.warn(
+                        'El producto no tiene precio para la lista seleccionada:',
+                        listaPrecioId
+                    );
+                }
+
+                calcularTotales();
+            }
+
+            // Agregar una forma de pago.
             function agregarPago() {
 
                 const fila = document.createElement('tr');
@@ -591,30 +621,30 @@
                 fila.classList.add('fila-pago');
 
                 fila.innerHTML = `
-        <td>
-            <select class="form-select medio-pago"
-                name="pagos[${indicePago}][medio_pago]" required>
-                <option value="efectivo">Efectivo</option>
-                <option value="transferencia">Transferencia</option>
-                <option value="tarjeta">Tarjeta</option>
-            </select>
-        </td>
+                    <td>
+                        <select class="form-select medio-pago"
+                            name="pagos[${indicePago}][medio_pago]" required>
+                            <option value="efectivo">Efectivo</option>
+                            <option value="transferencia">Transferencia</option>
+                            <option value="tarjeta">Tarjeta</option>
+                        </select>
+                    </td>
 
-        <td>
-            <input type="number" step="0.01" min="0.01"
-                class="form-control monto-pago"
-                name="pagos[${indicePago}][monto]"
-                placeholder="0.00" required>
-        </td>
+                    <td>
+                        <input type="number" step="0.01" min="0.01"
+                            class="form-control monto-pago"
+                            name="pagos[${indicePago}][monto]"
+                            placeholder="0.00" required>
+                    </td>
 
-        <td class="text-center">
-            <button type="button"
-                class="btn btn-sm btn-icon btn-outline-danger btnEliminarPago"
-                title="Eliminar pago">
-                <i class="bx bx-trash"></i>
-            </button>
-        </td>
-    `;
+                    <td class="text-center">
+                        <button type="button"
+                            class="btn btn-sm btn-icon btn-outline-danger btnEliminarPago"
+                            title="Eliminar pago">
+                            <i class="bx bx-trash"></i>
+                        </button>
+                    </td>
+                `;
 
                 tbodyPagos.appendChild(fila);
 
@@ -625,9 +655,7 @@
 
             btnAgregarPago.addEventListener('click', agregarPago);
 
-
-            // Detectar cambios en los pagos
-
+            // Detectar cambios en los medios de pago.
             tbodyPagos.addEventListener('change', function(e) {
 
                 if (e.target.classList.contains('medio-pago')) {
@@ -638,49 +666,43 @@
 
                     if (medio === 'transferencia' || medio === 'tarjeta') {
 
-                        // Completar automáticamente el saldo pendiente
                         const saldo = obtenerSaldoSinFila(fila);
 
                         importe.value = saldo.toFixed(2);
 
                     } else if (medio === 'efectivo') {
 
-                        // El efectivo se ingresa manualmente
                         importe.value = '';
                     }
 
                     calcularTotales();
                 }
-
             });
 
-            // Detectar cambios en los importes
+            // Detectar cambios en los importes.
             tbodyPagos.addEventListener('input', function(e) {
 
                 if (e.target.classList.contains('monto-pago')) {
                     calcularTotales();
                 }
-
             });
 
-            // Eliminar forma de pago
+            // Eliminar forma de pago.
             tbodyPagos.addEventListener('click', function(e) {
 
                 const boton = e.target.closest('.btnEliminarPago');
 
                 if (boton) {
-
                     boton.closest('tr').remove();
-
                     calcularTotales();
                 }
-
             });
 
-            // Agregar nueva fila
+            // Agregar nueva fila de producto.
             function agregarProducto() {
 
                 const fila = document.createElement('tr');
+
                 fila.classList.add('fila-producto');
 
                 fila.innerHTML = `
@@ -692,8 +714,10 @@
 
                             @foreach ($productos as $producto)
                                 <option value="{{ $producto->id }}"
-                                    data-precio="{{ $producto->precio_venta ?? 0 }}">
+                                    data-precios='@json($producto->listasPrecios->mapWithKeys(fn($lista) => [$lista->id => $lista->pivot->precio]))'>
+
                                     {{ addslashes($producto->nombre) }}
+
                                     @if ($producto->codigo)
                                         ({{ addslashes($producto->codigo) }})
                                     @endif
@@ -714,7 +738,8 @@
                         <input type="number" step="0.01" min="0"
                             class="form-control precio-unitario"
                             name="detalles[${indice}][precio_unitario]"
-                            value="0.00" required>
+                            value=""
+                            readonly required>
                     </td>
 
                     <td>
@@ -743,42 +768,38 @@
 
             btnAgregar.addEventListener('click', agregarProducto);
 
-            // Cambios en cantidades y precios
+            // Cambios en cantidades.
             tbody.addEventListener('input', function(e) {
 
-                if (
-                    e.target.classList.contains('cantidad') ||
-                    e.target.classList.contains('precio-unitario')
-                ) {
+                if (e.target.classList.contains('cantidad')) {
                     calcularTotales();
                 }
             });
 
-            // Al seleccionar producto, completar precio de venta
-            $(tbody).on('select2:select', '.producto-select', function(e) {
-
-                const opcion = e.params.data.element;
-                const precio = opcion.dataset.precio || 0;
-
-                const fila = this.closest('tr');
-
-                fila.querySelector('.precio-unitario').value =
-                    Number(precio).toFixed(2);
-
-                calcularTotales();
+            // Al seleccionar un producto, completar su precio.
+            $(tbody).on('select2:select', '.producto-select', function() {
+                actualizarPrecioFila(this.closest('tr'));
             });
 
-            // Limpiar precio si se deselecciona producto
+            // Al limpiar un producto.
             $(tbody).on('select2:clear', '.producto-select', function() {
 
                 const fila = this.closest('tr');
 
-                fila.querySelector('.precio-unitario').value = '0.00';
+                fila.querySelector('.precio-unitario').value = '';
 
                 calcularTotales();
             });
 
-            // Eliminar producto
+            // Al cambiar el cliente, actualizar todos los precios.
+            document.getElementById('cliente_id').addEventListener('change', function() {
+
+                tbody.querySelectorAll('.fila-producto').forEach(function(fila) {
+                    actualizarPrecioFila(fila);
+                });
+            });
+
+            // Eliminar producto.
             tbody.addEventListener('click', function(e) {
 
                 const boton = e.target.closest('.btnEliminarProducto');
@@ -788,6 +809,7 @@
                     const filas = tbody.querySelectorAll('.fila-producto');
 
                     if (filas.length <= 1) {
+
                         Swal.fire({
                             title: 'Atención',
                             text: 'La venta debe tener al menos un producto.',
@@ -809,7 +831,7 @@
                 }
             });
 
-            // Calcular importes
+            // Calcular importes.
             function calcularTotales() {
 
                 let subtotalGeneral = 0;
@@ -842,16 +864,13 @@
                     )
                 );
 
-                const descuentoGeneral = subtotalGeneral * porcentajeDescuento / 100;
-
-                const impuestos = Math.max(
-                    0,
-                    parseFloat(document.getElementById('impuestos').value) || 0
-                );
+                const descuentoGeneral =
+                    subtotalGeneral * porcentajeDescuento / 100;
+             
 
                 const total = Math.max(
                     0,
-                    subtotalGeneral - descuentoGeneral + impuestos
+                    subtotalGeneral - descuentoGeneral
                 );
 
                 document.getElementById('subtotalGeneral').textContent =
@@ -863,15 +882,13 @@
                 document.getElementById('totalGeneral').textContent =
                     formatoMoneda(total);
 
-
-                // Calcular pagos registrados
+                // Calcular pagos registrados.
                 let totalEntregado = 0;
                 let totalPagado = 0;
                 let cambioDevolver = 0;
 
                 let saldoRestante = total;
 
-                // Recorrer los pagos en el orden en que fueron ingresados
                 tbodyPagos.querySelectorAll('.fila-pago').forEach(function(fila) {
 
                     const medioPago = fila.querySelector('.medio-pago').value;
@@ -883,26 +900,19 @@
 
                     totalEntregado += entregado;
 
-                    // Importe que todavía falta cancelar
                     const aplicado = Math.min(entregado, saldoRestante);
 
                     totalPagado += aplicado;
 
                     saldoRestante -= aplicado;
 
-                    // El cambio solamente corresponde al efectivo
                     if (medioPago === 'efectivo') {
-
                         cambioDevolver += entregado - aplicado;
-
                     }
-
                 });
 
-                // Evitar valores negativos por redondeos
                 const saldoPendiente = Math.max(0, saldoRestante);
 
-                // Mostrar resultados
                 document.getElementById('totalPagoVenta').textContent =
                     formatoMoneda(total);
 
@@ -917,14 +927,15 @@
 
                 document.getElementById('saldoPendiente').textContent =
                     formatoMoneda(saldoPendiente);
-
             }
 
             document.getElementById('descuento_porcentaje')
                 .addEventListener('input', calcularTotales);
 
-            document.getElementById('impuestos')
-                .addEventListener('input', calcularTotales);
+            // Cargar precios de las filas iniciales.
+            tbody.querySelectorAll('.fila-producto').forEach(function(fila) {
+                actualizarPrecioFila(fila);
+            });
 
             calcularTotales();
 

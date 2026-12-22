@@ -12,6 +12,7 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use App\Models\ListaPrecio;
 
 class ProductoController extends Controller
 {
@@ -27,8 +28,15 @@ class ProductoController extends Controller
 
         $productos = Producto::with([
             'categoria',
+
             'sucursales' => function ($query) use ($sucursalId) {
                 $query->where('sucursales.id', $sucursalId);
+            },
+
+            'listasPrecios' => function ($query) {
+                $query->where('listas_precios.activa', true)
+                    ->orderByDesc('listas_precios.predeterminada')
+                    ->orderBy('listas_precios.nombre');
             }
         ])
             ->when($buscar !== '', function ($query) use ($buscar) {
@@ -41,15 +49,36 @@ class ProductoController extends Controller
             ->paginate(10)
             ->withQueryString();
 
-        return view('tenant.productos.index', compact('productos'));
-    }
+        $listasPrecios = ListaPrecio::where('activa', true)
+            ->orderByDesc('predeterminada')
+            ->orderBy('nombre')
+            ->get();
 
+        return view('tenant.productos.index', compact('productos', 'listasPrecios'));
+    }
 
     /**
      * Show the form for creating a new resource.
      */
     public function create()
     {
+        $plan = tenant()?->plan;
+
+        if (!$plan) {
+            return redirect()
+                ->route('productos.index')
+                ->with('error', 'No se pudo verificar tu plan. Contactá al administrador.');
+        }
+
+        if (
+            $plan->limite_productos !== null &&
+            \App\Models\Producto::count() >= $plan->limite_productos
+        ) {
+            return redirect()
+                ->route('productos.index')
+                ->with('error', 'Alcanzaste el límite de productos de tu plan. Para crear más productos, necesitás cambiar de plan.');
+        }
+
         $categorias = Categoria::where('estado', true)
             ->orderBy('nombre', 'asc')
             ->get();
@@ -61,10 +90,16 @@ class ProductoController extends Controller
             ->orderBy('nombre')
             ->get();
 
+        $listasPrecios = ListaPrecio::where('activa', true)
+            ->orderByDesc('predeterminada')
+            ->orderBy('nombre')
+            ->get();
+
         return view('tenant.productos.create', compact(
             'categorias',
             'proveedores',
-            'sucursales'
+            'sucursales',
+            'listasPrecios'
         ));
     }
 
@@ -86,15 +121,35 @@ class ProductoController extends Controller
 
         $sucursalesActivas = Sucursal::where('activa', true)->get();
 
-        $idsSucursales = $sucursalesActivas->pluck('id')->map(fn($id) => (int) $id)->all();
+        $idsSucursales = $sucursalesActivas->pluck('id')
+            ->map(fn($id) => (int) $id)->all();
 
-        $validated = $request->validate([
+        $listasPrecios = ListaPrecio::where('activa', true)->get();
+
+        if ($listasPrecios->isEmpty()) {
+            return back()->withInput()->with('swal', [
+                'icon' => 'error',
+                'title' => 'Sin listas de precios',
+                'text' => 'No hay listas de precios activas para cargar el producto.',
+            ]);
+        }
+
+        // Validación dinámica de precios según las listas activas.
+        $reglasPrecios = [];
+
+        foreach ($listasPrecios as $lista) {
+            $reglasPrecios["precios.{$lista->id}"] = [
+                'required',
+                'numeric',
+                'min:0',
+            ];
+        }
+
+        $validated = $request->validate(array_merge([
             'codigo' => 'nullable|string|max:100|unique:productos,codigo',
             'nombre' => 'required|string|max:255',
             'proveedor_id' => 'nullable|exists:proveedores,id',
             'categoria_id' => 'required|exists:categorias,id',
-            'precio_compra' => 'nullable|numeric|min:0',
-            'precio_venta' => 'required|numeric|min:0',
             'estado' => 'required|boolean',
 
             'stocks' => [
@@ -112,23 +167,23 @@ class ProductoController extends Controller
                 },
             ],
             'stocks.*' => 'required|integer|min:0',
-        ], [
+            'precios' => 'required|array',
+        ], $reglasPrecios), [
             'codigo.unique' => 'El código ya está en uso. Por favor, elegí otro.',
             'nombre.required' => 'El campo nombre es obligatorio.',
             'categoria_id.required' => 'Debés seleccionar una categoría.',
             'categoria_id.exists' => 'La categoría seleccionada no es válida.',
-            'precio_compra.numeric' => 'El precio de compra debe ser un número válido.',
-            'precio_venta.required' => 'El campo precio de venta es obligatorio.',
-            'precio_venta.numeric' => 'El precio de venta debe ser un número válido.',
+            'estado.required' => 'Debés seleccionar el estado del producto.',
+            'estado.boolean' => 'El estado debe ser verdadero o falso.',
             'stocks.required' => 'Debés indicar el stock de las sucursales.',
             'stocks.*.integer' => 'El stock debe ser un número entero.',
             'stocks.*.min' => 'El stock no puede ser negativo.',
-            'estado.required' => 'Debés seleccionar el estado del producto.',
-            'estado.boolean' => 'El estado debe ser verdadero o falso.',
         ]);
 
         $stocks = $validated['stocks'];
-        unset($validated['stocks']);
+        $precios = $validated['precios'];
+
+        unset($validated['stocks'], $validated['precios']);
 
         $conexionCentral = config('tenancy.database.central_connection');
 
@@ -136,23 +191,18 @@ class ProductoController extends Controller
             $tenant,
             $validated,
             $stocks,
+            $precios,
             $sucursalesActivas
         ) {
-            if ($tenant->exists) {
-                $tenantBloqueado = $tenant->newQuery()
-                    ->whereKey($tenant->getKey())
-                    ->lockForUpdate()
-                    ->firstOrFail();
+            $tenantBloqueado = $tenant->newQuery()
+                ->whereKey($tenant->getKey())
+                ->lockForUpdate()
+                ->firstOrFail();
 
-                $plan = $tenantBloqueado->plan;
-            } else {
-                $plan = $tenant->plan;
-            }
+            $plan = $tenantBloqueado->plan;
 
             if (!$plan) {
-                return [
-                    'estado' => 'sin_plan',
-                ];
+                return ['estado' => 'sin_plan'];
             }
 
             $limiteProductos = $plan->limite_productos;
@@ -175,19 +225,14 @@ class ProductoController extends Controller
                 ? $slugBase . '-' . ($count + 1)
                 : $slugBase;
 
-            $validated['precio_compra'] = $validated['precio_compra'] ?? 0;
-
-            // Mantener temporalmente el stock principal en la columna antigua.
-            $sucursalPrincipal = $sucursalesActivas->firstWhere('principal', true);
-
-            $validated['stock'] = $sucursalPrincipal
-                ? (int) ($stocks[$sucursalPrincipal->id] ?? 0)
-                : 0;
-
-            // Guardar producto y stocks en la base de datos del tenant.
-            DB::transaction(function () use ($validated, $stocks) {
+            DB::transaction(function () use (
+                $validated,
+                $stocks,
+                $precios
+            ) {
                 $producto = Producto::create($validated);
 
+                // Guardar stock por sucursal.
                 $datosSucursales = [];
 
                 foreach ($stocks as $sucursalId => $cantidad) {
@@ -197,11 +242,20 @@ class ProductoController extends Controller
                 }
 
                 $producto->sucursales()->sync($datosSucursales);
+
+                // Guardar precios por lista.
+                $datosPrecios = [];
+
+                foreach ($precios as $listaId => $precio) {
+                    $datosPrecios[$listaId] = [
+                        'precio' => $precio,
+                    ];
+                }
+
+                $producto->listasPrecios()->sync($datosPrecios);
             });
 
-            return [
-                'estado' => 'creado',
-            ];
+            return ['estado' => 'creado'];
         });
 
         if ($resultado['estado'] === 'sin_plan') {
@@ -254,15 +308,22 @@ class ProductoController extends Controller
             ->orderBy('nombre')
             ->get();
 
-        // Cargar todas las sucursales, incluidas las inactivas,
-        // para conservar su información de stock.
-        $producto->load('sucursales');
+        $listasPrecios = ListaPrecio::where('activa', true)
+            ->orderByDesc('predeterminada')
+            ->orderBy('nombre')
+            ->get();
+
+        $producto->load([
+            'sucursales',
+            'listasPrecios',
+        ]);
 
         return view('tenant.productos.edit', compact(
             'producto',
             'categorias',
             'proveedores',
-            'sucursales'
+            'sucursales',
+            'listasPrecios'
         ));
     }
 
@@ -273,9 +334,30 @@ class ProductoController extends Controller
     {
         $sucursalesActivas = Sucursal::where('activa', true)->get();
 
-        $idsSucursales = $sucursalesActivas->pluck('id')->map(fn($id) => (int) $id)->all();
+        $idsSucursales = $sucursalesActivas->pluck('id')
+            ->map(fn($id) => (int) $id)->all();
 
-        $validated = $request->validate([
+        $listasPrecios = ListaPrecio::where('activa', true)->get();
+
+        if ($listasPrecios->isEmpty()) {
+            return back()->withInput()->with('swal', [
+                'icon' => 'error',
+                'title' => 'Sin listas de precios',
+                'text' => 'No hay listas de precios activas.',
+            ]);
+        }
+
+        $reglasPrecios = [];
+
+        foreach ($listasPrecios as $lista) {
+            $reglasPrecios["precios.{$lista->id}"] = [
+                'required',
+                'numeric',
+                'min:0',
+            ];
+        }
+
+        $validated = $request->validate(array_merge([
             'codigo' => [
                 'nullable',
                 'string',
@@ -285,8 +367,6 @@ class ProductoController extends Controller
             'nombre' => 'required|string|max:255',
             'proveedor_id' => 'nullable|exists:proveedores,id',
             'categoria_id' => 'required|exists:categorias,id',
-            'precio_compra' => 'nullable|numeric|min:0',
-            'precio_venta' => 'required|numeric|min:0',
             'estado' => 'required|boolean',
 
             'stocks' => [
@@ -304,28 +384,18 @@ class ProductoController extends Controller
                 },
             ],
             'stocks.*' => 'required|integer|min:0',
-        ], [
-            'codigo.unique' => 'El código ya está en uso. Por favor, elegí otro.',
-            'nombre.required' => 'El campo nombre es obligatorio.',
-            'categoria_id.required' => 'Debés seleccionar una categoría.',
-            'categoria_id.exists' => 'La categoría seleccionada no es válida.',
-            'precio_compra.numeric' => 'El precio de compra debe ser un número válido.',
-            'precio_venta.required' => 'El campo precio de venta es obligatorio.',
-            'precio_venta.numeric' => 'El precio de venta debe ser un número válido.',
-            'stocks.required' => 'Debés indicar el stock de las sucursales.',
-            'stocks.*.integer' => 'El stock debe ser un número entero.',
-            'stocks.*.min' => 'El stock no puede ser negativo.',
-            'estado.required' => 'Debés seleccionar el estado del producto.',
-            'estado.boolean' => 'El estado debe ser verdadero o falso.',
-        ]);
+            'precios' => 'required|array',
+        ], $reglasPrecios));
 
         $stocks = $validated['stocks'];
-        unset($validated['stocks']);
+        $precios = $validated['precios'];
 
-        $slugBase = Str::slug($request->nombre);
+        unset($validated['stocks'], $validated['precios']);
 
         // Actualizar el slug solamente si cambió el nombre.
-        if ($producto->nombre !== $request->nombre) {
+        if ($producto->nombre !== $validated['nombre']) {
+            $slugBase = Str::slug($validated['nombre']);
+
             $count = Producto::where('slug', 'like', $slugBase . '%')
                 ->where('id', '!=', $producto->id)
                 ->count();
@@ -335,11 +405,15 @@ class ProductoController extends Controller
                 : $slugBase;
         }
 
-        $validated['precio_compra'] = $request->precio_compra ?? 0;
-
-        DB::transaction(function () use ($producto, $validated, $stocks) {
+        DB::transaction(function () use (
+            $producto,
+            $validated,
+            $stocks,
+            $precios
+        ) {
             $producto->update($validated);
 
+            // Actualizar stock por sucursal sin eliminar sucursales inactivas.
             $datosSucursales = [];
 
             foreach ($stocks as $sucursalId => $cantidad) {
@@ -348,9 +422,18 @@ class ProductoController extends Controller
                 ];
             }
 
-            // Actualiza o agrega las sucursales recibidas sin eliminar
-            // las relaciones de sucursales inactivas.
             $producto->sucursales()->syncWithoutDetaching($datosSucursales);
+
+            // Actualizar precios de las listas activas.
+            $datosPrecios = [];
+
+            foreach ($precios as $listaId => $precio) {
+                $datosPrecios[$listaId] = [
+                    'precio' => $precio,
+                ];
+            }
+
+            $producto->listasPrecios()->syncWithoutDetaching($datosPrecios);
         });
 
         return redirect()->route('productos.index')->with('swal', [
@@ -359,7 +442,6 @@ class ProductoController extends Controller
             'text' => "El producto '{$request->nombre}' se actualizó exitosamente.",
         ]);
     }
-
     /**
      * Remove the specified resource from storage.
      */

@@ -30,6 +30,12 @@ class TransferenciaController extends Controller
 
     public function create()
     {
+        if (\App\Models\Sucursal::where('activa', true)->count() < 2) {
+            return redirect()
+                ->route('transferencias.index')
+                ->with('error', 'Para realizar transferencias de stock necesitás tener al menos dos sucursales activas.');
+        }
+
         $sucursales = Sucursal::where('activa', true)
             ->orderByDesc('principal')
             ->orderBy('nombre')
@@ -50,6 +56,11 @@ class TransferenciaController extends Controller
 
     public function store(Request $request)
     {
+        if (\App\Models\Sucursal::where('activa', true)->count() < 2) {
+            return redirect()
+                ->route('transferencias.index')
+                ->with('error', 'Para realizar transferencias de stock necesitás tener al menos dos sucursales activas.');
+        }
         $validated = $request->validate([
             'sucursal_origen_id' => 'required|integer|exists:sucursales,id',
             'sucursal_destino_id' => 'required|integer|different:sucursal_origen_id|exists:sucursales,id',

@@ -17,10 +17,7 @@ return new class extends Migration
             $table->foreignId('categoria_id')->constrained('categorias')->onDelete('cascade');
             $table->string('codigo')->unique()->nullable();
             $table->string('nombre');
-            $table->string('slug')->unique();
-            $table->decimal('precio_compra', 10, 2)->default(0);
-            $table->decimal('precio_venta', 10, 2);
-            $table->integer('stock')->default(0);
+            $table->string('slug')->unique();         
             $table->boolean('estado')->default(true);
             $table->foreignId('proveedor_id')
                 ->nullable()

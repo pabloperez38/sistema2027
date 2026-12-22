@@ -15,6 +15,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use App\Models\ListaPrecio;
 
 class VentaController extends Controller
 {
@@ -59,7 +60,6 @@ class VentaController extends Controller
     {
         $sucursalId = $this->sucursalActivaId();
 
-        // Verificar que la caja de esta sucursal esté abierta.
         $caja = Caja::where('sucursal_id', $sucursalId)
             ->where('nombre', 'Caja principal')
             ->first();
@@ -74,11 +74,17 @@ class VentaController extends Controller
                 ->with('error', 'Debés abrir la caja antes de registrar una venta.');
         }
 
-        $clientes = Cliente::orderByDesc('es_consumidor_final')
+        // Clientes con su lista de precios.
+        $clientes = Cliente::with('listaPrecio')
+            ->orderByDesc('es_consumidor_final')
             ->orderBy('nombre')
             ->get();
 
-        // Cargar solamente productos disponibles en esta sucursal.
+        // Lista predeterminada para clientes sin lista asignada.
+        $listaPredeterminadaId = ListaPrecio::where('predeterminada', true)
+            ->value('id');
+
+        // Productos disponibles en la sucursal activa.
         $productos = Producto::where('estado', true)
             ->whereHas('sucursales', function ($query) use ($sucursalId) {
                 $query->where('sucursales.id', $sucursalId);
@@ -86,13 +92,12 @@ class VentaController extends Controller
             ->with([
                 'sucursales' => function ($query) use ($sucursalId) {
                     $query->where('sucursales.id', $sucursalId);
-                }
+                },
+                'listasPrecios'
             ])
             ->orderBy('nombre')
             ->get();
 
-        // Mantener el atributo stock para las vistas existentes,
-        // pero ahora representa el stock de la sucursal activa.
         foreach ($productos as $producto) {
             $producto->setAttribute(
                 'stock',
@@ -105,13 +110,15 @@ class VentaController extends Controller
         return view('tenant.ventas.create', compact(
             'clientes',
             'productos',
-            'ajuste'
+            'ajuste',
+            'listaPredeterminadaId'
         ));
     }
 
     /**
      * Registrar una venta.
      */
+
     public function store(Request $request)
     {
         $validated = $request->validate([
@@ -120,11 +127,12 @@ class VentaController extends Controller
             'descuento_porcentaje' => 'nullable|numeric|min:0|max:100',
             'impuestos' => 'nullable|numeric|min:0',
             'observaciones' => 'nullable|string',
-
             'detalles' => 'required|array|min:1',
             'detalles.*.producto_id' => 'required|exists:productos,id',
             'detalles.*.cantidad' => 'required|integer|min:1',
-            'detalles.*.precio_unitario' => 'required|numeric|min:0',
+
+            // El precio NO se recibe del formulario.
+            // Se obtiene directamente de la base de datos.
 
             'pagos' => 'nullable|array',
             'pagos.*.medio_pago' => 'required|in:efectivo,transferencia,tarjeta',
@@ -141,18 +149,64 @@ class VentaController extends Controller
                 ->lockForUpdate()
                 ->firstOrFail();
 
-            // 2. Calcular subtotal.
+            // 2. Obtener la lista de precios del cliente.
+            // Si no tiene una asignada, utilizar la predeterminada.
+
+            $listaPrecioId = $cliente->lista_precio_id;
+
+            if (!$listaPrecioId) {
+                $listaPrecioId = ListaPrecio::where('predeterminada', true)
+                    ->where('activa', true)
+                    ->value('id');
+            }
+
+            if (!$listaPrecioId) {
+                throw ValidationException::withMessages([
+                    'cliente_id' => 'No existe una lista de precios activa y predeterminada.',
+                ]);
+            }
+
+            $listaPrecio = ListaPrecio::whereKey($listaPrecioId)
+                ->where('activa', true)
+                ->first();
+
+            if (!$listaPrecio) {
+                throw ValidationException::withMessages([
+                    'cliente_id' => 'La lista de precios asignada al cliente no está activa.',
+                ]);
+            }
+
+            // 3. Obtener los precios reales desde la base de datos.
+
+            foreach ($validated['detalles'] as &$detalle) {
+
+                $precio = DB::table('lista_precio_producto')
+                    ->where('lista_precio_id', $listaPrecioId)
+                    ->where('producto_id', $detalle['producto_id'])
+                    ->value('precio');
+
+                if ($precio === null) {
+                    throw ValidationException::withMessages([
+                        'detalles' => 'Uno de los productos no tiene precio cargado en la lista de precios "' . $listaPrecio->nombre . '".',
+                    ]);
+                }
+
+                $detalle['precio_unitario'] = (float) $precio;
+            }
+
+            unset($detalle);
+
+            // 4. Calcular subtotal.
 
             $subtotal = 0;
 
             foreach ($validated['detalles'] as $detalle) {
-                $subtotal +=
-                    $detalle['cantidad'] * $detalle['precio_unitario'];
+                $subtotal += $detalle['cantidad'] * $detalle['precio_unitario'];
             }
 
             $subtotal = round($subtotal, 2);
 
-            // 3. Calcular descuento e impuestos.
+            // 5. Calcular descuento e impuestos.
 
             $descuentoPorcentaje = $validated['descuento_porcentaje'] ?? 0;
 
@@ -161,9 +215,8 @@ class VentaController extends Controller
                 2
             );
 
-            $impuestos = round($validated['impuestos'] ?? 0, 2);
-
-            $total = round($subtotal - $descuento + $impuestos, 2);
+            // En ventas no se aplican impuestos.
+            $total = round($subtotal - $descuento, 2);
 
             if ($total <= 0) {
                 throw ValidationException::withMessages([
@@ -171,11 +224,12 @@ class VentaController extends Controller
                 ]);
             }
 
-            // 4. Agrupar cantidades por producto.
+            // 6. Agrupar cantidades por producto.
 
             $cantidades = [];
 
             foreach ($validated['detalles'] as $detalle) {
+
                 $productoId = $detalle['producto_id'];
 
                 $cantidades[$productoId] = (
@@ -183,7 +237,8 @@ class VentaController extends Controller
                 ) + $detalle['cantidad'];
             }
 
-            // Bloquear productos en orden para reducir conflictos.
+            // 7. Bloquear productos en orden para reducir conflictos.
+
             $productosBloqueados = Producto::whereIn(
                 'id',
                 array_keys($cantidades)
@@ -193,8 +248,7 @@ class VentaController extends Controller
                 ->get()
                 ->keyBy('id');
 
-            // Bloquear y verificar el stock de cada sucursal.
-            $stocks = [];
+            // 8. Bloquear y verificar el stock de cada sucursal.
 
             foreach ($cantidades as $productoId => $cantidad) {
 
@@ -223,11 +277,9 @@ class VentaController extends Controller
                         'detalles' => "Stock insuficiente para {$producto->nombre}. Disponible: {$stockSucursal->stock}. Solicitado: {$cantidad}.",
                     ]);
                 }
-
-                $stocks[$productoId] = (int) $stockSucursal->stock;
             }
 
-            // 5. Calcular pagos y saldo pendiente.
+            // 9. Calcular pagos y saldo pendiente.
 
             $pagos = $validated['pagos'] ?? [];
 
@@ -273,11 +325,11 @@ class VentaController extends Controller
                 ]);
             }
 
-            // 6. Verificar la apertura de caja de la sucursal.
+            // 10. Verificar la apertura de caja de la sucursal.
 
             $apertura = $this->obtenerAperturaCaja($sucursalId);
 
-            // 7. Generar número correlativo.
+            // 11. Generar número correlativo.
 
             $ultimaVenta = Venta::orderByDesc('id')
                 ->lockForUpdate()
@@ -294,7 +346,7 @@ class VentaController extends Controller
                 STR_PAD_LEFT
             );
 
-            // 8. Registrar la venta con su sucursal.
+            // 12. Registrar la venta confirmada.
 
             $venta = Venta::create([
                 'numero' => $numero,
@@ -304,13 +356,12 @@ class VentaController extends Controller
                 'subtotal' => $subtotal,
                 'descuento_porcentaje' => $descuentoPorcentaje,
                 'descuento' => $descuento,
-                'impuestos' => $impuestos,
                 'total' => $total,
                 'observaciones' => $validated['observaciones'] ?? null,
                 'estado' => 'confirmada',
             ]);
 
-            // 9. Registrar detalles y descontar stock de la sucursal.
+            // 13. Registrar detalles y descontar stock.
 
             foreach ($validated['detalles'] as $detalle) {
 
@@ -337,7 +388,7 @@ class VentaController extends Controller
                     ->decrement('stock', $cantidad);
             }
 
-            // 10. Registrar pagos e ingresos en caja.
+            // 14. Registrar pagos e ingresos en caja.
 
             foreach ($pagosAplicados as $pago) {
 
@@ -363,6 +414,7 @@ class VentaController extends Controller
             ->route('ventas.index')
             ->with('success', 'Venta registrada correctamente.');
     }
+
 
     /**
      * Mostrar una venta de la sucursal activa.

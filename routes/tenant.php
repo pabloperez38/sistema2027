@@ -19,6 +19,7 @@ use App\Http\Controllers\Tenant\DashboardController;
 use App\Http\Middleware\Tenant\EstablecerSucursalActiva;
 use App\Http\Controllers\Tenant\SucursalController;
 use App\Http\Controllers\Tenant\TransferenciaController;
+use App\Http\Controllers\Tenant\ListaPrecioController;
 /*
 |--------------------------------------------------------------------------
 | Tenant Routes
@@ -59,6 +60,18 @@ Route::middleware([
 
     // Productos
     Route::resource('/productos', ProductoController::class)->middleware(['auth', 'verified', 'suscripcion']);
+
+    // Listas de precios
+    Route::resource('/listas-precios', ListaPrecioController::class)
+        ->except(['show'])
+        ->parameters(['listas-precios' => 'listaPrecio'])
+        ->middleware(['auth', 'verified', 'suscripcion']);
+
+    Route::patch('/listas-precios/{listaPrecio}/predeterminada', [
+        ListaPrecioController::class,
+        'establecerPredeterminada'
+    ])->name('listas-precios.predeterminada')
+        ->middleware(['auth', 'verified', 'suscripcion']);
 
     // Proveedores
     Route::resource('/proveedores', ProveedorController::class)->parameters(['proveedores' => 'proveedor'])->middleware(['auth', 'verified', 'suscripcion']);

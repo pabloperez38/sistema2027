@@ -18,6 +18,7 @@ class Plan extends Model
         'intervalo',
         'limite_productos',
         'limite_categorias',
+        'limite_listas_precios',
         'color',
         'soporte_whatsapp',
         'dominio_personalizado',
@@ -32,6 +33,7 @@ class Plan extends Model
             'precio' => 'decimal:2',
             'limite_productos' => 'integer',
             'limite_categorias' => 'integer',
+            'limite_listas_precios' => 'integer',
             'soporte_whatsapp' => 'boolean',
             'dominio_personalizado' => 'boolean',
             'destacado' => 'boolean',
@@ -39,6 +41,7 @@ class Plan extends Model
             'limite_sucursales' => 'integer',
         ];
     }
+
     public function tenants(): HasMany
     {
         return $this->hasMany(Tenant::class, 'plan_id');
@@ -51,5 +54,14 @@ class Plan extends Model
         }
 
         return $cantidadActual < $this->limite_sucursales;
+    }
+
+    public function puedeCrearListasPrecios(int $cantidadActual): bool
+    {
+        if ($this->limite_listas_precios === null) {
+            return true;
+        }
+
+        return $cantidadActual < $this->limite_listas_precios;
     }
 }

@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 class Producto extends Model
 {
@@ -16,10 +17,7 @@ class Producto extends Model
         'codigo',
         'nombre',
         'slug',
-        'precio_compra',
-        'precio_venta',
         'proveedor_id',
-        'stock',
         'estado',
     ];
 
@@ -38,10 +36,19 @@ class Producto extends Model
         return $this->hasMany(CompraDetalle::class);
     }
 
-    public function sucursales()
+    // Stock independiente por sucursal
+    public function sucursales(): BelongsToMany
     {
         return $this->belongsToMany(Sucursal::class, 'sucursal_producto')
             ->withPivot('stock')
+            ->withTimestamps();
+    }
+
+    // Precios del producto en las distintas listas
+    public function listasPrecios(): BelongsToMany
+    {
+        return $this->belongsToMany(ListaPrecio::class, 'lista_precio_producto')
+            ->withPivot('precio')
             ->withTimestamps();
     }
 }

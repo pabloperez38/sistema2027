@@ -1,4 +1,3 @@
-
 @extends('layouts.admin')
 
 @section('title', 'Listado de Categorías')
@@ -9,21 +8,11 @@
             <h5 class="mb-0 fw-bold">
                 <i class="bx bx-category me-2 text-primary"></i> Categorías de la Tienda
             </h5>
-          {{--   @if (! tenant()->puedeCrearCategorias()) 
-                <button type="button" class="btn btn-secondary shadow-sm" onclick="Swal.fire({
-                    icon: 'warning',
-                    title: '¡Límite de Categorías Alcanzado!',
-                    text: 'Has alcanzado el límite máximo de {{ tenant()->plan->limite_categorias }} categorías permitidas en tu plan {{ tenant()->plan->nombre }}. Contacta al administrador para subir de plan.',
-                    confirmButtonText: 'Entendido',
-                    confirmButtonColor: '#696cff'
-                })">
-                    <i class="bx bx-lock-alt me-1"></i> Nueva Categoría
-                </button> 
-           {{--  @else --}}
-                <a href="{{ url('/categorias/create') }}" class="btn btn-primary">
-                    <i class="bx bx-plus-circle me-1"></i> Nueva Categoría
-                </a>
-            {{--   @endif --}}
+
+            <a href="{{ url('/categorias/create') }}" class="btn btn-primary">
+                <i class="bx bx-plus-circle me-1"></i> Nueva Categoría
+            </a>
+
         </div>
         <hr class="m-0" />
 
@@ -33,9 +22,9 @@
                     <tr>
                         <th style="width: 70px;">#</th>
                         <th>Nombre</th>
-                        <th>Slug (URL)</th>                      
-                        <th style="width: 120px;">Estado</th>
-                        <th style="width: 170px;" class="text-center">Acciones</th>
+                        <th>Slug (URL)</th>
+                        <th>Estado</th>
+                        <th class="text-center">Acciones</th>
                     </tr>
                 </thead>
                 <tbody class="table-border-bottom-0">
@@ -48,7 +37,7 @@
                                 </span>
                             </td>
                             <td><code>{{ $categoria->slug }}</code></td>
-                        
+
                             <td>
                                 @if ($categoria->estado)
                                     <span class="badge bg-label-success">
@@ -60,7 +49,7 @@
                                     </span>
                                 @endif
                             </td>
-                            <td class="text-center">                              
+                            <td class="text-center">
 
                                 <a href="{{ url('/categorias/' . $categoria->id . '/edit') }}"
                                     class="btn btn-sm btn-icon btn-outline-warning me-1" title="Editar Categoría">

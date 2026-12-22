@@ -70,7 +70,14 @@
                         </div>
 
                         <ul class="navbar-nav flex-row align-items-center ms-auto">
-
+                            @if (tenant() && Auth::check())
+                                <li class="nav-item me-3">
+                                    <a href="{{ route('ventas.create') }}" class="btn btn-dark btn-sm">
+                                        <i class="bx bx-shopping-bag me-1"></i>
+                                        Vender
+                                    </a>
+                                </li>
+                            @endif
                             @if (tenant() && Auth::check())
                                 @php
                                     $sucursales = \App\Models\Sucursal::where('activa', true)->orderBy('nombre')->get();

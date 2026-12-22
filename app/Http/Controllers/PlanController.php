@@ -31,7 +31,6 @@ class PlanController extends Controller
     /**
      * Guardar un nuevo plan.
      */
-
     public function store(Request $request)
     {
         $validated = $request->validate([
@@ -45,6 +44,10 @@ class PlanController extends Controller
             'limite_categorias' => 'nullable|integer|min:1',
             'limite_sucursales' => 'nullable|integer|min:1',
 
+            'limite_listas_precios' => $request->boolean('unlimited_price_lists')
+                ? 'nullable|integer|min:1'
+                : 'required|integer|min:1',
+
             'color' => 'nullable|in:primary,success,info,warning,danger,dark',
             'soporte_whatsapp' => 'nullable|boolean',
             'dominio_personalizado' => 'nullable|boolean',
@@ -52,6 +55,7 @@ class PlanController extends Controller
             'activo' => 'nullable|boolean',
         ]);
 
+        // Generar slug
         $validated['slug'] = !empty($validated['slug'])
             ? Str::slug($validated['slug'])
             : Str::slug($validated['nombre']);
@@ -67,15 +71,19 @@ class PlanController extends Controller
         // Límites: NULL significa ilimitado
         $validated['limite_productos'] = $request->boolean('unlimited_products')
             ? null
-            : $validated['limite_productos'];
+            : ($validated['limite_productos'] ?? null);
 
         $validated['limite_categorias'] = $request->boolean('unlimited_categories')
             ? null
-            : $validated['limite_categorias'];
+            : ($validated['limite_categorias'] ?? null);
 
         $validated['limite_sucursales'] = $request->boolean('unlimited_branches')
             ? null
-            : $validated['limite_sucursales'];
+            : ($validated['limite_sucursales'] ?? 1);
+
+        $validated['limite_listas_precios'] = $request->boolean('unlimited_price_lists')
+            ? null
+            : $validated['limite_listas_precios'];
 
         // Características adicionales
         $validated['soporte_whatsapp'] = $request->boolean('soporte_whatsapp');
@@ -92,7 +100,6 @@ class PlanController extends Controller
             ->with('success', 'Plan creado correctamente.');
     }
 
-
     /**
      * Mostrar formulario de edición.
      */
@@ -104,7 +111,6 @@ class PlanController extends Controller
     /**
      * Actualizar un plan.
      */
-
     public function update(Request $request, Plan $plan)
     {
         $validated = $request->validate([
@@ -123,6 +129,10 @@ class PlanController extends Controller
                 : 'required|integer|min:1',
 
             'limite_sucursales' => $request->boolean('unlimited_branches')
+                ? 'nullable|integer|min:1'
+                : 'required|integer|min:1',
+
+            'limite_listas_precios' => $request->boolean('unlimited_price_lists')
                 ? 'nullable|integer|min:1'
                 : 'required|integer|min:1',
 
@@ -163,6 +173,10 @@ class PlanController extends Controller
         $validated['limite_sucursales'] = $request->boolean('unlimited_branches')
             ? null
             : $validated['limite_sucursales'];
+
+        $validated['limite_listas_precios'] = $request->boolean('unlimited_price_lists')
+            ? null
+            : $validated['limite_listas_precios'];
 
         // Características adicionales
         $validated['soporte_whatsapp'] = $request->boolean('soporte_whatsapp');

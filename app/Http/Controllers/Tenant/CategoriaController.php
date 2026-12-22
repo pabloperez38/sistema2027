@@ -26,104 +26,120 @@ class CategoriaController extends Controller
      */
     public function create()
     {
+        $plan = tenant()?->plan;
+
+        if (!$plan) {
+            return redirect()
+                ->route('categorias.index')
+                ->with('error', 'No se pudo verificar tu plan. Contactá al administrador.');
+        }
+
+        if (
+            $plan->limite_categorias !== null &&
+            \App\Models\Categoria::count() >= $plan->limite_categorias
+        ) {
+            return redirect()
+                ->route('categorias.index')
+                ->with('error', 'Alcanzaste el límite de categorías de tu plan. Para crear más categorías, necesitás cambiar de plan.');
+        }
         return view('tenant.categorias.create');
     }
 
     /**
      * Store a newly created resource in storage.
      */
-   
-public function store(Request $request)
-{
-    // Verificar el límite de categorías del plan del comercio
-    $tenant = tenant();
-    $plan = $tenant?->plan;
 
-    if (!$plan) {
-        return back()->with('swal', [
-            'icon' => 'error',
-            'title' => 'Plan no disponible',
-            'text' => 'No se pudo verificar el plan de tu comercio. Contactá al administrador.',
-        ]);
-    }
-
-    $validated = $request->validate([
-        'nombre' => 'required|unique:categorias,nombre',
-        'estado' => 'required|boolean',
-    ], [
-        'nombre.required' => 'El campo nombre es obligatorio.',
-        'nombre.unique' => 'El nombre ya está en uso.',
-    ]);
-
-    $validated['slug'] = Str::slug($validated['nombre']);
-
-    $conexionCentral = config('tenancy.database.central_connection');
-
-    $resultado = DB::connection($conexionCentral)->transaction(function () use (
-        $tenant,
-        $validated
-    ) {
-        // Bloquear el tenant si está persistido en la base central.
-        if ($tenant->exists) {
-            $tenantBloqueado = $tenant->newQuery()
-                ->whereKey($tenant->getKey())
-                ->lockForUpdate()
-                ->firstOrFail();
-
-            $plan = $tenantBloqueado->plan;
-        } else {
-            $plan = $tenant->plan;
-        }
+    public function store(Request $request)
+    {
+        // Verificar el límite de categorías del plan del comercio
+        $tenant = tenant();
+        $plan = $tenant?->plan;
 
         if (!$plan) {
-            return [
-                'estado' => 'sin_plan',
-            ];
+            return back()->with('swal', [
+                'icon' => 'error',
+                'title' => 'Plan no disponible',
+                'text' => 'No se pudo verificar el plan de tu comercio. Contactá al administrador.',
+            ]);
         }
 
-        $limiteCategorias = $plan->limite_categorias;
+        $validated = $request->validate([
+            'nombre' => 'required|unique:categorias,nombre',
+            'estado' => 'required|boolean',
+        ], [
+            'nombre.required' => 'El campo nombre es obligatorio.',
+            'nombre.unique' => 'El nombre ya está en uso.',
+        ]);
 
-        if (
-            $limiteCategorias !== null &&
-            Categoria::count() >= $limiteCategorias
+        $validated['slug'] = Str::slug($validated['nombre']);
+
+        $conexionCentral = config('tenancy.database.central_connection');
+
+        $resultado = DB::connection($conexionCentral)->transaction(function () use (
+            $tenant,
+            $validated
         ) {
+            // Bloquear el tenant si está persistido en la base central.
+            if ($tenant->exists) {
+                $tenantBloqueado = $tenant->newQuery()
+                    ->whereKey($tenant->getKey())
+                    ->lockForUpdate()
+                    ->firstOrFail();
+
+                $plan = $tenantBloqueado->plan;
+            } else {
+                $plan = $tenant->plan;
+            }
+
+            if (!$plan) {
+                return [
+                    'estado' => 'sin_plan',
+                ];
+            }
+
+            $limiteCategorias = $plan->limite_categorias;
+
+            if (
+                $limiteCategorias !== null &&
+                Categoria::count() >= $limiteCategorias
+            ) {
+                return [
+                    'estado' => 'limite',
+                    'limite' => $limiteCategorias,
+                ];
+            }
+
+            Categoria::create($validated);
+
             return [
-                'estado' => 'limite',
-                'limite' => $limiteCategorias,
+                'estado' => 'creado',
             ];
+        });
+
+        if ($resultado['estado'] === 'sin_plan') {
+            return back()->with('swal', [
+                'icon' => 'error',
+                'title' => 'Plan no disponible',
+                'text' => 'No se pudo verificar el plan de tu comercio. Contactá al administrador.',
+            ]);
         }
 
-        Categoria::create($validated);
+        if ($resultado['estado'] === 'limite') {
+            $limiteCategorias = $resultado['limite'];
 
-        return [
-            'estado' => 'creado',
-        ];
-    });
+            return back()->with('swal', [
+                'icon' => 'warning',
+                'title' => 'Límite alcanzado',
+                'text' => "Tu plan permite hasta {$limiteCategorias} categorías. Para agregar más, necesitás cambiar de plan.",
+            ]);
+        }
 
-    if ($resultado['estado'] === 'sin_plan') {
-        return back()->with('swal', [
-            'icon' => 'error',
-            'title' => 'Plan no disponible',
-            'text' => 'No se pudo verificar el plan de tu comercio. Contactá al administrador.',
+        return redirect()->route('categorias.index')->with('swal', [
+            'icon' => 'success',
+            'title' => 'Éxito',
+            'text' => "La categoría '{ $request->nombre }' se creó exitosamente.",
         ]);
     }
-
-    if ($resultado['estado'] === 'limite') {
-        $limiteCategorias = $resultado['limite'];
-
-        return back()->with('swal', [
-            'icon' => 'warning',
-            'title' => 'Límite alcanzado',
-            'text' => "Tu plan permite hasta {$limiteCategorias} categorías. Para agregar más, necesitás cambiar de plan.",
-        ]);
-    }
-
-    return redirect()->route('categorias.index')->with('swal', [
-        'icon' => 'success',
-        'title' => 'Éxito',
-        'text' => "La categoría '{ $request->nombre }' se creó exitosamente.",
-    ]);
-}
 
 
     /**

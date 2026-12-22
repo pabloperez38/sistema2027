@@ -1,291 +1,310 @@
-@extends('layouts.admin')
+ @extends('layouts.admin')
 
-@section('title', 'Crear Nuevo Plan')
+ @section('title', 'Crear Nuevo Plan')
 
-@section('content')
-    <div class="row">
-        <div class="col-xl-12 col-lg-12 mx-auto">
-            <div class="card mb-4 shadow-sm">
-                <div class="card-header d-flex justify-content-between align-items-center">
-                    <h5 class="mb-0 fw-bold"><i class="bx bx-package text-primary me-1"></i> Crear Nuevo Plan SaaS</h5>
-                    <a href="{{ route('admin.planes.index') }}" class="btn btn-sm btn-outline-secondary">
-                        <i class="bx bx-arrow-back me-1"></i> Volver a Planes
-                    </a>
-                </div>
+ @section('content')
+     <div class="row">
+         <div class="col-xl-12 col-lg-12 mx-auto">
+             <div class="card mb-4 shadow-sm">
+                 <div class="card-header d-flex justify-content-between align-items-center">
+                     <h5 class="mb-0 fw-bold"><i class="bx bx-package text-primary me-1"></i> Crear Nuevo Plan SaaS</h5>
+                     <a href="{{ route('admin.planes.index') }}" class="btn btn-sm btn-outline-secondary">
+                         <i class="bx bx-arrow-back me-1"></i> Volver a Planes
+                     </a>
+                 </div>
 
-                <div class="card-body">
-                    <form action="{{ route('admin.planes.store') }}" method="POST">
-                        @csrf
+                 <div class="card-body">
+                     <form action="{{ route('admin.planes.store') }}" method="POST">
+                         @csrf
 
-                        <!-- Sección 1: Datos Básicos -->
-                        <h6 class="fw-bold text-primary mb-3"><i class="bx bx-info-circle me-1"></i> Información General
-                        </h6>
+                         <!-- Sección 1: Datos Básicos -->
+                         <h6 class="fw-bold text-primary mb-3">
+                             <i class="bx bx-info-circle me-1"></i> Información General
+                         </h6>
 
-                        <div class="row">
-                            <div class="col-md-6 mb-3">
-                                <label class="form-label" for="nombre">Nombre del Plan <span
-                                        class="text-danger">*</span></label>
-                                <input type="text" class="form-control @error('nombre') is-invalid @enderror"
-                                    id="nombre" name="nombre" value="{{ old('nombre') }}"
-                                    placeholder="Ej: Básico, Pro, Empresarial" required autofocus />
-                                @error('nombre')
-                                    <div class="invalid-feedback">{{ $message }}</div>
-                                @enderror
-                            </div>
+                         <div class="row">
+                             <div class="col-md-6 mb-3">
+                                 <label class="form-label" for="nombre">Nombre del Plan <span
+                                         class="text-danger">*</span></label>
+                                 <input type="text" class="form-control @error('nombre') is-invalid @enderror"
+                                     id="nombre" name="nombre" value="{{ old('nombre') }}"
+                                     placeholder="Ej: Básico, Pro, Empresarial" required autofocus />
+                                 @error('nombre')
+                                     <div class="invalid-feedback">{{ $message }}</div>
+                                 @enderror
+                             </div>
 
-                            <div class="col-md-6 mb-3">
-                                <label class="form-label" for="slug">Slug / Identificador (Opcional)</label>
-                                <input type="text" class="form-control @error('slug') is-invalid @enderror"
-                                    id="slug" name="slug" value="{{ old('slug') }}"
-                                    placeholder="ej: plan-basico (auto-generado)" />
-                                @error('slug')
-                                    <div class="invalid-feedback">{{ $message }}</div>
-                                @enderror
-                            </div>
+                             <div class="col-md-6 mb-3">
+                                 <label class="form-label" for="slug">Slug / Identificador (Opcional)</label>
+                                 <input type="text" class="form-control @error('slug') is-invalid @enderror"
+                                     id="slug" name="slug" value="{{ old('slug') }}"
+                                     placeholder="ej: plan-basico (auto-generado)" />
+                                 @error('slug')
+                                     <div class="invalid-feedback">{{ $message }}</div>
+                                 @enderror
+                             </div>
 
-                            <div class="col-12 mb-3">
-                                <label class="form-label" for="descripcion">Descripción Breve</label>
-                                <textarea class="form-control @error('descripcion') is-invalid @enderror" id="descripcion" name="descripcion"
-                                    rows="2" placeholder="Describe a quién va dirigido este paquete...">{{ old('descripcion') }}</textarea>
-                                @error('descripcion')
-                                    <div class="invalid-feedback">{{ $message }}</div>
-                                @enderror
-                            </div>
-                        </div>
+                             <div class="col-12 mb-3">
+                                 <label class="form-label" for="descripcion">Descripción Breve</label>
+                                 <textarea class="form-control @error('descripcion') is-invalid @enderror" id="descripcion" name="descripcion"
+                                     rows="2" placeholder="Describe a quién va dirigido este paquete...">{{ old('descripcion') }}</textarea>
+                                 @error('descripcion')
+                                     <div class="invalid-feedback">{{ $message }}</div>
+                                 @enderror
+                             </div>
+                         </div>
 
-                        <!-- Sección 2: Precios y Facturación -->
-                        <hr class="my-3" />
-                        <h6 class="fw-bold text-primary mb-3"><i class="bx bx-dollar-circle me-1"></i> Precios y Ciclo de
-                            Facturación</h6>
+                         <!-- Sección 2: Precios y Facturación -->
+                         <hr class="my-3" />
+                         <h6 class="fw-bold text-primary mb-3">
+                             <i class="bx bx-dollar-circle me-1"></i> Precios y Ciclo de Facturación
+                         </h6>
 
-                        <div class="row">
-                            <div class="col-md-6 mb-3">
-                                <label class="form-label" for="precio">Precio <span class="text-danger">*</span></label>
-                                <div class="input-group">
-                                    <span class="input-group-text">$</span>
-                                    <input type="number" step="0.01" min="0"
-                                        class="form-control @error('precio') is-invalid @enderror" id="precio"
-                                        name="precio" value="{{ old('precio', '0.00') }}" required />
-                                </div>
-                                <small class="text-muted">Ingresa 0.00 si es un plan gratuito o prueba.</small>
-                                @error('precio')
-                                    <div class="invalid-feedback d-block">{{ $message }}</div>
-                                @enderror
-                            </div>
+                         <div class="row">
+                             <div class="col-md-6 mb-3">
+                                 <label class="form-label" for="precio">Precio <span class="text-danger">*</span></label>
+                                 <div class="input-group">
+                                     <span class="input-group-text">$</span>
+                                     <input type="number" step="0.01" min="0"
+                                         class="form-control @error('precio') is-invalid @enderror" id="precio"
+                                         name="precio" value="{{ old('precio', '0.00') }}" required />
+                                 </div>
+                                 <small class="text-muted">Ingresa 0.00 si es un plan gratuito o prueba.</small>
+                                 @error('precio')
+                                     <div class="invalid-feedback d-block">{{ $message }}</div>
+                                 @enderror
+                             </div>
 
-                            <div class="col-md-6 mb-3">
-                                <label class="form-label" for="intervalo">Intervalo de Cobro <span
-                                        class="text-danger">*</span></label>
-                                <select class="form-select @error('intervalo') is-invalid @enderror" id="intervalo"
-                                    name="intervalo" required>
-                                    <option value="mensual" {{ old('intervalo') === 'mensual' ? 'selected' : '' }}>Mensual
-                                    </option>
-                                    <option value="anual" {{ old('intervalo') === 'anual' ? 'selected' : '' }}>Anual
-                                    </option>
-                                </select>
-                                @error('intervalo')
-                                    <div class="invalid-feedback">{{ $message }}</div>
-                                @enderror
-                            </div>
-                        </div>
+                             <div class="col-md-6 mb-3">
+                                 <label class="form-label" for="intervalo">Intervalo de Cobro <span
+                                         class="text-danger">*</span></label>
+                                 <select class="form-select @error('intervalo') is-invalid @enderror" id="intervalo"
+                                     name="intervalo" required>
+                                     <option value="mensual" {{ old('intervalo') === 'mensual' ? 'selected' : '' }}>Mensual
+                                     </option>
+                                     <option value="anual" {{ old('intervalo') === 'anual' ? 'selected' : '' }}>Anual
+                                     </option>
+                                 </select>
+                                 @error('intervalo')
+                                     <div class="invalid-feedback">{{ $message }}</div>
+                                 @enderror
+                             </div>
+                         </div>
 
-                        <!-- Sección 3: Límites de Recursos -->
-                        <hr class="my-3" />
-                        <h6 class="fw-bold text-primary mb-3"><i class="bx bx-slider-alt me-1"></i> Límites de Recursos para
-                            la Tienda</h6>
+                         <!-- Sección 3: Límites de Recursos -->
+                         <hr class="my-3" />
+                         <h6 class="fw-bold text-primary mb-3">
+                             <i class="bx bx-slider-alt me-1"></i> Límites de Recursos para la Tienda
+                         </h6>
 
-                        <div class="row">
-                            <!-- Límite Productos -->
-                            <div class="col-md-6 mb-3">
-                                <label class="form-label" for="limite_productos">Límite Máximo de Productos</label>
-                                <div class="input-group">
-                                    <span class="input-group-text"><i class="bx bx-package"></i></span>
-                                    <input type="number" min="1"
-                                        class="form-control @error('limite_productos') is-invalid @enderror"
-                                        id="limite_productos" name="limite_productos"
-                                        value="{{ old('limite_productos', 10) }}" />
-                                </div>
-                                <div class="form-check mt-1">
-                                    <input class="form-check-input" type="checkbox" id="unlimited_products"
-                                        name="unlimited_products" />
-                                    <label class="form-check-label small text-muted" for="unlimited_products">
-                                        Productos Ilimitados (Sin límite)
-                                    </label>
-                                </div>
-                                @error('limite_productos')
-                                    <div class="invalid-feedback d-block">{{ $message }}</div>
-                                @enderror
-                            </div>
+                         <div class="row">
 
-                            <!-- Límite Categorías -->
-                            <div class="col-md-6 mb-3">
-                                <label class="form-label" for="limite_categorias">Límite Máximo de Categorías</label>
-                                <div class="input-group">
-                                    <span class="input-group-text"><i class="bx bx-category"></i></span>
-                                    <input type="number" min="1"
-                                        class="form-control @error('limite_categorias') is-invalid @enderror"
-                                        id="limite_categorias" name="limite_categorias"
-                                        value="{{ old('limite_categorias', 3) }}" />
-                                </div>
-                                <div class="form-check mt-1">
-                                    <input class="form-check-input" type="checkbox" id="unlimited_categories"
-                                        name="unlimited_categories" />
-                                    <label class="form-check-label small text-muted" for="unlimited_categories">
-                                        Categorías Ilimitadas (Sin límite)
-                                    </label>
-                                </div>
-                                @error('limite_categorias')
-                                    <div class="invalid-feedback d-block">{{ $message }}</div>
-                                @enderror
-                            </div>
+                             <!-- Límite Productos -->
+                             <div class="col-md-6 mb-3">
+                                 <label class="form-label" for="limite_productos">Límite Máximo de Productos</label>
+                                 <div class="input-group">
+                                     <span class="input-group-text"><i class="bx bx-package"></i></span>
+                                     <input type="number" min="1"
+                                         class="form-control @error('limite_productos') is-invalid @enderror"
+                                         id="limite_productos" name="limite_productos"
+                                         value="{{ old('limite_productos', 10) }}" />
+                                 </div>
+                                 <div class="form-check mt-1">
+                                     <input class="form-check-input" type="checkbox" id="unlimited_products"
+                                         name="unlimited_products" value="1"
+                                         {{ old('unlimited_products') ? 'checked' : '' }} />
+                                     <label class="form-check-label small text-muted" for="unlimited_products">
+                                         Productos Ilimitados (Sin límite)
+                                     </label>
+                                 </div>
+                                 @error('limite_productos')
+                                     <div class="invalid-feedback d-block">{{ $message }}</div>
+                                 @enderror
+                             </div>
 
+                             <!-- Límite Categorías -->
+                             <div class="col-md-6 mb-3">
+                                 <label class="form-label" for="limite_categorias">Límite Máximo de Categorías</label>
+                                 <div class="input-group">
+                                     <span class="input-group-text"><i class="bx bx-category"></i></span>
+                                     <input type="number" min="1"
+                                         class="form-control @error('limite_categorias') is-invalid @enderror"
+                                         id="limite_categorias" name="limite_categorias"
+                                         value="{{ old('limite_categorias', 3) }}" />
+                                 </div>
+                                 <div class="form-check mt-1">
+                                     <input class="form-check-input" type="checkbox" id="unlimited_categories"
+                                         name="unlimited_categories" value="1"
+                                         {{ old('unlimited_categories') ? 'checked' : '' }} />
+                                     <label class="form-check-label small text-muted" for="unlimited_categories">
+                                         Categorías Ilimitadas (Sin límite)
+                                     </label>
+                                 </div>
+                                 @error('limite_categorias')
+                                     <div class="invalid-feedback d-block">{{ $message }}</div>
+                                 @enderror
+                             </div>
 
-                            <!-- Límite Sucursales -->
-                            <div class="col-md-6 mb-3">
-                                <label class="form-label" for="limite_sucursales">
-                                    Límite Máximo de Sucursales
-                                </label>
+                             <!-- Límite Sucursales -->
+                             <div class="col-md-6 mb-3">
+                                 <label class="form-label" for="limite_sucursales">Límite Máximo de Sucursales</label>
+                                 <div class="input-group">
+                                     <span class="input-group-text"><i class="bx bx-store"></i></span>
+                                     <input type="number" min="1"
+                                         class="form-control @error('limite_sucursales') is-invalid @enderror"
+                                         id="limite_sucursales" name="limite_sucursales"
+                                         value="{{ old('limite_sucursales', 1) }}" />
+                                 </div>
+                                 <div class="form-check mt-1">
+                                     <input class="form-check-input" type="checkbox" id="unlimited_branches"
+                                         name="unlimited_branches" value="1"
+                                         {{ old('unlimited_branches') ? 'checked' : '' }} />
+                                     <label class="form-check-label small text-muted" for="unlimited_branches">
+                                         Sucursales Ilimitadas (Sin límite)
+                                     </label>
+                                 </div>
+                                 @error('limite_sucursales')
+                                     <div class="invalid-feedback d-block">{{ $message }}</div>
+                                 @enderror
+                             </div>
 
-                                <div class="input-group">
-                                    <span class="input-group-text">
-                                        <i class="bx bx-store"></i>
-                                    </span>
+                             <!-- Límite Listas de Precios -->
+                             <div class="col-md-6 mb-3">
+                                 <label class="form-label" for="limite_listas_precios">
+                                     Límite Máximo de Listas de Precios
+                                 </label>
+                                 <div class="input-group">
+                                     <span class="input-group-text"><i class="bx bx-list-ul"></i></span>
+                                     <input type="number" min="1"
+                                         class="form-control @error('limite_listas_precios') is-invalid @enderror"
+                                         id="limite_listas_precios" name="limite_listas_precios"
+                                         value="{{ old('limite_listas_precios', 1) }}" />
+                                 </div>
+                                 <div class="form-check mt-1">
+                                     <input class="form-check-input" type="checkbox" id="unlimited_price_lists"
+                                         name="unlimited_price_lists" value="1"
+                                         {{ old('unlimited_price_lists') ? 'checked' : '' }} />
+                                     <label class="form-check-label small text-muted" for="unlimited_price_lists">
+                                         Listas de Precios Ilimitadas (Sin límite)
+                                     </label>
+                                 </div>
+                                 @error('limite_listas_precios')
+                                     <div class="invalid-feedback d-block">{{ $message }}</div>
+                                 @enderror
+                             </div>
 
-                                    <input type="number" min="1"
-                                        class="form-control @error('limite_sucursales') is-invalid @enderror"
-                                        id="limite_sucursales" name="limite_sucursales"
-                                        value="{{ old('limite_sucursales', 1) }}" />
-                                </div>
+                         </div>
 
-                                <div class="form-check mt-1">
-                                    <input class="form-check-input" type="checkbox" id="unlimited_branches"
-                                        name="unlimited_branches" value="1"
-                                        {{ old('unlimited_branches') ? 'checked' : '' }} />
+                         <!-- Sección 4: Características y Opciones -->
+                         <hr class="my-3" />
+                         <h6 class="fw-bold text-primary mb-3">
+                             <i class="bx bx-check-shield me-1"></i> Características Adicionales y Visualización
+                         </h6>
 
-                                    <label class="form-check-label small text-muted" for="unlimited_branches">
-                                        Sucursales Ilimitadas (Sin límite)
-                                    </label>
-                                </div>
+                         <div class="row mb-3">
+                             <div class="col-md-6 mb-3">
+                                 <label class="form-label" for="color">Color de Identificación / Badge</label>
+                                 <select class="form-select @error('color') is-invalid @enderror" id="color"
+                                     name="color">
+                                     <option value="primary" {{ old('color') == 'primary' ? 'selected' : '' }}>Azul
+                                         (Primary)</option>
+                                     <option value="success" {{ old('color') == 'success' ? 'selected' : '' }}>Verde
+                                         (Success)</option>
+                                     <option value="info" {{ old('color') == 'info' ? 'selected' : '' }}>Celeste (Info)
+                                     </option>
+                                     <option value="warning" {{ old('color') == 'warning' ? 'selected' : '' }}>Amarillo /
+                                         Naranja (Warning)</option>
+                                     <option value="danger" {{ old('color') == 'danger' ? 'selected' : '' }}>Rojo (Danger)
+                                     </option>
+                                     <option value="dark" {{ old('color') == 'dark' ? 'selected' : '' }}>Oscuro (Dark)
+                                     </option>
+                                 </select>
+                                 @error('color')
+                                     <div class="invalid-feedback">{{ $message }}</div>
+                                 @enderror
+                             </div>
 
-                                @error('limite_sucursales')
-                                    <div class="invalid-feedback d-block">{{ $message }}</div>
-                                @enderror
-                            </div>
+                             <div class="col-md-6">
+                                 <div class="form-check form-switch mb-3">
+                                     <input class="form-check-input" type="checkbox" id="soporte_whatsapp"
+                                         name="soporte_whatsapp" value="1"
+                                         {{ old('soporte_whatsapp') ? 'checked' : '' }} />
+                                     <label class="form-check-label fw-semibold" for="soporte_whatsapp">
+                                         <i class="bx bxl-whatsapp text-success me-1"></i> Incluye Soporte por WhatsApp
+                                     </label>
+                                 </div>
 
-                        </div>
+                                 <div class="form-check form-switch mb-3">
+                                     <input class="form-check-input" type="checkbox" id="destacado" name="destacado"
+                                         value="1" {{ old('destacado') ? 'checked' : '' }} />
+                                     <label class="form-check-label fw-semibold" for="destacado">
+                                         <i class="bx bx-star text-warning me-1"></i> Marcar como Plan Destacado / Popular
+                                     </label>
+                                 </div>
 
-                        <!-- Sección 4: Características y Opciones -->
-                        <hr class="my-3" />
-                        <h6 class="fw-bold text-primary mb-3"><i class="bx bx-check-shield me-1"></i> Características
-                            Adicionales y Visualización</h6>
+                                 <div class="form-check form-switch mb-3">
+                                     <input class="form-check-input" type="checkbox" id="activo" name="activo"
+                                         value="1" {{ old('activo', '1') ? 'checked' : '' }} />
+                                     <label class="form-check-label fw-semibold" for="activo">
+                                         <i class="bx bx-check-circle text-success me-1"></i> Plan Activo y Disponible
+                                     </label>
+                                 </div>
+                             </div>
+                         </div>
 
-                        <div class="row mb-3">
-                            <div class="col-md-6 mb-3">
-                                <label class="form-label" for="color">Color de Identificación / Badge</label>
-                                <select class="form-select @error('color') is-invalid @enderror" id="color"
-                                    name="color">
-                                    <option value="primary" {{ old('color') == 'primary' ? 'selected' : '' }}>Azul
-                                        (Primary)</option>
-                                    <option value="success" {{ old('color') == 'success' ? 'selected' : '' }}>Verde
-                                        (Success)</option>
-                                    <option value="info" {{ old('color') == 'info' ? 'selected' : '' }}>Celeste (Info)
-                                    </option>
-                                    <option value="warning" {{ old('color') == 'warning' ? 'selected' : '' }}>Amarillo /
-                                        Naranja (Warning)</option>
-                                    <option value="danger" {{ old('color') == 'danger' ? 'selected' : '' }}>Rojo (Danger)
-                                    </option>
-                                    <option value="dark" {{ old('color') == 'dark' ? 'selected' : '' }}>Oscuro (Dark)
-                                    </option>
-                                </select>
-                            </div>
+                         <!-- Botones de Acción -->
+                         <div class="d-flex justify-content-end gap-2 pt-3 border-top">
+                             <a href="{{ route('admin.planes.index') }}" class="btn btn-label-secondary">
+                                 Cancelar
+                             </a>
+                             <button type="submit" class="btn btn-primary px-4">
+                                 <i class="bx bx-save me-1"></i> Guardar Plan
+                             </button>
+                         </div>
+                     </form>
+                 </div>
+             </div>
+         </div>
+     </div>
+ @endsection
 
-                            <div class="col-md-6">
-                                <div class="form-check form-switch mb-3">
-                                    <input class="form-check-input" type="checkbox" id="soporte_whatsapp"
-                                        name="soporte_whatsapp" value="1"
-                                        {{ old('soporte_whatsapp') ? 'checked' : '' }} />
-                                    <label class="form-check-label fw-semibold" for="soporte_whatsapp">
-                                        <i class="bx bxl-whatsapp text-success me-1"></i> Incluye Soporte por WhatsApp
-                                    </label>
-                                </div>
+ @push('scripts')
+     <script>
+         document.addEventListener('DOMContentLoaded', function() {
 
-                                <div class="form-check form-switch mb-3">
-                                    <input class="form-check-input" type="checkbox" id="destacado" name="destacado"
-                                        value="1" {{ old('destacado') ? 'checked' : '' }} />
-                                    <label class="form-check-label fw-semibold" for="destacado">
-                                        <i class="bx bx-star text-warning me-1"></i> Marcar como Plan Destacado / Popular
-                                    </label>
-                                </div>
+             const configurarLimite = (checkboxId, inputId, valorPredeterminado) => {
+                 const checkbox = document.getElementById(checkboxId);
+                 const input = document.getElementById(inputId);
 
-                                <div class="form-check form-switch mb-3">
-                                    <input class="form-check-input" type="checkbox" id="activo" name="activo"
-                                        value="1" {{ old('activo', '1') ? 'checked' : '' }} />
-                                    <label class="form-check-label fw-semibold" for="activo">
-                                        <i class="bx bx-check-circle text-success me-1"></i> Plan Activo y Disponible
-                                    </label>
-                                </div>
-                            </div>
-                        </div>
+                 if (!checkbox || !input) {
+                     return;
+                 }
 
-                        <!-- Botones de Acción -->
-                        <div class="d-flex justify-content-end gap-2 pt-3 border-top">
-                            <a href="{{ route('admin.planes.index') }}" class="btn btn-label-secondary">
-                                Cancelar
-                            </a>
-                            <button type="submit" class="btn btn-primary px-4">
-                                <i class="bx bx-save me-1"></i> Guardar Plan
-                            </button>
-                        </div>
-                    </form>
-                </div>
-            </div>
-        </div>
-    </div>
-@endsection
+                 function actualizarEstado() {
+                     if (checkbox.checked) {
+                         input.value = '';
+                         input.disabled = true;
+                         input.placeholder = 'Ilimitado';
+                     } else {
+                         input.disabled = false;
 
-@push('scripts')
-    <script>
-        const chkProducts = document.getElementById('unlimited_products');
-        const inputProducts = document.getElementById('limite_productos');
-        const chkCategories = document.getElementById('unlimited_categories');
-        const inputCategories = document.getElementById('limite_categorias');
-        const chkBranches = document.getElementById('unlimited_branches');
-        const inputBranches = document.getElementById('limite_sucursales');
+                         if (input.value === '') {
+                             input.value = valorPredeterminado;
+                         }
 
-        chkProducts.addEventListener('change', function() {
-            if (this.checked) {
-                inputProducts.value = '';
-                inputProducts.disabled = true;
-                inputProducts.placeholder = 'Ilimitado';
-            } else {
-                inputProducts.disabled = false;
-                inputProducts.value = '10';
-                inputProducts.placeholder = '';
-            }
-        });
+                         input.placeholder = '';
+                     }
+                 }
 
-        chkCategories.addEventListener('change', function() {
-            if (this.checked) {
-                inputCategories.value = '';
-                inputCategories.disabled = true;
-                inputCategories.placeholder = 'Ilimitado';
-            } else {
-                inputCategories.disabled = false;
-                inputCategories.value = '3';
-                inputCategories.placeholder = '';
-            }
-        });
+                 checkbox.addEventListener('change', actualizarEstado);
+                 actualizarEstado();
+             };
 
-        chkBranches.addEventListener('change', function() {
-            if (this.checked) {
-                inputBranches.value = '';
-                inputBranches.disabled = true;
-                inputBranches.placeholder = 'Ilimitado';
-            } else {
-                inputBranches.disabled = false;
-                inputBranches.value = '1';
-                inputBranches.placeholder = '';
-            }
-        });
-    </script>
-@endpush
+             configurarLimite('unlimited_products', 'limite_productos', 10);
+             configurarLimite('unlimited_categories', 'limite_categorias', 3);
+             configurarLimite('unlimited_branches', 'limite_sucursales', 1);
+             configurarLimite('unlimited_price_lists', 'limite_listas_precios', 1);
+
+         });
+     </script>
+ @endpush

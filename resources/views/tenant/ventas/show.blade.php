@@ -158,14 +158,7 @@
                         <span class="text-danger">
                             - ${{ number_format($venta->descuento, 2, ',', '.') }}
                         </span>
-                    </div>
-
-                    <div class="d-flex justify-content-between mb-2">
-                        <span class="text-muted">Impuestos:</span>
-                        <strong>
-                            ${{ number_format($venta->impuestos, 2, ',', '.') }}
-                        </strong>
-                    </div>
+                    </div>                  
 
                     <hr>
 

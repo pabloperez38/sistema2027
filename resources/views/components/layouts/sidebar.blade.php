@@ -88,7 +88,7 @@
             </li>
 
             <li
-                class="menu-item {{ request()->is('categorias*') || request()->is('productos*') || request()->is('actualizacion-precios*') ? 'active open' : '' }}">
+                class="menu-item {{ request()->is('categorias*') || request()->is('productos*') || request()->is('actualizacion-precios*') || request()->is('listas-precios*') ? 'active open' : '' }}">
                 <a href="javascript:void(0);" class="menu-link menu-toggle">
                     <i class="menu-icon tf-icons bx bx-package"></i>
                     <div>Productos</div>
@@ -110,9 +110,16 @@
                         </a>
                     </li>
 
+                    <li class="menu-item {{ request()->is('listas-precios*') ? 'active' : '' }}">
+                        <a href="{{ route('listas-precios.index') }}" class="menu-link">
+                            <i class="menu-icon tf-icons bx bx-purchase-tag"></i>
+                            <div>Listas de precios</div>
+                        </a>
+                    </li>
+
                     <li class="menu-item {{ request()->is('actualizacion-precios*') ? 'active' : '' }}">
                         <a href="{{ url('/actualizacion-precios') }}" class="menu-link">
-                            <i class="menu-icon tf-icons bx bx-purchase-tag"></i>
+                            <i class="menu-icon tf-icons bx bx-trending-up"></i>
                             <div>Actualizar precios</div>
                         </a>
                     </li>

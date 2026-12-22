@@ -8,8 +8,8 @@
             <div class="card mb-4 shadow-sm">
                 <div class="card-header d-flex justify-content-between align-items-center">
                     <h5 class="mb-0 fw-bold">
-                        <i class="bx bx-edit text-warning me-1"></i> Editar Plan: <span
-                            class="text-primary">{{ $plan->nombre }}</span>
+                        <i class="bx bx-edit text-warning me-1"></i> Editar Plan:
+                        <span class="text-primary">{{ $plan->nombre }}</span>
                     </h5>
                     <a href="{{ route('admin.planes.index') }}" class="btn btn-sm btn-outline-secondary">
                         <i class="bx bx-arrow-back me-1"></i> Volver a Planes
@@ -22,13 +22,15 @@
                         @method('PUT')
 
                         <!-- Sección 1: Datos Básicos -->
-                        <h6 class="fw-bold text-primary mb-3"><i class="bx bx-info-circle me-1"></i> Información General
+                        <h6 class="fw-bold text-primary mb-3">
+                            <i class="bx bx-info-circle me-1"></i> Información General
                         </h6>
 
                         <div class="row">
                             <div class="col-md-6 mb-3">
-                                <label class="form-label" for="nombre">Nombre del Plan <span
-                                        class="text-danger">*</span></label>
+                                <label class="form-label" for="nombre">
+                                    Nombre del Plan <span class="text-danger">*</span>
+                                </label>
                                 <input type="text" class="form-control @error('nombre') is-invalid @enderror"
                                     id="nombre" name="nombre" value="{{ old('nombre', $plan->nombre) }}"
                                     placeholder="Ej: Básico, Pro, Empresarial" required autofocus />
@@ -59,12 +61,15 @@
 
                         <!-- Sección 2: Precios y Facturación -->
                         <hr class="my-3" />
-                        <h6 class="fw-bold text-primary mb-3"><i class="bx bx-dollar-circle me-1"></i> Precios y Ciclo de
-                            Facturación</h6>
+                        <h6 class="fw-bold text-primary mb-3">
+                            <i class="bx bx-dollar-circle me-1"></i> Precios y Ciclo de Facturación
+                        </h6>
 
                         <div class="row">
                             <div class="col-md-6 mb-3">
-                                <label class="form-label" for="precio">Precio <span class="text-danger">*</span></label>
+                                <label class="form-label" for="precio">
+                                    Precio <span class="text-danger">*</span>
+                                </label>
                                 <div class="input-group">
                                     <span class="input-group-text">$</span>
                                     <input type="number" step="0.01" min="0" inputmode="decimal"
@@ -78,15 +83,18 @@
                             </div>
 
                             <div class="col-md-6 mb-3">
-                                <label class="form-label" for="intervalo">Intervalo de Cobro <span
-                                        class="text-danger">*</span></label>
+                                <label class="form-label" for="intervalo">
+                                    Intervalo de Cobro <span class="text-danger">*</span>
+                                </label>
                                 <select class="form-select @error('intervalo') is-invalid @enderror" id="intervalo"
                                     name="intervalo" required>
                                     <option value="mensual"
-                                        {{ old('intervalo', $plan->intervalo) === 'mensual' ? 'selected' : '' }}>Mensual
+                                        {{ old('intervalo', $plan->intervalo) === 'mensual' ? 'selected' : '' }}>
+                                        Mensual
                                     </option>
                                     <option value="anual"
-                                        {{ old('intervalo', $plan->intervalo) === 'anual' ? 'selected' : '' }}>Anual
+                                        {{ old('intervalo', $plan->intervalo) === 'anual' ? 'selected' : '' }}>
+                                        Anual
                                     </option>
                                 </select>
                                 @error('intervalo')
@@ -97,13 +105,17 @@
 
                         <!-- Sección 3: Límites de Recursos -->
                         <hr class="my-3" />
-                        <h6 class="fw-bold text-primary mb-3"><i class="bx bx-slider-alt me-1"></i> Límites de Recursos para
-                            la Tienda</h6>
+                        <h6 class="fw-bold text-primary mb-3">
+                            <i class="bx bx-slider-alt me-1"></i> Límites de Recursos para la Tienda
+                        </h6>
 
                         <div class="row">
+
                             <!-- Límite Productos -->
                             <div class="col-md-6 mb-3">
-                                <label class="form-label" for="limite_productos">Límite Máximo de Productos</label>
+                                <label class="form-label" for="limite_productos">
+                                    Límite Máximo de Productos
+                                </label>
                                 <div class="input-group">
                                     <span class="input-group-text"><i class="bx bx-package"></i></span>
                                     <input type="number" min="1"
@@ -114,7 +126,6 @@
                                 </div>
                                 <div class="form-check mt-1">
                                     <input type="hidden" name="unlimited_products" value="0">
-
                                     <input class="form-check-input" type="checkbox" id="unlimited_products"
                                         name="unlimited_products" value="1"
                                         {{ old('unlimited_products', is_null($plan->limite_productos)) ? 'checked' : '' }} />
@@ -129,7 +140,9 @@
 
                             <!-- Límite Categorías -->
                             <div class="col-md-6 mb-3">
-                                <label class="form-label" for="limite_categorias">Límite Máximo de Categorías</label>
+                                <label class="form-label" for="limite_categorias">
+                                    Límite Máximo de Categorías
+                                </label>
                                 <div class="input-group">
                                     <span class="input-group-text"><i class="bx bx-category"></i></span>
                                     <input type="number" min="1"
@@ -140,7 +153,6 @@
                                 </div>
                                 <div class="form-check mt-1">
                                     <input type="hidden" name="unlimited_categories" value="0">
-
                                     <input class="form-check-input" type="checkbox" id="unlimited_categories"
                                         name="unlimited_categories" value="1"
                                         {{ old('unlimited_categories', is_null($plan->limite_categorias)) ? 'checked' : '' }} />
@@ -153,38 +165,56 @@
                                 @enderror
                             </div>
 
-
                             <!-- Límite Sucursales -->
                             <div class="col-md-6 mb-3">
                                 <label class="form-label" for="limite_sucursales">
                                     Límite Máximo de Sucursales
                                 </label>
-
                                 <div class="input-group">
-                                    <span class="input-group-text">
-                                        <i class="bx bx-store"></i>
-                                    </span>
-
+                                    <span class="input-group-text"><i class="bx bx-store"></i></span>
                                     <input type="number" min="1"
                                         class="form-control @error('limite_sucursales') is-invalid @enderror"
                                         id="limite_sucursales" name="limite_sucursales"
                                         value="{{ old('limite_sucursales', $plan->limite_sucursales) }}"
                                         {{ is_null($plan->limite_sucursales) ? 'disabled placeholder=Ilimitado' : '' }} />
                                 </div>
-
                                 <div class="form-check mt-1">
                                     <input type="hidden" name="unlimited_branches" value="0">
-
                                     <input class="form-check-input" type="checkbox" id="unlimited_branches"
                                         name="unlimited_branches" value="1"
                                         {{ old('unlimited_branches', is_null($plan->limite_sucursales)) ? 'checked' : '' }} />
-
                                     <label class="form-check-label small text-muted" for="unlimited_branches">
                                         Sucursales Ilimitadas (Sin límite)
                                     </label>
                                 </div>
-
                                 @error('limite_sucursales')
+                                    <div class="invalid-feedback d-block">{{ $message }}</div>
+                                @enderror
+                            </div>
+
+                            <!-- Límite Listas de Precios -->
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label" for="limite_listas_precios">
+                                    Límite Máximo de Listas de Precios
+                                </label>
+                                <div class="input-group">
+                                    <span class="input-group-text"><i class="bx bx-list-ul"></i></span>
+                                    <input type="number" min="1"
+                                        class="form-control @error('limite_listas_precios') is-invalid @enderror"
+                                        id="limite_listas_precios" name="limite_listas_precios"
+                                        value="{{ old('limite_listas_precios', $plan->limite_listas_precios) }}"
+                                        {{ is_null($plan->limite_listas_precios) ? 'disabled placeholder=Ilimitado' : '' }} />
+                                </div>
+                                <div class="form-check mt-1">
+                                    <input type="hidden" name="unlimited_price_lists" value="0">
+                                    <input class="form-check-input" type="checkbox" id="unlimited_price_lists"
+                                        name="unlimited_price_lists" value="1"
+                                        {{ old('unlimited_price_lists', is_null($plan->limite_listas_precios)) ? 'checked' : '' }} />
+                                    <label class="form-check-label small text-muted" for="unlimited_price_lists">
+                                        Listas de Precios Ilimitadas (Sin límite)
+                                    </label>
+                                </div>
+                                @error('limite_listas_precios')
                                     <div class="invalid-feedback d-block">{{ $message }}</div>
                                 @enderror
                             </div>
@@ -193,8 +223,9 @@
 
                         <!-- Sección 4: Características y Opciones -->
                         <hr class="my-3" />
-                        <h6 class="fw-bold text-primary mb-3"><i class="bx bx-check-shield me-1"></i> Características
-                            Adicionales y Visualización</h6>
+                        <h6 class="fw-bold text-primary mb-3">
+                            <i class="bx bx-check-shield me-1"></i> Características Adicionales y Visualización
+                        </h6>
 
                         <div class="row mb-3">
                             <div class="col-md-6 mb-3">
@@ -202,21 +233,30 @@
                                 <select class="form-select @error('color') is-invalid @enderror" id="color"
                                     name="color">
                                     <option value="primary"
-                                        {{ old('color', $plan->color) == 'primary' ? 'selected' : '' }}>Azul (Primary)
+                                        {{ old('color', $plan->color) == 'primary' ? 'selected' : '' }}>
+                                        Azul (Primary)
                                     </option>
                                     <option value="success"
-                                        {{ old('color', $plan->color) == 'success' ? 'selected' : '' }}>Verde (Success)
+                                        {{ old('color', $plan->color) == 'success' ? 'selected' : '' }}>
+                                        Verde (Success)
                                     </option>
                                     <option value="info" {{ old('color', $plan->color) == 'info' ? 'selected' : '' }}>
-                                        Celeste (Info)</option>
+                                        Celeste (Info)
+                                    </option>
                                     <option value="warning"
-                                        {{ old('color', $plan->color) == 'warning' ? 'selected' : '' }}>Amarillo / Naranja
-                                        (Warning)</option>
+                                        {{ old('color', $plan->color) == 'warning' ? 'selected' : '' }}>
+                                        Amarillo / Naranja (Warning)
+                                    </option>
                                     <option value="danger" {{ old('color', $plan->color) == 'danger' ? 'selected' : '' }}>
-                                        Rojo (Danger)</option>
+                                        Rojo (Danger)
+                                    </option>
                                     <option value="dark" {{ old('color', $plan->color) == 'dark' ? 'selected' : '' }}>
-                                        Oscuro (Dark)</option>
+                                        Oscuro (Dark)
+                                    </option>
                                 </select>
+                                @error('color')
+                                    <div class="invalid-feedback">{{ $message }}</div>
+                                @enderror
                             </div>
 
                             <div class="col-md-6">
@@ -265,50 +305,42 @@
 
 @push('scripts')
     <script>
-        const chkProducts = document.getElementById('unlimited_products');
-        const inputProducts = document.getElementById('limite_productos');
+        document.addEventListener('DOMContentLoaded', function() {
 
-        const chkCategories = document.getElementById('unlimited_categories');
-        const inputCategories = document.getElementById('limite_categorias');
+            function configurarLimite(checkboxId, inputId, valorPredeterminado) {
+                const checkbox = document.getElementById(checkboxId);
+                const input = document.getElementById(inputId);
 
-        const chkBranches = document.getElementById('unlimited_branches');
-        const inputBranches = document.getElementById('limite_sucursales');
-
-        // Guardar los valores originales
-        inputProducts.dataset.valorInicial = inputProducts.value || '10';
-        inputCategories.dataset.valorInicial = inputCategories.value || '3';
-        inputBranches.dataset.valorInicial = inputBranches.value || '1';
-
-        function configurarLimite(checkbox, input) {
-            if (checkbox.checked) {
-                input.value = '';
-                input.disabled = true;
-                input.placeholder = 'Ilimitado';
-            } else {
-                input.disabled = false;
-                input.placeholder = '';
-
-                if (!input.value) {
-                    input.value = input.dataset.valorInicial;
+                if (!checkbox || !input) {
+                    return;
                 }
+
+                input.dataset.valorInicial = input.value || valorPredeterminado;
+
+                function actualizarEstado() {
+                    if (checkbox.checked) {
+                        input.value = '';
+                        input.disabled = true;
+                        input.placeholder = 'Ilimitado';
+                    } else {
+                        input.disabled = false;
+                        input.placeholder = '';
+
+                        if (input.value === '') {
+                            input.value = input.dataset.valorInicial;
+                        }
+                    }
+                }
+
+                checkbox.addEventListener('change', actualizarEstado);
+                actualizarEstado();
             }
-        }
 
-        chkProducts.addEventListener('change', function() {
-            configurarLimite(this, inputProducts);
+            configurarLimite('unlimited_products', 'limite_productos', 10);
+            configurarLimite('unlimited_categories', 'limite_categorias', 3);
+            configurarLimite('unlimited_branches', 'limite_sucursales', 1);
+            configurarLimite('unlimited_price_lists', 'limite_listas_precios', 1);
+
         });
-
-        chkCategories.addEventListener('change', function() {
-            configurarLimite(this, inputCategories);
-        });
-
-        chkBranches.addEventListener('change', function() {
-            configurarLimite(this, inputBranches);
-        });
-
-        // Configuración inicial
-        configurarLimite(chkProducts, inputProducts);
-        configurarLimite(chkCategories, inputCategories);
-        configurarLimite(chkBranches, inputBranches);
     </script>
 @endpush

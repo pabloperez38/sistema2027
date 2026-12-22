@@ -4,10 +4,18 @@
 
 @section('content')
     <div class="card shadow-sm">
+
+        {{-- Encabezado --}}
         <div class="card-header d-flex justify-content-between align-items-center py-3 flex-wrap gap-2">
-            <h5 class="mb-0 fw-bold">
-                <i class="bx bx-package me-2 text-primary"></i> Catálogo de Productos
-            </h5>
+            <div>
+                <h5 class="mb-0 fw-bold">
+                    <i class="bx bx-package me-2 text-primary"></i>
+                    Catálogo de Productos
+                </h5>
+                <small class="text-muted">
+                    Productos, precios y stock de la sucursal activa.
+                </small>
+            </div>
 
             <a href="{{ url('/productos/create') }}" class="btn btn-primary">
                 <i class="bx bx-plus-circle me-1"></i> Nuevo Producto
@@ -28,7 +36,7 @@
                         placeholder="Buscar por nombre o código..." value="{{ request('buscar') }}" autocomplete="off">
 
                     <button type="button" id="limpiarBusqueda" class="btn btn-secondary">
-                        Limpiar
+                        <i class="bx bx-x me-1"></i> Limpiar
                     </button>
                 </div>
 
@@ -40,125 +48,152 @@
 
         {{-- Resultados --}}
         <div class="productos-resultados">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle">
 
-            <div class="table-responsive text-nowrap">
-                <table class="table table-striped table-hover align-middle">
                     <thead class="table-light">
                         <tr>
-                            <th>#</th>
-                            <th>Producto</th>
-                            <th>Categoría</th>
-                            <th>Precio Venta</th>
-                            <th>Stock</th>
-                            <th>Estado</th>
-                            <th class="text-center">Acciones</th>
+                            <th style="width: 50px;">#</th>
+                            <th style="min-width: 180px;">Producto</th>
+                            <th style="min-width: 130px;">Categoría</th>
+
+                            {{-- Una columna por cada lista --}}
+                            @foreach ($listasPrecios ?? collect() as $lista)
+                                <th class="text-end" style="min-width: 125px;">
+                                    <div class="d-flex flex-column align-items-end">
+                                        <span>{{ $lista->nombre }}</span>
+
+                                        @if ($lista->predeterminada)
+                                            <small class="text-primary">
+                                                <i class="bx bx-star"></i> Predeterminada
+                                            </small>
+                                        @endif
+                                    </div>
+                                </th>
+                            @endforeach
+
+                            <th class="text-center" style="min-width: 115px;">Stock</th>
+                            <th class="text-center" style="width: 95px;">Estado</th>
+                            <th class="text-center" style="width: 100px;">Acciones</th>
                         </tr>
                     </thead>
 
                     <tbody class="table-border-bottom-0">
                         @forelse ($productos as $producto)
+
+                            @php
+                                $stockSucursal = (int) ($producto->sucursales->first()?->pivot->stock ?? 0);
+                            @endphp
+
                             <tr>
-                                <td class="fw-bold text-muted">
+                                {{-- Número --}}
+                                <td class="text-muted fw-semibold">
                                     {{ $productos->firstItem() + $loop->index }}
                                 </td>
 
+                                {{-- Producto --}}
                                 <td>
                                     <div class="d-flex flex-column">
-                                        <span class="fw-bold text-dark fs-6">
+                                        <span class="fw-bold text-dark">
                                             {{ $producto->nombre }}
                                         </span>
 
                                         @if ($producto->codigo)
-                                            <small class="text-muted">
+                                            <small class="text-muted mt-1">
                                                 <i class="bx bx-barcode me-1"></i>
-                                                <code>{{ $producto->codigo }}</code>
+                                                {{ $producto->codigo }}
                                             </small>
                                         @endif
                                     </div>
                                 </td>
 
+                                {{-- Categoría --}}
                                 <td>
                                     @if ($producto->categoria)
-                                        <span class="badge bg-label-primary fw-semibold">
-                                            <i class="bx bx-category-alt me-1"></i>
+                                        <span class="badge bg-label-primary">
                                             {{ $producto->categoria->nombre }}
                                         </span>
                                     @else
-                                        <span class="badge bg-label-secondary">
-                                            Sin categoría
-                                        </span>
+                                        <span class="text-muted small">Sin categoría</span>
                                     @endif
                                 </td>
 
-                                <td>
-                                    <span class="fw-bold text-success fs-6">
-                                        $ {{ number_format($producto->precio_venta, 2) }}
-                                    </span>
-
-                                    @if ($producto->precio_compra > 0)
-                                        <br>
-                                        <small class="text-muted">
-                                            Costo: $ {{ number_format($producto->precio_compra, 2) }}
-                                        </small>
-                                    @endif
-                                </td>
-
-                                <td>
+                                {{-- Precios por lista --}}
+                                @foreach ($listasPrecios ?? collect() as $lista)
                                     @php
-                                        $stockSucursal = $producto->sucursales->first()?->pivot->stock ?? 0;
+                                        $precio = $producto->listasPrecios->firstWhere('id', $lista->id);
                                     @endphp
 
-                                    @if ($stockSucursal <= 0)
-                                        <span class="badge bg-label-danger fw-bold">
-                                            <i class="bx bx-error-circle me-1"></i>
-                                            Agotado (0)
-                                        </span>
-                                    @elseif($stockSucursal <= 5)
-                                        <span class="badge bg-label-warning fw-bold">
-                                            <i class="bx bx-time-five me-1"></i>
-                                            Bajo ({{ $stockSucursal }})
-                                        </span>
-                                    @else
-                                        <span class="badge bg-label-success fw-bold">
-                                            <i class="bx bx-check-circle me-1"></i>
-                                            {{ $stockSucursal }} unid.
-                                        </span>
-                                    @endif
-                                </td>
+                                    <td class="text-end">
+                                        @if ($precio)
+                                            <span
+                                                class="fw-bold {{ $lista->predeterminada ? 'text-success' : 'text-dark' }} text-nowrap">
+                                                $ {{ number_format($precio->pivot->precio, 2, ',', '.') }}
+                                            </span>
+                                        @else
+                                            <span class="badge bg-label-warning">
+                                                Sin precio
+                                            </span>
+                                        @endif
+                                    </td>
+                                @endforeach
 
-                                <td>
-                                    @if ($producto->estado)
-                                        <span class="badge bg-label-success">
-                                            <i class="bx bx-check me-1"></i> Activo
-                                        </span>
-                                    @else
-                                        <span class="badge bg-label-danger">
-                                            <i class="bx bx-x me-1"></i> Inactivo
-                                        </span>
-                                    @endif
-                                </td>
-
+                                {{-- Stock --}}
                                 <td class="text-center">
-                                    <a href="{{ url('/productos/' . $producto->id . '/edit') }}"
-                                        class="btn btn-sm btn-icon btn-outline-warning me-1" title="Editar Producto">
-                                        <i class="bx bx-edit-alt"></i>
-                                    </a>
+                                    @if ($stockSucursal <= 0)
+                                        <span class="badge bg-label-danger">
+                                            <i class="bx bx-error-circle me-1"></i>
+                                            Agotado
+                                        </span>
+                                    @elseif ($stockSucursal <= 5)
+                                        <span class="badge bg-label-warning">
+                                            <i class="bx bx-error me-1"></i>
+                                            {{ $stockSucursal }} unidades
+                                        </span>
+                                    @else
+                                        <span class="badge bg-label-success">
+                                            <i class="bx bx-check-circle me-1"></i>
+                                            {{ $stockSucursal }} unidades
+                                        </span>
+                                    @endif
+                                </td>
 
-                                    <form action="{{ url('/productos/' . $producto->id) }}" method="POST"
-                                        class="d-inline form-delete">
-                                        @csrf
-                                        @method('DELETE')
+                                {{-- Estado --}}
+                                <td class="text-center">
+                                    @if ($producto->estado)
+                                        <span class="badge bg-label-success">Activo</span>
+                                    @else
+                                        <span class="badge bg-label-danger">Inactivo</span>
+                                    @endif
+                                </td>
 
-                                        <button type="button" class="btn btn-sm btn-icon btn-outline-danger btn-delete"
-                                            title="Eliminar Producto">
-                                            <i class="bx bx-trash"></i>
-                                        </button>
-                                    </form>
+                                {{-- Acciones --}}
+                                <td class="text-center">
+                                    <div class="d-flex justify-content-center gap-1">
+                                        <a href="{{ url('/productos/' . $producto->id . '/edit') }}"
+                                            class="btn btn-sm btn-icon btn-outline-warning" title="Editar producto">
+                                            <i class="bx bx-edit-alt"></i>
+                                        </a>
+
+                                        <form action="{{ url('/productos/' . $producto->id) }}" method="POST"
+                                            class="d-inline form-delete">
+                                            @csrf
+                                            @method('DELETE')
+
+                                            <button type="button" class="btn btn-sm btn-icon btn-outline-danger btn-delete"
+                                                title="Eliminar producto">
+                                                <i class="bx bx-trash"></i>
+                                            </button>
+                                        </form>
+                                    </div>
                                 </td>
                             </tr>
+
                         @empty
                             <tr>
-                                <td colspan="7" class="text-center py-5 text-muted">
+                                <td colspan="{{ 6 + ($listasPrecios ?? collect())->count() }}"
+                                    class="text-center py-5 text-muted">
+
                                     <i class="bx bx-package display-4 d-block mb-2 text-secondary"></i>
 
                                     @if (request('buscar'))
@@ -173,7 +208,7 @@
                                             No hay productos registrados en esta tienda.
                                         </p>
                                         <small>
-                                            Haz clic en "Nuevo Producto" para agregar tu primer artículo al catálogo.
+                                            Hacé clic en "Nuevo Producto" para agregar tu primer artículo.
                                         </small>
                                     @endif
                                 </td>
@@ -183,6 +218,7 @@
                 </table>
             </div>
 
+            {{-- Paginación --}}
             @if ($productos->hasPages() || $productos->total() > 0)
                 <div class="card-footer py-3 border-top d-flex justify-content-between align-items-center flex-wrap gap-2">
                     <div class="text-muted small">
@@ -200,7 +236,6 @@
                     </div>
                 </div>
             @endif
-
         </div>
     </div>
 @endsection
@@ -216,10 +251,8 @@
             let temporizador;
             let controlador = null;
 
-            // Realizar la búsqueda sin recargar toda la página.
             async function cargarResultados(url, actualizarHistorial = true, agregarHistorial = false) {
 
-                // Cancelar la petición anterior si todavía está en curso.
                 if (controlador) {
                     controlador.abort();
                 }
@@ -229,9 +262,7 @@
 
                 const contenedorActual = document.querySelector('.productos-resultados');
 
-                if (!contenedorActual) {
-                    return;
-                }
+                if (!contenedorActual) return;
 
                 contenedorActual.style.opacity = '0.5';
                 contenedorActual.setAttribute('aria-busy', 'true');
@@ -252,23 +283,19 @@
                     }
 
                     const html = await respuesta.text();
-
                     const documento = new DOMParser().parseFromString(html, 'text/html');
-
                     const nuevosResultados = documento.querySelector('.productos-resultados');
 
                     if (!nuevosResultados) {
                         throw new Error('No se encontraron los resultados.');
                     }
 
-                    // Obtener siempre el contenedor vigente.
                     const resultadosVigentes = document.querySelector('.productos-resultados');
 
                     if (resultadosVigentes) {
                         resultadosVigentes.replaceWith(nuevosResultados);
                     }
 
-                    // Actualizar la dirección del navegador.
                     if (actualizarHistorial) {
                         if (agregarHistorial) {
                             history.pushState({}, '', url);
@@ -279,17 +306,13 @@
 
                 } catch (error) {
 
-                    if (error.name === 'AbortError') {
-                        return;
-                    }
+                    if (error.name === 'AbortError') return;
 
                     console.error(error);
-
                     window.location.href = url;
 
                 } finally {
 
-                    // Solo la petición más reciente puede modificar el estado visual.
                     if (controlador === nuevoControlador) {
 
                         const resultadosActuales = document.querySelector('.productos-resultados');
@@ -304,11 +327,9 @@
                 }
             }
 
-            // Construir la URL con el texto ingresado.
             function obtenerUrlBusqueda() {
 
                 const url = new URL(formulario.action, window.location.origin);
-
                 const texto = input.value.trim();
 
                 if (texto !== '') {
@@ -318,87 +339,58 @@
                 return url.toString();
             }
 
-            // Búsqueda dinámica con debounce de 300 ms.
             input.addEventListener('input', function() {
-
                 clearTimeout(temporizador);
 
                 temporizador = setTimeout(function() {
                     cargarResultados(obtenerUrlBusqueda());
                 }, 300);
-
             });
 
-            // Evitar recarga al enviar el formulario.
             formulario.addEventListener('submit', function(event) {
-
                 event.preventDefault();
-
                 clearTimeout(temporizador);
-
                 cargarResultados(obtenerUrlBusqueda());
-
             });
 
-            // Limpiar búsqueda.
             limpiar.addEventListener('click', function(event) {
-
                 event.preventDefault();
 
                 clearTimeout(temporizador);
-
                 input.value = '';
 
-                // Cancelar cualquier búsqueda pendiente.
-                if (controlador) {
-                    controlador.abort();
-                }
+                if (controlador) controlador.abort();
 
-                // Volver a cargar el listado completo.
                 cargarResultados(formulario.action);
-
                 input.focus();
-
             });
 
-            // Paginación dinámica.
             document.addEventListener('click', function(event) {
 
                 const enlace = event.target.closest('.productos-resultados .pagination a');
 
-                if (!enlace) {
-                    return;
-                }
+                if (!enlace) return;
 
                 event.preventDefault();
-
                 clearTimeout(temporizador);
 
                 cargarResultados(enlace.href, true, true);
-
             });
 
-            // Permitir navegar con los botones atrás y adelante del navegador.
             window.addEventListener('popstate', function() {
-
                 clearTimeout(temporizador);
 
                 const url = new URL(window.location.href);
-
                 input.value = url.searchParams.get('buscar') || '';
 
                 cargarResultados(window.location.href, false);
-
             });
 
-            // Confirmación de eliminación.
             document.addEventListener('click', function(event) {
 
                 const button = event.target.closest('.btn-delete');
 
-                if (!button) {
-                    return;
-                }
+                if (!button) return;
 
                 const form = button.closest('form');
 
@@ -412,13 +404,10 @@
                     confirmButtonText: 'Sí, eliminar',
                     cancelButtonText: 'Cancelar'
                 }).then((result) => {
-
                     if (result.isConfirmed) {
                         form.submit();
                     }
-
                 });
-
             });
 
         });

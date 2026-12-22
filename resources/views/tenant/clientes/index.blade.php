@@ -67,7 +67,7 @@
                                         <i class="bx bx-wallet"></i>
                                     </a>
                                 @endif
-                                
+
                                 <a href="{{ url('/clientes/' . $cliente->id . '/edit') }}"
                                     class="btn btn-sm btn-icon btn-outline-warning me-1" title="Editar Cliente">
                                     <i class="bx bx-edit-alt"></i>
