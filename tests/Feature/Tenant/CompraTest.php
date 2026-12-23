@@ -44,10 +44,7 @@ function crearProductoCompra(
         'codigo' => $codigo,
         'nombre' => $nombre,
         'slug' => strtolower(str_replace(' ', '-', $nombre)) . '-' . $codigo,
-        'precio_compra' => 1000,
-        'precio_venta' => 1500,
         'proveedor_id' => $proveedor->id,
-        'stock' => 0,
         'estado' => $estado,
     ]);
 }
@@ -173,10 +170,7 @@ beforeEach(function () {
         $table->string('codigo')->nullable();
         $table->string('nombre');
         $table->string('slug');
-        $table->decimal('precio_compra', 12, 2)->default(0);
-        $table->decimal('precio_venta', 12, 2);
         $table->foreignId('proveedor_id')->nullable()->constrained('proveedores');
-        $table->integer('stock')->default(0);
         $table->boolean('estado')->default(true);
         $table->timestamps();
     });
@@ -769,7 +763,7 @@ test('rechaza registrar una compra con cantidad cero', function () {
         ],
     ]);
 
-    expect(fn () => app(CompraController::class)->store($request))
+    expect(fn() => app(CompraController::class)->store($request))
         ->toThrow(ValidationException::class);
 
     expect(Compra::count())->toBe(0);
@@ -793,7 +787,7 @@ test('rechaza registrar una compra con cantidad negativa', function () {
         ],
     ]);
 
-    expect(fn () => app(CompraController::class)->store($request))
+    expect(fn() => app(CompraController::class)->store($request))
         ->toThrow(ValidationException::class);
 
     expect(Compra::count())->toBe(0);
@@ -817,7 +811,7 @@ test('rechaza registrar una compra con precio unitario negativo', function () {
         ],
     ]);
 
-    expect(fn () => app(CompraController::class)->store($request))
+    expect(fn() => app(CompraController::class)->store($request))
         ->toThrow(ValidationException::class);
 
     expect(Compra::count())->toBe(0);
@@ -843,7 +837,7 @@ test('rechaza registrar una compra con descuento general negativo', function () 
         ],
     ]);
 
-    expect(fn () => app(CompraController::class)->store($request))
+    expect(fn() => app(CompraController::class)->store($request))
         ->toThrow(ValidationException::class);
 
     expect(Compra::count())->toBe(0);
@@ -869,7 +863,7 @@ test('rechaza registrar una compra con impuestos negativos', function () {
         ],
     ]);
 
-    expect(fn () => app(CompraController::class)->store($request))
+    expect(fn() => app(CompraController::class)->store($request))
         ->toThrow(ValidationException::class);
 
     expect(Compra::count())->toBe(0);
@@ -893,7 +887,7 @@ test('rechaza registrar una compra con un proveedor inexistente', function () {
         ],
     ]);
 
-    expect(fn () => app(CompraController::class)->store($request))
+    expect(fn() => app(CompraController::class)->store($request))
         ->toThrow(ValidationException::class);
 
     expect(Compra::count())->toBe(0);
@@ -915,7 +909,7 @@ test('rechaza registrar una compra con un producto inexistente', function () {
         ],
     ]);
 
-    expect(fn () => app(CompraController::class)->store($request))
+    expect(fn() => app(CompraController::class)->store($request))
         ->toThrow(ValidationException::class);
 
     expect(Compra::count())->toBe(0);
@@ -938,7 +932,7 @@ test('rechaza registrar una compra sin fecha', function () {
         ],
     ]);
 
-    expect(fn () => app(CompraController::class)->store($request))
+    expect(fn() => app(CompraController::class)->store($request))
         ->toThrow(ValidationException::class);
 
     expect(Compra::count())->toBe(0);
@@ -954,7 +948,7 @@ test('no permite registrar una compra sin productos', function () {
         'detalles' => [],
     ]);
 
-    expect(fn () => app(CompraController::class)->store($request))
+    expect(fn() => app(CompraController::class)->store($request))
         ->toThrow(ValidationException::class);
 
     expect(Compra::count())->toBe(0);
@@ -978,7 +972,7 @@ test('no permite registrar una compra con cantidad decimal', function () {
         ],
     ]);
 
-    expect(fn () => app(CompraController::class)->store($request))
+    expect(fn() => app(CompraController::class)->store($request))
         ->toThrow(ValidationException::class);
 
     expect(Compra::count())->toBe(0);
@@ -1001,7 +995,7 @@ test('no permite registrar una compra sin proveedor', function () {
         ],
     ]);
 
-    expect(fn () => app(CompraController::class)->store($request))
+    expect(fn() => app(CompraController::class)->store($request))
         ->toThrow(ValidationException::class);
 
     expect(Compra::count())->toBe(0);
@@ -1074,7 +1068,7 @@ test('rechaza registrar una compra con un producto inactivo', function () {
         ],
     ]);
 
-    expect(fn () => app(CompraController::class)->store($request))
+    expect(fn() => app(CompraController::class)->store($request))
         ->toThrow(ValidationException::class);
 
     expect(Compra::count())->toBe(0);
@@ -1112,7 +1106,7 @@ test('rechaza actualizar una compra con cantidad cero', function () {
         ],
     ], 'PUT');
 
-    expect(fn () => app(CompraController::class)->update($request, $compra))
+    expect(fn() => app(CompraController::class)->update($request, $compra))
         ->toThrow(ValidationException::class);
 
     expect(obtenerStockSucursal($this->sucursal, $producto))->toBe(15);
@@ -1144,7 +1138,7 @@ test('rechaza actualizar una compra con precio unitario negativo', function () {
         ],
     ], 'PUT');
 
-    expect(fn () => app(CompraController::class)->update($request, $compra))
+    expect(fn() => app(CompraController::class)->update($request, $compra))
         ->toThrow(ValidationException::class);
 
     expect(obtenerStockSucursal($this->sucursal, $producto))->toBe(15);
@@ -1178,7 +1172,7 @@ test('rechaza actualizar una compra con descuento general negativo', function ()
         ],
     ], 'PUT');
 
-    expect(fn () => app(CompraController::class)->update($request, $compra))
+    expect(fn() => app(CompraController::class)->update($request, $compra))
         ->toThrow(ValidationException::class);
 
     expect(obtenerStockSucursal($this->sucursal, $producto))->toBe(15);
@@ -1212,7 +1206,7 @@ test('rechaza actualizar una compra con impuestos negativos', function () {
         ],
     ], 'PUT');
 
-    expect(fn () => app(CompraController::class)->update($request, $compra))
+    expect(fn() => app(CompraController::class)->update($request, $compra))
         ->toThrow(ValidationException::class);
 
     expect(obtenerStockSucursal($this->sucursal, $producto))->toBe(15);
@@ -1244,7 +1238,7 @@ test('rechaza actualizar una compra con un proveedor inexistente', function () {
         ],
     ], 'PUT');
 
-    expect(fn () => app(CompraController::class)->update($request, $compra))
+    expect(fn() => app(CompraController::class)->update($request, $compra))
         ->toThrow(ValidationException::class);
 
     expect(obtenerStockSucursal($this->sucursal, $producto))->toBe(15);
@@ -1277,7 +1271,7 @@ test('rechaza actualizar una compra con un producto inexistente', function () {
         ],
     ], 'PUT');
 
-    expect(fn () => app(CompraController::class)->update($request, $compra))
+    expect(fn() => app(CompraController::class)->update($request, $compra))
         ->toThrow(ValidationException::class);
 
     expect(obtenerStockSucursal($this->sucursal, $producto))->toBe(15);
@@ -1313,7 +1307,7 @@ test('rechaza actualizar una compra cuyo descuento supera el subtotal', function
         ],
     ], 'PUT');
 
-    expect(fn () => app(CompraController::class)->update($request, $compra))
+    expect(fn() => app(CompraController::class)->update($request, $compra))
         ->toThrow(ValidationException::class);
 
     expect((float) $compra->fresh()->total)->toBe(2000.00);
@@ -1461,7 +1455,7 @@ test('rechaza agregar un producto inactivo nuevo al actualizar una compra', func
         ],
     ], 'PUT');
 
-    expect(fn () => app(CompraController::class)->update($request, $compra))
+    expect(fn() => app(CompraController::class)->update($request, $compra))
         ->toThrow(ValidationException::class);
 
     expect((float) $compra->fresh()->total)->toBe(2000.00);
@@ -1610,4 +1604,3 @@ test('rechaza registrar una compra si no hay una sucursal activa válida', funct
     expect(Compra::count())->toBe(0);
     expect(CompraDetalle::count())->toBe(0);
 });
-

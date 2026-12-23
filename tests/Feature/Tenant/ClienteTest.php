@@ -23,12 +23,33 @@ beforeEach(function () {
 
     $schema = DB::connection('tenant_testing')->getSchemaBuilder();
 
+    // Listas de precios
+    $schema->create('listas_precios', function ($table) {
+        $table->id();
+        $table->string('nombre');
+        $table->boolean('activa')->default(true);
+        $table->boolean('predeterminada')->default(false);
+        $table->timestamps();
+    });
+
+    // Creamos una lista activa para las pruebas
+    $this->listaPrecioId = DB::table('listas_precios')->insertGetId([
+        'nombre' => 'Minorista',
+        'activa' => true,
+        'predeterminada' => true,
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+
     $schema->create('clientes', function ($table) {
         $table->id();
         $table->string('nombre');
         $table->string('telefono')->nullable();
         $table->string('direccion')->nullable();
         $table->boolean('es_consumidor_final')->default(false);
+        $table->foreignId('lista_precio_id')
+            ->nullable()
+            ->constrained('listas_precios');
         $table->timestamps();
     });
 
@@ -49,6 +70,7 @@ beforeEach(function () {
         'nombre' => 'Juan Pérez',
         'telefono' => '3456123456',
         'direccion' => 'Concordia, Entre Ríos',
+        'lista_precio_id' => $this->listaPrecioId,
     ]);
 });
 
@@ -182,6 +204,7 @@ it('crea un cliente correctamente', function () {
         'nombre' => 'María González',
         'telefono' => '3456987654',
         'direccion' => 'Calle Principal 123',
+        'lista_precio_id' => $this->listaPrecioId,
     ]);
 
     $response = $controller->store($request);
@@ -204,6 +227,7 @@ it('permite crear un cliente sin teléfono ni dirección', function () {
 
     $request = Request::create('/clientes', 'POST', [
         'nombre' => 'Cliente nuevo',
+        'lista_precio_id' => $this->listaPrecioId,
     ]);
 
     $response = $controller->store($request);
@@ -217,7 +241,6 @@ it('permite crear un cliente sin teléfono ni dirección', function () {
     expect($response->getSession()->get('swal')['icon'])
         ->toBe('success');
 });
-
 
 it('rechaza crear un cliente sin nombre', function () {
 
@@ -289,6 +312,7 @@ it('actualiza correctamente un cliente', function () {
         'nombre' => 'Juan actualizado',
         'telefono' => '3456999999',
         'direccion' => 'Nueva dirección 456',
+        'lista_precio_id' => $this->listaPrecioId,
     ]);
 
     $response = $controller->update($request, $this->cliente);
@@ -298,11 +322,11 @@ it('actualiza correctamente un cliente', function () {
     expect($this->cliente->nombre)->toBe('Juan actualizado');
     expect($this->cliente->telefono)->toBe('3456999999');
     expect($this->cliente->direccion)->toBe('Nueva dirección 456');
+    expect($this->cliente->lista_precio_id)->toBe($this->listaPrecioId);
 
     expect($response->getSession()->get('swal')['icon'])
         ->toBe('success');
 });
-
 
 it('permite conservar los datos opcionales vacíos al actualizar', function () {
 
@@ -312,6 +336,7 @@ it('permite conservar los datos opcionales vacíos al actualizar', function () {
         'nombre' => 'Juan Pérez',
         'telefono' => '',
         'direccion' => '',
+        'lista_precio_id' => $this->listaPrecioId,
     ]);
 
     $response = $controller->update($request, $this->cliente);

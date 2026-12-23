@@ -241,7 +241,7 @@
                                         <label class="form-label mb-0">Subtotal:</label>
 
                                         <strong>
-                                            {{ $ajuste->divisa ?? '$' }}
+                                            $
                                             <span id="subtotalGeneral">0,00</span>
                                         </strong>
                                     </div>
@@ -269,10 +269,10 @@
                                         <label class="form-label mb-0">Descuento aplicado:</label>
 
                                         <strong class="text-danger">
-                                            {{ $ajuste->divisa ?? '$' }}
+                                            $
                                             <span id="descuentoGeneral">0,00</span>
                                         </strong>
-                                    </div>                                  
+                                    </div>
 
                                     <hr />
 
@@ -280,7 +280,7 @@
                                         <h5 class="fw-bold mb-0">TOTAL:</h5>
 
                                         <h4 class="fw-bold text-success mb-0">
-                                            {{ $ajuste->divisa ?? '$' }}
+                                            $
                                             <span id="totalGeneral">0,00</span>
                                         </h4>
                                     </div>
@@ -371,7 +371,7 @@
                                             <div class="d-flex justify-content-between mb-2">
                                                 <span>Total de la venta:</span>
                                                 <strong>
-                                                    {{ $ajuste->divisa ?? '$' }}
+                                                    $
                                                     <span id="totalPagoVenta">0,00</span>
                                                 </strong>
                                             </div>
@@ -379,7 +379,7 @@
                                             <div class="d-flex justify-content-between mb-2">
                                                 <span>Total entregado:</span>
                                                 <strong>
-                                                    {{ $ajuste->divisa ?? '$' }}
+                                                    $
                                                     <span id="totalEntregado">0,00</span>
                                                 </strong>
                                             </div>
@@ -387,7 +387,7 @@
                                             <div class="d-flex justify-content-between mb-2">
                                                 <span>Importe aplicado:</span>
                                                 <strong class="text-success">
-                                                    {{ $ajuste->divisa ?? '$' }}
+                                                    $
                                                     <span id="totalPagado">0,00</span>
                                                 </strong>
                                             </div>
@@ -397,7 +397,7 @@
                                             <div class="d-flex justify-content-between align-items-center mb-2">
                                                 <strong>Cambio a devolver:</strong>
                                                 <h5 class="fw-bold text-info mb-0">
-                                                    {{ $ajuste->divisa ?? '$' }}
+                                                    $
                                                     <span id="cambioDevolver">0,00</span>
                                                 </h5>
                                             </div>
@@ -405,7 +405,7 @@
                                             <div class="d-flex justify-content-between align-items-center">
                                                 <strong>Saldo pendiente:</strong>
                                                 <h5 class="fw-bold text-warning mb-0">
-                                                    {{ $ajuste->divisa ?? '$' }}
+                                                    $
                                                     <span id="saldoPendiente">0,00</span>
                                                 </h5>
                                             </div>
@@ -866,7 +866,7 @@
 
                 const descuentoGeneral =
                     subtotalGeneral * porcentajeDescuento / 100;
-             
+
 
                 const total = Math.max(
                     0,

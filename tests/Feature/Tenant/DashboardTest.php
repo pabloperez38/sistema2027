@@ -71,7 +71,7 @@ beforeEach(function () {
         $table->timestamps();
     });
 
-    // Sucursal principal, igual que en la migración real.
+    // Sucursal principal.
     DB::connection('tenant_testing')
         ->table('sucursales')
         ->insert([
@@ -90,20 +90,37 @@ beforeEach(function () {
         $table->timestamps();
     });
 
+    // Tabla de proveedores: necesaria por la clave foránea
+    // de la migración real de productos.
+    $schemaTenant->create('proveedores', function ($table) {
+        $table->id();
+    });
+
+    // Productos: estructura actual, sin precios ni stock.
     $schemaTenant->create('productos', function ($table) {
         $table->id();
-        $table->foreignId('categoria_id')->constrained('categorias');
+
+        $table->foreignId('categoria_id')
+            ->constrained('categorias')
+            ->onDelete('cascade');
+
         $table->string('codigo')->nullable()->unique();
         $table->string('nombre');
         $table->string('slug')->unique();
-        $table->decimal('precio_compra', 12, 2)->default(0);
-        $table->decimal('precio_venta', 12, 2);
-        $table->integer('stock')->default(0);
         $table->boolean('estado')->default(true);
+
+        $table->foreignId('proveedor_id')
+            ->nullable()
+            ->constrained('proveedores')
+            ->nullOnDelete();
+
         $table->timestamps();
     });
 
-    // Categorías.
+    // --------------------------------------------------
+    // CATEGORÍAS
+    // --------------------------------------------------
+
     $this->categoria = Categoria::create([
         'nombre' => 'Electrónica',
         'slug' => 'electronica',
@@ -116,15 +133,15 @@ beforeEach(function () {
         'estado' => true,
     ]);
 
-    // Productos.
+    // --------------------------------------------------
+    // PRODUCTOS
+    // --------------------------------------------------
+
     $this->producto = Producto::create([
         'categoria_id' => $this->categoria->id,
         'codigo' => 'PROD001',
         'nombre' => 'Teclado',
         'slug' => 'teclado',
-        'precio_compra' => 1000,
-        'precio_venta' => 1500,
-        'stock' => 10,
         'estado' => true,
     ]);
 
@@ -133,13 +150,13 @@ beforeEach(function () {
         'codigo' => 'PROD002',
         'nombre' => 'Mouse',
         'slug' => 'mouse',
-        'precio_compra' => 500,
-        'precio_venta' => 800,
-        'stock' => 5,
         'estado' => true,
     ]);
 
-    // Plan central.
+    // --------------------------------------------------
+    // PLAN CENTRAL
+    // --------------------------------------------------
+
     $this->plan = Plan::on($this->conexionOriginal)->create([
         'nombre' => 'Plan de prueba',
         'slug' => 'plan-prueba',
@@ -150,7 +167,10 @@ beforeEach(function () {
         'activo' => true,
     ]);
 
-    // Configurar tenant.
+    // --------------------------------------------------
+    // CONFIGURAR TENANT
+    // --------------------------------------------------
+
     $this->configurarTenant = function (?int $planId) {
         $tenant = new Tenant([
             'id' => 'tenant-prueba',
@@ -225,9 +245,6 @@ it('no permite que los porcentajes superen el 100 por ciento', function () {
             'codigo' => 'PROD' . $i,
             'nombre' => 'Producto ' . $i,
             'slug' => 'producto-' . $i,
-            'precio_compra' => 100,
-            'precio_venta' => 200,
-            'stock' => 1,
             'estado' => true,
         ]);
     }

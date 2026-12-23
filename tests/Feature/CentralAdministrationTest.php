@@ -24,6 +24,7 @@ function crearPlanCentral(array $atributos = []): Plan
         'intervalo' => 'mensual',
         'limite_productos' => 100,
         'limite_categorias' => 20,
+        'limite_listas_precios' => 5,
         'limite_sucursales' => 3,
         'color' => 'primary',
         'soporte_whatsapp' => false,
@@ -78,6 +79,7 @@ it('crea y actualiza un plan desde la administracion central', function () {
             'intervalo' => 'mensual',
             'limite_productos' => 500,
             'limite_categorias' => 50,
+            'limite_listas_precios' => 10,
             'limite_sucursales' => 5,
             'color' => 'success',
             'activo' => '1',
@@ -88,6 +90,7 @@ it('crea y actualiza un plan desde la administracion central', function () {
 
     expect($plan->nombre)->toBe('Plan Empresarial');
     expect((float) $plan->precio)->toBe(25000.0);
+    expect((int) $plan->limite_listas_precios)->toBe(10);
 
     $this->actingAs($administrador)
         ->put(route('admin.planes.update', $plan), [
@@ -98,6 +101,7 @@ it('crea y actualiza un plan desde la administracion central', function () {
             'intervalo' => 'anual',
             'limite_productos' => 600,
             'limite_categorias' => 60,
+            'limite_listas_precios' => 15,
             'limite_sucursales' => 6,
             'color' => 'warning',
             'activo' => '1',
@@ -108,6 +112,7 @@ it('crea y actualiza un plan desde la administracion central', function () {
 
     expect($plan->nombre)->toBe('Plan Empresarial Actualizado');
     expect((float) $plan->precio)->toBe(30000.0);
+    expect((int) $plan->limite_listas_precios)->toBe(15);
 });
 
 it('rechaza eliminar un plan que tiene tenants suscriptos', function () {

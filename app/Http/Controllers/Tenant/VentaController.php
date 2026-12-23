@@ -319,7 +319,10 @@ class VentaController extends Controller
 
             $saldoPendiente = max(0, $saldoRestante);
 
-            if ($cliente->es_consumidor_final && $saldoPendiente > 0) {
+            if (
+                ($cliente->es_consumidor_final || $cliente->id == 1) &&
+                $saldoPendiente > 0
+            ) {
                 throw ValidationException::withMessages([
                     'pagos' => 'Consumidor Final no puede registrar ventas con saldo pendiente. Debe abonar el total de la venta.',
                 ]);
@@ -598,7 +601,7 @@ class VentaController extends Controller
                 ->lockForUpdate()
                 ->firstOrFail();
 
-            if ($cliente->es_consumidor_final) {
+            if ($cliente->es_consumidor_final || $cliente->id == 1) {
                 throw ValidationException::withMessages([
                     'cliente' => 'Consumidor Final no puede tener cuenta corriente.',
                 ]);
@@ -719,7 +722,7 @@ class VentaController extends Controller
      */
     public function cuentaCorriente(Cliente $cliente)
     {
-        if ($cliente->es_consumidor_final) {
+        if ($cliente->es_consumidor_final || $cliente->id == 1) {
             return redirect()
                 ->route('clientes.index')
                 ->with('error', 'Consumidor Final no puede tener cuenta corriente.');

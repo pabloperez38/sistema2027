@@ -26,8 +26,9 @@
 
                     <div class="alert alert-info">
                         <i class="bx bx-info-circle me-1"></i>
-                        Esta herramienta permite aumentar o disminuir los precios de venta
-                        de varios productos al mismo tiempo. Los precios de compra no se modifican.
+                        Esta herramienta permite aumentar o disminuir masivamente los precios
+                        de los productos en todas las listas de precios, tanto activas como inactivas.
+                        Los precios de compra no se modifican.
                     </div>
 
                     <form action="{{ route('actualizacion-precios.previsualizar') }}" method="POST">
@@ -220,12 +221,15 @@
 
                         @if ($productos->isEmpty())
                             <div class="alert alert-warning mb-0">
-                                No se encontraron productos para esta actualización.
+                                No se encontraron precios para los productos seleccionados.
                             </div>
                         @else
                             <div class="alert alert-warning">
-                                Se actualizarán <strong>{{ $productos->count() }} productos</strong>.
-                                Revisá los nuevos precios antes de confirmar.
+                                Se actualizarán <strong>{{ $productos->count() }} precios</strong>
+                                correspondientes a
+                                <strong>{{ $productos->pluck('producto_id')->unique()->count() }} productos</strong>.
+                                Se incluyen todas las listas de precios.
+                                Revisá los nuevos importes antes de confirmar.
                             </div>
 
                             <div class="table-responsive">
@@ -233,6 +237,7 @@
                                     <thead>
                                         <tr>
                                             <th>Producto</th>
+                                            <th>Lista de precios</th>
                                             <th class="text-end">Precio actual</th>
                                             <th class="text-end">Precio nuevo</th>
                                         </tr>
@@ -241,10 +246,12 @@
                                     <tbody>
                                         @foreach ($productos as $producto)
                                             <tr>
-                                                <td>{{ $producto->nombre }}</td>
+                                                <td>{{ $producto->producto }}</td>
+
+                                                <td>{{ $producto->lista_precio }}</td>
 
                                                 <td class="text-end">
-                                                    ${{ number_format($producto->precio_venta, 2, ',', '.') }}
+                                                    ${{ number_format($producto->precio_actual, 2, ',', '.') }}
                                                 </td>
 
                                                 <td class="text-end fw-bold text-success">
@@ -305,6 +312,7 @@
 
         });
     </script>
+
     <script>
         document.addEventListener('DOMContentLoaded', function() {
 
@@ -317,7 +325,7 @@
 
                 Swal.fire({
                     title: '¿Confirmar actualización?',
-                    text: 'Se modificarán los precios de venta de los productos seleccionados. Los precios de compra no cambiarán.',
+                    text: 'Se modificarán los precios de los productos seleccionados en todas las listas de precios, incluidas las inactivas.',
                     icon: 'warning',
                     showCancelButton: true,
                     confirmButtonColor: '#71dd37',
@@ -333,4 +341,5 @@
 
         });
     </script>
+
 @endsection

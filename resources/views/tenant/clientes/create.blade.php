@@ -20,20 +20,57 @@
                     <form action="{{ url('/clientes') }}" method="POST">
                         @csrf
 
-                        <!-- Nombre -->
-                        <div class="mb-3">
-                            <label class="form-label" for="nombre">
-                                Nombre del Cliente <span class="text-danger">*</span>
-                            </label>
-                            <div class="input-group input-group-merge">
-                                <span class="input-group-text"><i class="bx bx-user"></i></span>
-                                <input type="text" class="form-control @error('nombre') is-invalid @enderror"
-                                    id="nombre" name="nombre" value="{{ old('nombre') }}"
-                                    placeholder="Ej: Pablo Pérez" required autofocus />
+                        <div class="row">
+
+                            <!-- Nombre -->
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label" for="nombre">
+                                    Nombre del Cliente <span class="text-danger">*</span>
+                                </label>
+                                <div class="input-group input-group-merge">
+                                    <span class="input-group-text"><i class="bx bx-user"></i></span>
+                                    <input type="text" class="form-control @error('nombre') is-invalid @enderror"
+                                        id="nombre" name="nombre" value="{{ old('nombre') }}"
+                                        placeholder="Ej: Pablo Pérez" required autofocus />
+                                </div>
+                                @error('nombre')
+                                    <div class="invalid-feedback d-block">{{ $message }}</div>
+                                @enderror
                             </div>
-                            @error('nombre')
-                                <div class="invalid-feedback d-block">{{ $message }}</div>
-                            @enderror
+
+                            {{-- Lista de precios --}}
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label" for="lista_precio_id">
+                                    Lista de precios <span class="text-danger">*</span>
+                                </label>
+
+                                <div class="input-group input-group-merge">
+                                    <span class="input-group-text">
+                                        <i class="bx bx-purchase-tag"></i>
+                                    </span>
+
+                                    <select class="form-select @error('lista_precio_id') is-invalid @enderror"
+                                        id="lista_precio_id" name="lista_precio_id" required>
+
+                                        <option value="">Seleccionar lista de precios</option>
+
+                                        @foreach ($listasPrecios as $lista)
+                                            <option value="{{ $lista->id }}"
+                                                {{ old('lista_precio_id', $listasPrecios->firstWhere('predeterminada', true)?->id) == $lista->id ? 'selected' : '' }}>
+
+                                                {{ $lista->nombre }}
+                                                {{ $lista->predeterminada ? '(Predeterminada)' : '' }}
+
+                                            </option>
+                                        @endforeach
+                                    </select>
+                                </div>
+
+                                @error('lista_precio_id')
+                                    <div class="invalid-feedback d-block">{{ $message }}</div>
+                                @enderror
+                            </div>
+
                         </div>
 
                         <div class="row">

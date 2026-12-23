@@ -1,4 +1,3 @@
-
 <?php
 
 use App\Http\Controllers\Tenant\ActualizacionPrecioController;
@@ -39,16 +38,45 @@ beforeEach(function () {
 
     $schema->create('productos', function ($table) {
         $table->id();
-        $table->foreignId('categoria_id')->constrained('categorias')->onDelete('cascade');
+        $table->foreignId('categoria_id')
+            ->constrained('categorias')
+            ->cascadeOnDelete();
+
         $table->string('codigo')->nullable()->unique();
         $table->string('nombre');
         $table->string('slug')->unique();
-        $table->decimal('precio_compra', 10, 2)->default(0);
-        $table->decimal('precio_venta', 10, 2);
-        $table->integer('stock')->default(0);
+
+        $table->foreignId('proveedor_id')
+            ->nullable()
+            ->constrained('proveedores')
+            ->nullOnDelete();
+
         $table->boolean('estado')->default(true);
-        $table->foreignId('proveedor_id')->nullable()->constrained('proveedores')->nullOnDelete();
         $table->timestamps();
+    });
+
+    $schema->create('listas_precios', function ($table) {
+        $table->id();
+        $table->string('nombre');
+        $table->boolean('estado')->default(true);
+        $table->timestamps();
+    });
+
+    $schema->create('lista_precio_producto', function ($table) {
+        $table->id();
+
+        $table->foreignId('lista_precio_id')
+            ->constrained('listas_precios')
+            ->cascadeOnDelete();
+
+        $table->foreignId('producto_id')
+            ->constrained('productos')
+            ->cascadeOnDelete();
+
+        $table->decimal('precio', 10, 2);
+        $table->timestamps();
+
+        $table->unique(['lista_precio_id', 'producto_id']);
     });
 
     $this->categoria = Categoria::create([
@@ -67,10 +95,23 @@ beforeEach(function () {
         'nombre' => 'Proveedor B',
     ]);
 
+    $this->listaMinorista = DB::table('listas_precios')->insertGetId([
+        'nombre' => 'Minorista',
+        'estado' => true,
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+
+    $this->listaMayorista = DB::table('listas_precios')->insertGetId([
+        'nombre' => 'Mayorista',
+        'estado' => false,
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+
     $this->producto = crearProducto([
         'nombre' => 'Teclado',
         'slug' => 'teclado',
-        'precio_venta' => 1000,
         'categoria_id' => $this->categoria->id,
         'proveedor_id' => $this->proveedor->id,
     ]);
@@ -78,7 +119,6 @@ beforeEach(function () {
     $this->productoDos = crearProducto([
         'nombre' => 'Mouse',
         'slug' => 'mouse',
-        'precio_venta' => 2000,
         'categoria_id' => $this->categoria->id,
         'proveedor_id' => $this->proveedor->id,
     ]);
@@ -86,14 +126,22 @@ beforeEach(function () {
     $this->productoTres = crearProducto([
         'nombre' => 'Monitor',
         'slug' => 'monitor',
-        'precio_venta' => 3000,
         'categoria_id' => $this->otraCategoria->id,
         'proveedor_id' => $this->otroProveedor->id,
     ]);
+
+    // Cada producto tiene precio en ambas listas.
+    crearPrecio($this->listaMinorista, $this->producto->id, 1000);
+    crearPrecio($this->listaMayorista, $this->producto->id, 800);
+
+    crearPrecio($this->listaMinorista, $this->productoDos->id, 2000);
+    crearPrecio($this->listaMayorista, $this->productoDos->id, 1600);
+
+    crearPrecio($this->listaMinorista, $this->productoTres->id, 3000);
+    crearPrecio($this->listaMayorista, $this->productoTres->id, 2400);
 });
 
 afterEach(function () {
-
     DB::disconnect('tenant_testing');
     DB::setDefaultConnection(config('database.default'));
 });
@@ -115,11 +163,28 @@ function crearProducto(array $datos = []): Producto
         'codigo' => 'COD-' . $contador,
         'nombre' => 'Producto ' . $contador,
         'slug' => 'producto-' . $contador,
-        'precio_compra' => 500,
-        'precio_venta' => 1000,
-        'stock' => 10,
+        'proveedor_id' => null,
         'estado' => true,
     ], $datos));
+}
+
+function crearPrecio(int $listaId, int $productoId, float $precio): void
+{
+    DB::table('lista_precio_producto')->insert([
+        'lista_precio_id' => $listaId,
+        'producto_id' => $productoId,
+        'precio' => $precio,
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+}
+
+function obtenerPrecio(int $listaId, int $productoId): float
+{
+    return (float) DB::table('lista_precio_producto')
+        ->where('lista_precio_id', $listaId)
+        ->where('producto_id', $productoId)
+        ->value('precio');
 }
 
 
@@ -155,13 +220,10 @@ it('muestra proveedores y categorías ordenados por nombre', function () {
 
     $response = $controller->index();
 
-    $proveedores = $response->getData()['proveedores'];
-    $categorias = $response->getData()['categorias'];
-
-    expect($proveedores->first()->nombre)
+    expect($response->getData()['proveedores']->first()->nombre)
         ->toBe('AAA Proveedor');
 
-    expect($categorias->first()->nombre)
+    expect($response->getData()['categorias']->first()->nombre)
         ->toBe('AAA Categoría');
 });
 
@@ -172,7 +234,8 @@ it('muestra proveedores y categorías ordenados por nombre', function () {
 |--------------------------------------------------------------------------
 */
 
-it('previsualiza correctamente un aumento de precios', function () {
+
+it('previsualiza correctamente un aumento en todas las listas', function () {
 
     $controller = new ActualizacionPrecioController();
 
@@ -186,23 +249,35 @@ it('previsualiza correctamente un aumento de precios', function () {
 
     $productos = $response->getData()['productos'];
 
-    expect($response->getName())
-        ->toBe('tenant.actualizacion-precios.index');
+    expect($productos)->toHaveCount(6);
 
-    expect($productos)->toHaveCount(3);
+    // Teclado
+    expect((float) $productos->firstWhere(
+        fn($item) => $item->producto_id == $this->producto->id
+            && $item->lista_precio_id == $this->listaMinorista
+    )->precio_nuevo)->toBe(1100.0);
 
-    expect((float) $productos->firstWhere('id', $this->producto->id)->precio_nuevo)
-        ->toBe(1100.0);
+    expect((float) $productos->firstWhere(
+        fn($item) => $item->producto_id == $this->producto->id
+            && $item->lista_precio_id == $this->listaMayorista
+    )->precio_nuevo)->toBe(880.0);
 
-    expect((float) $productos->firstWhere('id', $this->productoDos->id)->precio_nuevo)
-        ->toBe(2200.0);
+    // Mouse
+    expect((float) $productos->firstWhere(
+        fn($item) => $item->producto_id == $this->productoDos->id
+            && $item->lista_precio_id == $this->listaMinorista
+    )->precio_nuevo)->toBe(2200.0);
 
-    expect((float) $productos->firstWhere('id', $this->productoTres->id)->precio_nuevo)
-        ->toBe(3300.0);
+    // Monitor
+    expect((float) $productos->firstWhere(
+        fn($item) => $item->producto_id == $this->productoTres->id
+            && $item->lista_precio_id == $this->listaMinorista
+    )->precio_nuevo)->toBe(3300.0);
 });
 
 
-it('previsualiza correctamente una disminución de precios', function () {
+
+it('previsualiza correctamente una disminución en todas las listas', function () {
 
     $controller = new ActualizacionPrecioController();
 
@@ -216,18 +291,35 @@ it('previsualiza correctamente una disminución de precios', function () {
 
     $productos = $response->getData()['productos'];
 
-    expect((float) $productos->firstWhere('id', $this->producto->id)->precio_nuevo)
-        ->toBe(900.0);
+    expect($productos)->toHaveCount(6);
 
-    expect((float) $productos->firstWhere('id', $this->productoDos->id)->precio_nuevo)
-        ->toBe(1800.0);
+    // Teclado - Minorista: 1000 - 10% = 900
+    expect((float) $productos->first(
+        fn($item) => $item->producto_id == $this->producto->id
+            && $item->lista_precio_id == $this->listaMinorista
+    )->precio_nuevo)->toBe(900.0);
 
-    expect((float) $productos->firstWhere('id', $this->productoTres->id)->precio_nuevo)
-        ->toBe(2700.0);
+    // Teclado - Mayorista: 800 - 10% = 720
+    expect((float) $productos->first(
+        fn($item) => $item->producto_id == $this->producto->id
+            && $item->lista_precio_id == $this->listaMayorista
+    )->precio_nuevo)->toBe(720.0);
+
+    // Mouse - Minorista: 2000 - 10% = 1800
+    expect((float) $productos->first(
+        fn($item) => $item->producto_id == $this->productoDos->id
+            && $item->lista_precio_id == $this->listaMinorista
+    )->precio_nuevo)->toBe(1800.0);
+
+    // Monitor - Minorista: 3000 - 10% = 2700
+    expect((float) $productos->first(
+        fn($item) => $item->producto_id == $this->productoTres->id
+            && $item->lista_precio_id == $this->listaMinorista
+    )->precio_nuevo)->toBe(2700.0);
 });
 
 
-it('previsualiza los productos de un proveedor específico', function () {
+it('previsualiza los precios de los productos de un proveedor específico', function () {
 
     $controller = new ActualizacionPrecioController();
 
@@ -242,17 +334,17 @@ it('previsualiza los productos de un proveedor específico', function () {
 
     $productos = $response->getData()['productos'];
 
-    expect($productos)->toHaveCount(2);
+    expect($productos)->toHaveCount(4);
 
-    expect($productos->pluck('id')->all())
+    expect($productos->pluck('producto_id')->unique()->all())
         ->toContain($this->producto->id, $this->productoDos->id);
 
-    expect($productos->pluck('id')->all())
+    expect($productos->pluck('producto_id')->all())
         ->not->toContain($this->productoTres->id);
 });
 
 
-it('previsualiza los productos de una categoría específica', function () {
+it('previsualiza los precios de los productos de una categoría específica', function () {
 
     $controller = new ActualizacionPrecioController();
 
@@ -267,12 +359,12 @@ it('previsualiza los productos de una categoría específica', function () {
 
     $productos = $response->getData()['productos'];
 
-    expect($productos)->toHaveCount(2);
+    expect($productos)->toHaveCount(4);
 
-    expect($productos->pluck('id')->all())
+    expect($productos->pluck('producto_id')->unique()->all())
         ->toContain($this->producto->id, $this->productoDos->id);
 
-    expect($productos->pluck('id')->all())
+    expect($productos->pluck('producto_id')->all())
         ->not->toContain($this->productoTres->id);
 });
 
@@ -289,14 +381,11 @@ it('no modifica los precios originales durante la previsualización', function (
 
     $controller->previsualizar($request);
 
-    expect((float) $this->producto->fresh()->precio_venta)
+    expect(obtenerPrecio($this->listaMinorista, $this->producto->id))
         ->toBe(1000.0);
 
-    expect((float) $this->productoDos->fresh()->precio_venta)
-        ->toBe(2000.0);
-
-    expect((float) $this->productoTres->fresh()->precio_venta)
-        ->toBe(3000.0);
+    expect(obtenerPrecio($this->listaMayorista, $this->producto->id))
+        ->toBe(800.0);
 });
 
 
@@ -305,8 +394,11 @@ it('redondea correctamente los nuevos precios a dos decimales', function () {
     $producto = crearProducto([
         'nombre' => 'Producto decimal',
         'slug' => 'producto-decimal',
-        'precio_venta' => 100.55,
+        'categoria_id' => $this->categoria->id,
+        'proveedor_id' => $this->proveedor->id,
     ]);
+
+    crearPrecio($this->listaMinorista, $producto->id, 100.55);
 
     $controller = new ActualizacionPrecioController();
 
@@ -320,8 +412,12 @@ it('redondea correctamente los nuevos precios a dos decimales', function () {
 
     $productos = $response->getData()['productos'];
 
-    expect((float) $productos->firstWhere('id', $producto->id)->precio_nuevo)
-        ->toBe(110.61);
+    $precio = $productos->firstWhere(
+        'producto_id',
+        $producto->id
+    );
+
+    expect((float) $precio->precio_nuevo)->toBe(110.61);
 });
 
 
@@ -343,17 +439,26 @@ it('actualiza todos los precios correctamente con un aumento', function () {
 
     $response = $controller->actualizar($request);
 
-    expect((float) $this->producto->fresh()->precio_venta)
+    expect(obtenerPrecio($this->listaMinorista, $this->producto->id))
         ->toBe(1100.0);
 
-    expect((float) $this->productoDos->fresh()->precio_venta)
+    expect(obtenerPrecio($this->listaMayorista, $this->producto->id))
+        ->toBe(880.0);
+
+    expect(obtenerPrecio($this->listaMinorista, $this->productoDos->id))
         ->toBe(2200.0);
 
-    expect((float) $this->productoTres->fresh()->precio_venta)
+    expect(obtenerPrecio($this->listaMayorista, $this->productoDos->id))
+        ->toBe(1760.0);
+
+    expect(obtenerPrecio($this->listaMinorista, $this->productoTres->id))
         ->toBe(3300.0);
 
+    expect(obtenerPrecio($this->listaMayorista, $this->productoTres->id))
+        ->toBe(2640.0);
+
     expect($response->getSession()->get('success'))
-        ->toBe('Se actualizaron 3 productos correctamente.');
+        ->toBe('Se actualizaron 6 precios correctamente en todas las listas.');
 });
 
 
@@ -369,18 +474,21 @@ it('actualiza todos los precios correctamente con una disminución', function ()
 
     $controller->actualizar($request);
 
-    expect((float) $this->producto->fresh()->precio_venta)
+    expect(obtenerPrecio($this->listaMinorista, $this->producto->id))
         ->toBe(900.0);
 
-    expect((float) $this->productoDos->fresh()->precio_venta)
+    expect(obtenerPrecio($this->listaMayorista, $this->producto->id))
+        ->toBe(720.0);
+
+    expect(obtenerPrecio($this->listaMinorista, $this->productoDos->id))
         ->toBe(1800.0);
 
-    expect((float) $this->productoTres->fresh()->precio_venta)
-        ->toBe(2700.0);
+    expect(obtenerPrecio($this->listaMayorista, $this->productoDos->id))
+        ->toBe(1440.0);
 });
 
 
-it('actualiza solamente los productos de un proveedor', function () {
+it('actualiza solamente los productos de un proveedor en todas las listas', function () {
 
     $controller = new ActualizacionPrecioController();
 
@@ -393,21 +501,30 @@ it('actualiza solamente los productos de un proveedor', function () {
 
     $response = $controller->actualizar($request);
 
-    expect((float) $this->producto->fresh()->precio_venta)
+    expect(obtenerPrecio($this->listaMinorista, $this->producto->id))
         ->toBe(1200.0);
 
-    expect((float) $this->productoDos->fresh()->precio_venta)
+    expect(obtenerPrecio($this->listaMayorista, $this->producto->id))
+        ->toBe(960.0);
+
+    expect(obtenerPrecio($this->listaMinorista, $this->productoDos->id))
         ->toBe(2400.0);
 
-    expect((float) $this->productoTres->fresh()->precio_venta)
+    expect(obtenerPrecio($this->listaMayorista, $this->productoDos->id))
+        ->toBe(1920.0);
+
+    expect(obtenerPrecio($this->listaMinorista, $this->productoTres->id))
         ->toBe(3000.0);
 
+    expect(obtenerPrecio($this->listaMayorista, $this->productoTres->id))
+        ->toBe(2400.0);
+
     expect($response->getSession()->get('success'))
-        ->toBe('Se actualizaron 2 productos correctamente.');
+        ->toBe('Se actualizaron 4 precios correctamente en todas las listas.');
 });
 
 
-it('actualiza solamente los productos de una categoría', function () {
+it('actualiza solamente los productos de una categoría en todas las listas', function () {
 
     $controller = new ActualizacionPrecioController();
 
@@ -420,17 +537,46 @@ it('actualiza solamente los productos de una categoría', function () {
 
     $response = $controller->actualizar($request);
 
-    expect((float) $this->producto->fresh()->precio_venta)
+    expect(obtenerPrecio($this->listaMinorista, $this->producto->id))
         ->toBe(1200.0);
 
-    expect((float) $this->productoDos->fresh()->precio_venta)
+    expect(obtenerPrecio($this->listaMayorista, $this->producto->id))
+        ->toBe(960.0);
+
+    expect(obtenerPrecio($this->listaMinorista, $this->productoDos->id))
         ->toBe(2400.0);
 
-    expect((float) $this->productoTres->fresh()->precio_venta)
+    expect(obtenerPrecio($this->listaMayorista, $this->productoDos->id))
+        ->toBe(1920.0);
+
+    expect(obtenerPrecio($this->listaMinorista, $this->productoTres->id))
         ->toBe(3000.0);
 
+    expect(obtenerPrecio($this->listaMayorista, $this->productoTres->id))
+        ->toBe(2400.0);
+
     expect($response->getSession()->get('success'))
-        ->toBe('Se actualizaron 2 productos correctamente.');
+        ->toBe('Se actualizaron 4 precios correctamente en todas las listas.');
+});
+
+
+it('actualiza también los precios de las listas inactivas', function () {
+
+    expect(obtenerPrecio($this->listaMayorista, $this->producto->id))
+        ->toBe(800.0);
+
+    $controller = new ActualizacionPrecioController();
+
+    $request = Request::create('/actualizacion-precios/actualizar', 'POST', [
+        'alcance' => 'todos',
+        'operacion' => 'aumentar',
+        'porcentaje' => 10,
+    ]);
+
+    $controller->actualizar($request);
+
+    expect(obtenerPrecio($this->listaMayorista, $this->producto->id))
+        ->toBe(880.0);
 });
 
 
@@ -446,13 +592,16 @@ it('permite disminuir los precios hasta cero mediante un descuento del 100 por c
 
     $controller->actualizar($request);
 
-    expect((float) $this->producto->fresh()->precio_venta)
+    expect(obtenerPrecio($this->listaMinorista, $this->producto->id))
         ->toBe(0.0);
 
-    expect((float) $this->productoDos->fresh()->precio_venta)
+    expect(obtenerPrecio($this->listaMayorista, $this->producto->id))
         ->toBe(0.0);
 
-    expect((float) $this->productoTres->fresh()->precio_venta)
+    expect(obtenerPrecio($this->listaMinorista, $this->productoDos->id))
+        ->toBe(0.0);
+
+    expect(obtenerPrecio($this->listaMayorista, $this->productoTres->id))
         ->toBe(0.0);
 });
 

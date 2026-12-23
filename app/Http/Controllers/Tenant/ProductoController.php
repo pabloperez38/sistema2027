@@ -135,7 +135,27 @@ class ProductoController extends Controller
         }
 
         // Validación dinámica de precios según las listas activas.
-        $reglasPrecios = [];
+        // Validación dinámica de precios según las listas activas.
+        $idsListasPrecios = $listasPrecios->pluck('id')
+            ->map(fn($id) => (string) $id)
+            ->all();
+
+        $reglasPrecios = [
+            'precios' => [
+                'required',
+                'array',
+                function ($attribute, $value, $fail) use ($idsListasPrecios) {
+                    $idsRecibidos = array_map('strval', array_keys($value));
+
+                    if (
+                        array_diff($idsListasPrecios, $idsRecibidos) ||
+                        array_diff($idsRecibidos, $idsListasPrecios)
+                    ) {
+                        $fail('Debés indicar los precios de todas las listas activas.');
+                    }
+                },
+            ],
+        ];
 
         foreach ($listasPrecios as $lista) {
             $reglasPrecios["precios.{$lista->id}"] = [
@@ -347,7 +367,27 @@ class ProductoController extends Controller
             ]);
         }
 
-        $reglasPrecios = [];
+        // Validación dinámica de precios según las listas activas.
+        $idsListasPrecios = $listasPrecios->pluck('id')
+            ->map(fn($id) => (string) $id)
+            ->all();
+
+        $reglasPrecios = [
+            'precios' => [
+                'required',
+                'array',
+                function ($attribute, $value, $fail) use ($idsListasPrecios) {
+                    $idsRecibidos = array_map('strval', array_keys($value));
+
+                    if (
+                        array_diff($idsListasPrecios, $idsRecibidos) ||
+                        array_diff($idsRecibidos, $idsListasPrecios)
+                    ) {
+                        $fail('Debés indicar los precios de todas las listas activas.');
+                    }
+                },
+            ],
+        ];
 
         foreach ($listasPrecios as $lista) {
             $reglasPrecios["precios.{$lista->id}"] = [
@@ -372,14 +412,19 @@ class ProductoController extends Controller
             'stocks' => [
                 'required',
                 'array',
-                function ($attribute, $value, $fail) use ($idsSucursales) {
-                    $recibidos = array_map('intval', array_keys($value));
+                function ($attribute, $value, $fail) use ($idsListasPrecios) {
+
+                    if (!is_array($value)) {
+                        return;
+                    }
+
+                    $idsRecibidos = array_map('strval', array_keys($value));
 
                     if (
-                        array_diff($idsSucursales, $recibidos) ||
-                        array_diff($recibidos, $idsSucursales)
+                        array_diff($idsListasPrecios, $idsRecibidos) ||
+                        array_diff($idsRecibidos, $idsListasPrecios)
                     ) {
-                        $fail('Debés indicar el stock de todas las sucursales activas.');
+                        $fail('Debés indicar los precios de todas las listas activas.');
                     }
                 },
             ],

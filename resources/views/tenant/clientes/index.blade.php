@@ -22,6 +22,7 @@
                     <tr>
                         <th>#</th>
                         <th>Nombre</th>
+                        <th>Lista de precios</th>
                         <th>Dirección</th>
                         <th>Teléfono</th>
                         <th class="text-center">Acciones</th>
@@ -39,6 +40,20 @@
                                 <span class="badge bg-label-primary fs-6 fw-semibold">
                                     {{ $cliente->nombre }}
                                 </span>
+                            </td>
+
+                            <td>
+                                @if ($cliente->es_consumidor_final || $cliente->id == 1)
+                                    <span class="badge bg-label-info">
+                                        Minorista
+                                    </span>
+                                @elseif ($cliente->listaPrecio)
+                                    <span class="badge bg-label-success">
+                                        {{ $cliente->listaPrecio->nombre }}
+                                    </span>
+                                @else
+                                    <span class="text-muted">Predeterminada</span>
+                                @endif
                             </td>
 
                             <td>
@@ -60,34 +75,33 @@
                             </td>
 
                             <td class="text-center">
-
-                                @if (!$cliente->es_consumidor_final)
+                                @if (!$cliente->es_consumidor_final && $cliente->id != 1)
                                     <a href="{{ route('ventas.cuenta-corriente', $cliente->id) }}"
                                         class="btn btn-sm btn-icon btn-outline-dark me-1" title="Ver cuenta corriente">
                                         <i class="bx bx-wallet"></i>
                                     </a>
+
+                                    <a href="{{ url('/clientes/' . $cliente->id . '/edit') }}"
+                                        class="btn btn-sm btn-icon btn-outline-warning me-1" title="Editar Cliente">
+                                        <i class="bx bx-edit-alt"></i>
+                                    </a>
+
+                                    <form action="{{ url('/clientes/' . $cliente->id) }}" method="POST"
+                                        class="d-inline form-delete">
+                                        @csrf
+                                        @method('DELETE')
+
+                                        <button type="button" class="btn btn-sm btn-icon btn-outline-danger btn-delete"
+                                            title="Eliminar Cliente">
+                                            <i class="bx bx-trash"></i>
+                                        </button>
+                                    </form>
                                 @endif
-
-                                <a href="{{ url('/clientes/' . $cliente->id . '/edit') }}"
-                                    class="btn btn-sm btn-icon btn-outline-warning me-1" title="Editar Cliente">
-                                    <i class="bx bx-edit-alt"></i>
-                                </a>
-
-                                <form action="{{ url('/clientes/' . $cliente->id) }}" method="POST"
-                                    class="d-inline form-delete">
-                                    @csrf
-                                    @method('DELETE')
-
-                                    <button type="button" class="btn btn-sm btn-icon btn-outline-danger btn-delete"
-                                        title="Eliminar Cliente">
-                                        <i class="bx bx-trash"></i>
-                                    </button>
-                                </form>
                             </td>
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="7" class="text-center py-5 text-muted">
+                            <td colspan="6" class="text-center py-5 text-muted">
                                 <i class="bx bx-truck display-4 d-block mb-2 text-secondary"></i>
                                 <p class="mb-0 fs-6">
                                     No hay Clientes registrados en esta tienda.
@@ -126,7 +140,7 @@
 
                 Swal.fire({
                     title: '¿Estás seguro?',
-                    text: "Este proveedor será eliminado de forma permanente.",
+                    text: "Este cliente será eliminado de forma permanente.",
                     icon: 'warning',
                     showCancelButton: true,
                     confirmButtonColor: '#ff3e1d',

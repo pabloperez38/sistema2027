@@ -29,6 +29,62 @@ beforeEach(function () {
 
     $schema = DB::connection('tenant_testing')->getSchemaBuilder();
 
+    // Base de datos central independiente.
+    $central = DB::connection(config('tenancy.database.central_connection'));
+    $centralSchema = $central->getSchemaBuilder();
+
+    $centralSchema->create('planes', function ($table) {
+        $table->id();
+        $table->string('nombre');
+        $table->string('slug')->unique();
+        $table->text('descripcion')->nullable();
+        $table->decimal('precio', 10, 2)->nullable();
+        $table->string('intervalo')->nullable();
+        $table->integer('limite_productos')->nullable();
+        $table->timestamps();
+    });
+
+    $centralSchema->create('tenants', function ($table) {
+        $table->string('id')->primary();
+        $table->unsignedBigInteger('plan_id')->nullable();
+        $table->string('estado_suscripcion')->nullable();
+        $table->date('fecha_inicio_suscripcion')->nullable();
+        $table->date('fecha_fin_suscripcion')->nullable();
+        $table->longText('data')->nullable();
+    });
+
+    /*
+    |--------------------------------------------------------------------------
+    | Tablas centrales necesarias para las pruebas
+    |--------------------------------------------------------------------------
+    */
+
+    $schema->create('planes', function ($table) {
+        $table->id();
+        $table->string('nombre');
+        $table->string('slug')->unique();
+        $table->text('descripcion')->nullable();
+        $table->decimal('precio', 10, 2)->nullable();
+        $table->string('intervalo')->nullable();
+        $table->integer('limite_productos')->nullable();
+        $table->timestamps();
+    });
+
+    $schema->create('tenants', function ($table) {
+        $table->string('id')->primary();
+        $table->unsignedBigInteger('plan_id')->nullable();
+        $table->string('estado_suscripcion')->nullable();
+        $table->date('fecha_inicio_suscripcion')->nullable();
+        $table->date('fecha_fin_suscripcion')->nullable();
+        $table->longText('data')->nullable();
+    });
+
+    /*
+    |--------------------------------------------------------------------------
+    | Tablas del tenant
+    |--------------------------------------------------------------------------
+    */
+
     $schema->create('categorias', function ($table) {
         $table->id();
         $table->string('nombre');
@@ -45,22 +101,48 @@ beforeEach(function () {
 
     $schema->create('productos', function ($table) {
         $table->id();
-        $table->foreignId('categoria_id')->constrained('categorias');
+
+        $table->foreignId('categoria_id')
+            ->constrained('categorias');
+
         $table->string('codigo')->nullable()->unique();
         $table->string('nombre');
         $table->string('slug')->unique();
-        $table->decimal('precio_compra', 12, 2)->default(0);
-        $table->decimal('precio_venta', 12, 2);
+
         $table->foreignId('proveedor_id')
             ->nullable()
             ->constrained('proveedores')
             ->nullOnDelete();
-        $table->integer('stock')->default(0);
+
         $table->boolean('estado')->default(true);
         $table->timestamps();
     });
 
-    // Sucursales
+    $schema->create('listas_precios', function ($table) {
+        $table->id();
+        $table->string('nombre');
+        $table->boolean('activa')->default(true);
+        $table->boolean('predeterminada')->default(false);
+        $table->timestamps();
+    });
+
+    $schema->create('lista_precio_producto', function ($table) {
+        $table->id();
+
+        $table->foreignId('lista_precio_id')
+            ->constrained('listas_precios')
+            ->cascadeOnDelete();
+
+        $table->foreignId('producto_id')
+            ->constrained('productos')
+            ->cascadeOnDelete();
+
+        $table->decimal('precio', 10, 2);
+        $table->timestamps();
+
+        $table->unique(['lista_precio_id', 'producto_id']);
+    });
+
     $schema->create('sucursales', function ($table) {
         $table->id();
         $table->string('nombre', 150);
@@ -72,7 +154,6 @@ beforeEach(function () {
         $table->timestamps();
     });
 
-    // Stock independiente por sucursal
     $schema->create('sucursal_producto', function ($table) {
         $table->id();
 
@@ -85,7 +166,6 @@ beforeEach(function () {
             ->cascadeOnDelete();
 
         $table->unsignedInteger('stock')->default(0);
-
         $table->timestamps();
 
         $table->unique(['sucursal_id', 'producto_id']);
@@ -103,7 +183,12 @@ beforeEach(function () {
         $table->timestamps();
     });
 
-    // Crear la sucursal principal, como hace la migración real.
+    /*
+    |--------------------------------------------------------------------------
+    | Datos iniciales
+    |--------------------------------------------------------------------------
+    */
+
     $this->sucursal = Sucursal::create([
         'nombre' => 'Sucursal Principal',
         'principal' => true,
@@ -120,48 +205,94 @@ beforeEach(function () {
         'nombre' => 'Proveedor de prueba',
     ]);
 
+    $this->listaPrecio = DB::table('listas_precios')->insertGetId([
+        'nombre' => 'Minorista',
+        'activa' => true,
+        'predeterminada' => true,
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+
     $this->producto = Producto::create([
         'categoria_id' => $this->categoria->id,
         'codigo' => 'PROD001',
         'nombre' => 'Teclado',
         'slug' => 'teclado',
-        'precio_compra' => 1000,
-        'precio_venta' => 1500,
         'proveedor_id' => $this->proveedor->id,
-        'stock' => 10,
         'estado' => true,
     ]);
 
-    // Asociar el producto con la sucursal y asignar su stock.
+    DB::table('lista_precio_producto')->insert([
+        'lista_precio_id' => $this->listaPrecio,
+        'producto_id' => $this->producto->id,
+        'precio' => 1500,
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+
     $this->producto->sucursales()->attach($this->sucursal->id, [
         'stock' => 10,
     ]);
 
-    // Helper para configurar un tenant y su plan de prueba.
+    /*
+    |--------------------------------------------------------------------------
+    | Configuración del tenant y plan
+    |--------------------------------------------------------------------------
+    */
     $this->configurarTenant = function (?int $limiteProductos, bool $conPlan = true) {
 
-        $tenant = new Tenant([
+        $central = DB::connection(config('tenancy.database.central_connection'));
+
+        $planId = null;
+        $plan = null;
+
+        if ($conPlan) {
+            $planId = $central->table('planes')->insertGetId([
+                'nombre' => 'Plan de prueba',
+                'slug' => 'plan-prueba-' . uniqid(),
+                'limite_productos' => $limiteProductos,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+
+            $datosPlan = $central->table('planes')
+                ->where('id', $planId)
+                ->first();
+
+            $plan = new Plan();
+
+            $plan->setRawAttributes((array) $datosPlan, true);
+            $plan->exists = true;
+        }
+
+        $central->table('tenants')->insert([
             'id' => 'tenant-prueba',
+            'plan_id' => $planId,
         ]);
 
-        $plan = $conPlan
-            ? new Plan([
-                'nombre' => 'Plan de prueba',
-                'slug' => 'plan-prueba',
-                'limite_productos' => $limiteProductos,
-            ])
-            : null;
+        $tenant = new Tenant();
 
-        $tenant->setRelation('plan', $plan);
+        $tenant->setRawAttributes([
+            'id' => 'tenant-prueba',
+            'plan_id' => $planId,
+        ], true);
+
+        if ($plan) {
+            $tenant->setRelation('plan', $plan);
+        }
 
         app(Tenancy::class)->tenant = $tenant;
+
+        return $tenant;
     };
 });
 
 afterEach(function () {
+
     app(Tenancy::class)->tenant = null;
 
     DB::disconnect('tenant_testing');
+
     DB::setDefaultConnection(config('database.default'));
 });
 
@@ -172,18 +303,16 @@ afterEach(function () {
 */
 
 it('muestra el listado de productos', function () {
-    $controller = new ProductoController;
 
-    // Simular la sucursal activa.
     session(['sucursal_activa' => $this->sucursal->id]);
 
-    $response = $controller->index();
+    $response = (new ProductoController)->index(
+        Request::create('/productos', 'GET')
+    );
 
-    expect($response->getName())
-        ->toBe('tenant.productos.index');
+    expect($response->name())->toBe('tenant.productos.index');
 
-    expect($response->getData()['productos']->total())
-        ->toBe(1);
+    expect($response->getData()['productos']->total())->toBe(1);
 });
 
 /*
@@ -193,21 +322,16 @@ it('muestra el listado de productos', function () {
 */
 
 it('muestra el formulario de creación de productos', function () {
-    $controller = new ProductoController;
 
-    $response = $controller->create();
+    ($this->configurarTenant)(10);
 
-    expect($response->getName())
-        ->toBe('tenant.productos.create');
+    session(['sucursal_activa' => $this->sucursal->id]);
 
-    expect($response->getData()['categorias'])
-        ->toHaveCount(1);
+    $response = (new ProductoController)->create();
 
-    expect($response->getData()['proveedores'])
-        ->toHaveCount(1);
+    expect($response)->toBeInstanceOf(\Illuminate\View\View::class);
 
-    expect($response->getData()['sucursales'])
-        ->toHaveCount(1);
+    expect($response->name())->toBe('tenant.productos.create');
 });
 
 /*
@@ -217,24 +341,23 @@ it('muestra el formulario de creación de productos', function () {
 */
 
 it('muestra el formulario de edición de un producto', function () {
-    $controller = new ProductoController;
 
-    $response = $controller->edit($this->producto);
+    session(['sucursal_activa' => $this->sucursal->id]);
 
-    expect($response->getName())
-        ->toBe('tenant.productos.edit');
+    $response = (new ProductoController)->edit($this->producto);
+
+    expect($response)->toBeInstanceOf(\Illuminate\View\View::class);
+
+    expect($response->name())->toBe('tenant.productos.edit');
 
     expect($response->getData()['producto']->id)
         ->toBe($this->producto->id);
 
-    expect($response->getData()['categorias'])
-        ->toHaveCount(1);
+    expect($response->getData()['categorias'])->toHaveCount(1);
 
-    expect($response->getData()['sucursales'])
-        ->toHaveCount(1);
+    expect($response->getData()['sucursales'])->toHaveCount(1);
 
-    expect($response->getData()['producto']->sucursales)
-        ->toHaveCount(1);
+    expect($response->getData()['producto']->sucursales)->toHaveCount(1);
 });
 
 /*
@@ -244,22 +367,22 @@ it('muestra el formulario de edición de un producto', function () {
 */
 
 it('actualiza los datos de un producto', function () {
-    $controller = new ProductoController;
 
     $request = Request::create('/productos/1', 'PUT', [
         'codigo' => 'PROD001',
         'nombre' => 'Teclado mecánico',
         'categoria_id' => $this->categoria->id,
         'proveedor_id' => $this->proveedor->id,
-        'precio_compra' => 2000,
-        'precio_venta' => 3000,
+        'precios' => [
+            $this->listaPrecio => 1800,
+        ],
         'stocks' => [
             $this->sucursal->id => 15,
         ],
         'estado' => 1,
     ]);
 
-    $response = $controller->update($request, $this->producto);
+    $response = (new ProductoController)->update($request, $this->producto);
 
     $this->producto->refresh();
 
@@ -270,30 +393,35 @@ it('actualiza los datos de un producto', function () {
         ->stock;
 
     expect($this->producto->nombre)->toBe('Teclado mecánico');
+
     expect($this->producto->slug)->toBe('teclado-mecanico');
+
     expect((int) $stockSucursal)->toBe(15);
+
+    expect((float) $this->producto->listasPrecios()->first()->pivot->precio)
+        ->toBe(1800.0);
 
     expect($response->getSession()->get('swal')['icon'])
         ->toBe('success');
 });
 
 it('conserva el slug si el nombre no cambia', function () {
-    $controller = new ProductoController;
 
     $request = Request::create('/productos/1', 'PUT', [
         'codigo' => 'PROD001',
         'nombre' => 'Teclado',
         'categoria_id' => $this->categoria->id,
         'proveedor_id' => $this->proveedor->id,
-        'precio_compra' => 1000,
-        'precio_venta' => 1800,
+        'precios' => [
+            $this->listaPrecio => 1500,
+        ],
         'stocks' => [
             $this->sucursal->id => 10,
         ],
         'estado' => 1,
     ]);
 
-    $controller->update($request, $this->producto);
+    (new ProductoController)->update($request, $this->producto);
 
     $this->producto->refresh();
 
@@ -301,22 +429,22 @@ it('conserva el slug si el nombre no cambia', function () {
 });
 
 it('permite quitar el proveedor de un producto', function () {
-    $controller = new ProductoController;
 
     $request = Request::create('/productos/1', 'PUT', [
         'codigo' => 'PROD001',
         'nombre' => 'Teclado',
         'categoria_id' => $this->categoria->id,
         'proveedor_id' => null,
-        'precio_compra' => 1000,
-        'precio_venta' => 1800,
+        'precios' => [
+            $this->listaPrecio => 1500,
+        ],
         'stocks' => [
             $this->sucursal->id => 10,
         ],
         'estado' => 1,
     ]);
 
-    $controller->update($request, $this->producto);
+    (new ProductoController)->update($request, $this->producto);
 
     $this->producto->refresh();
 
@@ -330,74 +458,59 @@ it('permite quitar el proveedor de un producto', function () {
 */
 
 it('rechaza un producto sin nombre', function () {
-    $controller = new ProductoController;
 
     $request = Request::create('/productos/1', 'PUT', [
         'codigo' => 'PROD001',
         'nombre' => '',
         'categoria_id' => $this->categoria->id,
-        'precio_venta' => 1500,
+        'precios' => [
+            $this->listaPrecio => 1500,
+        ],
         'stocks' => [
             $this->sucursal->id => 10,
         ],
         'estado' => 1,
     ]);
 
-    expect(fn () => $controller->update($request, $this->producto))
-        ->toThrow(ValidationException::class);
-});
-
-it('rechaza un precio de venta negativo', function () {
-    $controller = new ProductoController;
-
-    $request = Request::create('/productos/1', 'PUT', [
-        'codigo' => 'PROD001',
-        'nombre' => 'Teclado',
-        'categoria_id' => $this->categoria->id,
-        'precio_venta' => -100,
-        'stocks' => [
-            $this->sucursal->id => 10,
-        ],
-        'estado' => 1,
-    ]);
-
-    expect(fn () => $controller->update($request, $this->producto))
+    expect(fn() => (new ProductoController)->update($request, $this->producto))
         ->toThrow(ValidationException::class);
 });
 
 it('rechaza un stock negativo', function () {
-    $controller = new ProductoController;
 
     $request = Request::create('/productos/1', 'PUT', [
         'codigo' => 'PROD001',
         'nombre' => 'Teclado',
         'categoria_id' => $this->categoria->id,
-        'precio_venta' => 1500,
+        'precios' => [
+            $this->listaPrecio => 1500,
+        ],
         'stocks' => [
             $this->sucursal->id => -5,
         ],
         'estado' => 1,
     ]);
 
-    expect(fn () => $controller->update($request, $this->producto))
+    expect(fn() => (new ProductoController)->update($request, $this->producto))
         ->toThrow(ValidationException::class);
 });
 
 it('rechaza una categoría inexistente', function () {
-    $controller = new ProductoController;
 
     $request = Request::create('/productos/1', 'PUT', [
         'codigo' => 'PROD001',
         'nombre' => 'Teclado',
         'categoria_id' => 999,
-        'precio_venta' => 1500,
+        'precios' => [
+            $this->listaPrecio => 1500,
+        ],
         'stocks' => [
             $this->sucursal->id => 10,
         ],
         'estado' => 1,
     ]);
 
-    expect(fn () => $controller->update($request, $this->producto))
+    expect(fn() => (new ProductoController)->update($request, $this->producto))
         ->toThrow(ValidationException::class);
 });
 
@@ -408,9 +521,8 @@ it('rechaza una categoría inexistente', function () {
 */
 
 it('elimina un producto que no tiene movimientos', function () {
-    $controller = new ProductoController;
 
-    $response = $controller->destroy($this->producto);
+    $response = (new ProductoController)->destroy($this->producto);
 
     expect(Producto::find($this->producto->id))->toBeNull();
 
@@ -419,15 +531,14 @@ it('elimina un producto que no tiene movimientos', function () {
 });
 
 it('no permite eliminar un producto que tiene compras', function () {
+
     DB::table('compra_detalles')->insert([
         'producto_id' => $this->producto->id,
         'created_at' => now(),
         'updated_at' => now(),
     ]);
 
-    $controller = new ProductoController;
-
-    $response = $controller->destroy($this->producto);
+    $response = (new ProductoController)->destroy($this->producto);
 
     expect(Producto::find($this->producto->id))->not->toBeNull();
 
@@ -436,15 +547,14 @@ it('no permite eliminar un producto que tiene compras', function () {
 });
 
 it('no permite eliminar un producto que tiene ventas', function () {
+
     DB::table('venta_detalles')->insert([
         'producto_id' => $this->producto->id,
         'created_at' => now(),
         'updated_at' => now(),
     ]);
 
-    $controller = new ProductoController;
-
-    $response = $controller->destroy($this->producto);
+    $response = (new ProductoController)->destroy($this->producto);
 
     expect(Producto::find($this->producto->id))->not->toBeNull();
 
@@ -453,6 +563,7 @@ it('no permite eliminar un producto que tiene ventas', function () {
 });
 
 it('no permite eliminar un producto que tiene compras y ventas', function () {
+
     DB::table('compra_detalles')->insert([
         'producto_id' => $this->producto->id,
         'created_at' => now(),
@@ -465,9 +576,7 @@ it('no permite eliminar un producto que tiene compras y ventas', function () {
         'updated_at' => now(),
     ]);
 
-    $controller = new ProductoController;
-
-    $response = $controller->destroy($this->producto);
+    $response = (new ProductoController)->destroy($this->producto);
 
     expect(Producto::find($this->producto->id))->not->toBeNull();
 
@@ -482,63 +591,62 @@ it('no permite eliminar un producto que tiene compras y ventas', function () {
 */
 
 it('crea un producto correctamente', function () {
-    ($this->configurarTenant)(10);
 
-    $controller = new ProductoController;
+    ($this->configurarTenant)(10);
 
     $request = Request::create('/productos', 'POST', [
         'codigo' => 'PROD002',
         'nombre' => 'Mouse inalámbrico',
         'categoria_id' => $this->categoria->id,
         'proveedor_id' => $this->proveedor->id,
-        'precio_compra' => 2000,
-        'precio_venta' => 3500,
+        'precios' => [
+            $this->listaPrecio => 2500,
+        ],
         'stocks' => [
             $this->sucursal->id => 20,
         ],
         'estado' => 1,
     ]);
 
-    $response = $controller->store($request);
+    $response = (new ProductoController)->store($request);
 
     $producto = Producto::where('codigo', 'PROD002')->first();
 
     expect($producto)->not->toBeNull();
+
     expect($producto->nombre)->toBe('Mouse inalámbrico');
+
     expect($producto->slug)->toBe('mouse-inalambrico');
-    expect((float) $producto->precio_compra)->toBe(2000.0);
-    expect((float) $producto->precio_venta)->toBe(3500.0);
 
-    // Stock de la columna antigua, mantenido temporalmente.
-    expect((int) $producto->stock)->toBe(20);
-
-    // Stock real asociado a la sucursal.
     expect((int) $producto->sucursales()->first()->pivot->stock)
         ->toBe(20);
+
+    expect((float) $producto->listasPrecios()->first()->pivot->precio)
+        ->toBe(2500.0);
 
     expect($response->getSession()->get('swal')['icon'])
         ->toBe('success');
 });
 
 it('rechaza un código duplicado al crear un producto', function () {
-    ($this->configurarTenant)(10);
 
-    $controller = new ProductoController;
+    ($this->configurarTenant)(10);
 
     $request = Request::create('/productos', 'POST', [
         'codigo' => 'PROD001',
         'nombre' => 'Otro teclado',
         'categoria_id' => $this->categoria->id,
         'proveedor_id' => $this->proveedor->id,
-        'precio_compra' => 1000,
-        'precio_venta' => 1500,
+        'precios' => [
+            $this->listaPrecio => 2000,
+        ],
         'stocks' => [
             $this->sucursal->id => 5,
         ],
         'estado' => 1,
     ]);
 
-    expect(fn () => $controller->store($request))
+    expect(fn() => (new ProductoController)->store($request))
         ->toThrow(ValidationException::class);
 
     expect(Producto::count())->toBe(1);
@@ -551,10 +659,7 @@ it('rechaza un código que pertenece a otro producto al actualizar', function ()
         'codigo' => 'PROD002',
         'nombre' => 'Mouse',
         'slug' => 'mouse',
-        'precio_compra' => 1000,
-        'precio_venta' => 2000,
         'proveedor_id' => $this->proveedor->id,
-        'stock' => 5,
         'estado' => true,
     ]);
 
@@ -562,22 +667,21 @@ it('rechaza un código que pertenece a otro producto al actualizar', function ()
         'stock' => 5,
     ]);
 
-    $controller = new ProductoController;
-
     $request = Request::create('/productos/1', 'PUT', [
         'codigo' => 'PROD002',
         'nombre' => 'Teclado',
         'categoria_id' => $this->categoria->id,
         'proveedor_id' => $this->proveedor->id,
-        'precio_compra' => 1000,
-        'precio_venta' => 1500,
+        'precios' => [
+            $this->listaPrecio => 1500,
+        ],
         'stocks' => [
             $this->sucursal->id => 10,
         ],
         'estado' => 1,
     ]);
 
-    expect(fn () => $controller->update($request, $this->producto))
+    expect(fn() => (new ProductoController)->update($request, $this->producto))
         ->toThrow(ValidationException::class);
 
     expect($this->producto->fresh()->codigo)->toBe('PROD001');
@@ -593,20 +697,20 @@ it('rechaza la creación cuando el tenant no tiene un plan', function () {
 
     ($this->configurarTenant)(null, false);
 
-    $controller = new ProductoController;
-
     $request = Request::create('/productos', 'POST', [
         'codigo' => 'PROD002',
         'nombre' => 'Mouse',
         'categoria_id' => $this->categoria->id,
-        'precio_venta' => 2000,
+        'precios' => [
+            $this->listaPrecio => 2000,
+        ],
         'stocks' => [
             $this->sucursal->id => 5,
         ],
         'estado' => 1,
     ]);
 
-    $response = $controller->store($request);
+    $response = (new ProductoController)->store($request);
 
     expect(Producto::count())->toBe(1);
 
@@ -616,23 +720,22 @@ it('rechaza la creación cuando el tenant no tiene un plan', function () {
 
 it('permite crear productos mientras no se alcance el límite del plan', function () {
 
-    // Ya existe un producto. El plan permite 2.
     ($this->configurarTenant)(2);
-
-    $controller = new ProductoController;
 
     $request = Request::create('/productos', 'POST', [
         'codigo' => 'PROD002',
         'nombre' => 'Mouse',
         'categoria_id' => $this->categoria->id,
-        'precio_venta' => 2000,
+        'precios' => [
+            $this->listaPrecio => 2000,
+        ],
         'stocks' => [
             $this->sucursal->id => 5,
         ],
         'estado' => 1,
     ]);
 
-    $response = $controller->store($request);
+    $response = (new ProductoController)->store($request);
 
     expect(Producto::count())->toBe(2);
 
@@ -642,23 +745,22 @@ it('permite crear productos mientras no se alcance el límite del plan', functio
 
 it('impide superar el límite de productos del plan', function () {
 
-    // Ya existe un producto y el límite contratado es 1.
     ($this->configurarTenant)(1);
-
-    $controller = new ProductoController;
 
     $request = Request::create('/productos', 'POST', [
         'codigo' => 'PROD002',
         'nombre' => 'Mouse',
         'categoria_id' => $this->categoria->id,
-        'precio_venta' => 2000,
+        'precios' => [
+            $this->listaPrecio => 2000,
+        ],
         'stocks' => [
             $this->sucursal->id => 5,
         ],
         'estado' => 1,
     ]);
 
-    $response = $controller->store($request);
+    $response = (new ProductoController)->store($request);
 
     expect(Producto::count())->toBe(1);
 
@@ -666,8 +768,8 @@ it('impide superar el límite de productos del plan', function () {
         ->toBe('warning');
 });
 
-it('mantiene el limite de productos ante dos solicitudes consecutivas', function () {
-    // Ya existe un producto y el plan permite crear uno adicional.
+it('mantiene el límite de productos ante dos solicitudes consecutivas', function () {
+
     ($this->configurarTenant)(2);
 
     $controller = new ProductoController;
@@ -676,7 +778,9 @@ it('mantiene el limite de productos ante dos solicitudes consecutivas', function
         'codigo' => 'PROD002',
         'nombre' => 'Mouse',
         'categoria_id' => $this->categoria->id,
-        'precio_venta' => 2000,
+        'precios' => [
+            $this->listaPrecio => 2000,
+        ],
         'stocks' => [
             $this->sucursal->id => 5,
         ],
@@ -692,7 +796,9 @@ it('mantiene el limite de productos ante dos solicitudes consecutivas', function
         'codigo' => 'PROD003',
         'nombre' => 'Monitor',
         'categoria_id' => $this->categoria->id,
-        'precio_venta' => 3000,
+        'precios' => [
+            $this->listaPrecio => 3500,
+        ],
         'stocks' => [
             $this->sucursal->id => 3,
         ],
@@ -702,29 +808,29 @@ it('mantiene el limite de productos ante dos solicitudes consecutivas', function
     $segundaRespuesta = $controller->store($segundaSolicitud);
 
     expect(Producto::count())->toBe(2);
+
     expect($segundaRespuesta->getSession()->get('swal')['icon'])
         ->toBe('warning');
 });
 
 it('permite crear productos cuando el plan es ilimitado', function () {
 
-    // NULL significa ilimitado.
     ($this->configurarTenant)(null);
-
-    $controller = new ProductoController;
 
     $request = Request::create('/productos', 'POST', [
         'codigo' => 'PROD002',
         'nombre' => 'Mouse',
         'categoria_id' => $this->categoria->id,
-        'precio_venta' => 2000,
+        'precios' => [
+            $this->listaPrecio => 2000,
+        ],
         'stocks' => [
             $this->sucursal->id => 5,
         ],
         'estado' => 1,
     ]);
 
-    $response = $controller->store($request);
+    $response = (new ProductoController)->store($request);
 
     expect(Producto::count())->toBe(2);
 

@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Tenant;
 use App\Http\Controllers\Controller;
 use App\Models\Cliente;
 use Illuminate\Http\Request;
+use App\Models\ListaPrecio;
+use Illuminate\Validation\Rule;
 
 class ClienteController extends Controller
 {
@@ -17,7 +19,9 @@ class ClienteController extends Controller
     // Listar clientes
     public function index()
     {
-        $clientes = Cliente::orderBy('id', 'desc')->paginate(10);
+        $clientes = Cliente::with('listaPrecio')
+            ->orderBy('id', 'desc')
+            ->paginate(10);
 
         return view('tenant.clientes.index', compact('clientes'));
     }
@@ -25,7 +29,12 @@ class ClienteController extends Controller
     // Mostrar formulario de creación
     public function create()
     {
-        return view('tenant.clientes.create');
+        $listasPrecios = ListaPrecio::where('activa', true)
+            ->orderByDesc('predeterminada')
+            ->orderBy('nombre')
+            ->get();
+
+        return view('tenant.clientes.create', compact('listasPrecios'));
     }
 
     // Guardar cliente
@@ -35,11 +44,19 @@ class ClienteController extends Controller
             'nombre' => 'required|string|max:255',
             'telefono' => 'nullable|string|max:255',
             'direccion' => 'nullable|string|max:255',
+            'lista_precio_id' => [
+                'required',
+                'integer',
+                Rule::exists('listas_precios', 'id')
+                    ->where(fn($query) => $query->where('activa', true)),
+            ],
         ], [
             'nombre.required' => 'El nombre del cliente es obligatorio.',
             'nombre.max' => 'El nombre no puede superar los 255 caracteres.',
             'telefono.max' => 'El teléfono no puede superar los 255 caracteres.',
             'direccion.max' => 'La dirección no puede superar los 255 caracteres.',
+            'lista_precio_id.required' => 'Debés seleccionar una lista de precios.',
+            'lista_precio_id.exists' => 'La lista de precios seleccionada no existe o está inactiva.',
         ]);
 
         Cliente::create($validated);
@@ -68,7 +85,12 @@ class ClienteController extends Controller
             ]);
         }
 
-        return view('tenant.clientes.edit', compact('cliente'));
+        $listasPrecios = ListaPrecio::where('activa', true)
+            ->orderByDesc('predeterminada')
+            ->orderBy('nombre')
+            ->get();
+
+        return view('tenant.clientes.edit', compact('cliente', 'listasPrecios'));
     }
 
     // Actualizar cliente
@@ -86,11 +108,19 @@ class ClienteController extends Controller
             'nombre' => 'required|string|max:255',
             'telefono' => 'nullable|string|max:255',
             'direccion' => 'nullable|string|max:255',
+            'lista_precio_id' => [
+                'required',
+                'integer',
+                Rule::exists('listas_precios', 'id')
+                    ->where(fn($query) => $query->where('activa', true)),
+            ],
         ], [
             'nombre.required' => 'El nombre del cliente es obligatorio.',
             'nombre.max' => 'El nombre no puede superar los 255 caracteres.',
             'telefono.max' => 'El teléfono no puede superar los 255 caracteres.',
             'direccion.max' => 'La dirección no puede superar los 255 caracteres.',
+            'lista_precio_id.required' => 'Debés seleccionar una lista de precios.',
+            'lista_precio_id.exists' => 'La lista de precios seleccionada no existe o está inactiva.',
         ]);
 
         $cliente->update($validated);

@@ -115,6 +115,11 @@ class ListaPrecioController extends Controller
             'activa' => ['required', 'boolean'],
         ]);
 
+        // La lista predeterminada siempre debe permanecer activa.
+        if ($listaPrecio->predeterminada) {
+            $validated['activa'] = true;
+        }
+
         $listaPrecio->update($validated);
 
         return redirect()
@@ -145,14 +150,15 @@ class ListaPrecioController extends Controller
     public function establecerPredeterminada(ListaPrecio $listaPrecio)
     {
         if (!$listaPrecio->activa) {
-            return back()->with('error', 'No se puede establecer como predeterminada una lista inactiva.');
+            return back()->with('error', 'No se puede establecer una lista inactiva.');
         }
 
         DB::transaction(function () use ($listaPrecio) {
-            ListaPrecio::where('predeterminada', true)
+            ListaPrecio::query()
                 ->update(['predeterminada' => false]);
 
-            $listaPrecio->update(['predeterminada' => true]);
+            ListaPrecio::where('id', $listaPrecio->id)
+                ->update(['predeterminada' => true]);
         });
 
         return redirect()

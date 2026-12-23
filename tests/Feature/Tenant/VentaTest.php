@@ -1,3 +1,4 @@
+
 <?php
 
 use App\Http\Controllers\Tenant\VentaController;
@@ -53,7 +54,6 @@ beforeEach(function () {
         'activa' => true,
     ]);
 
-    // Establecer la sucursal activa.
     session([
         'sucursal_activa' => $this->sucursal->id,
     ]);
@@ -81,29 +81,69 @@ beforeEach(function () {
     });
 
     // =====================================================
+    // LISTAS DE PRECIOS
+    // =====================================================
+
+    $schema->create('listas_precios', function (Blueprint $table) {
+        $table->id();
+        $table->string('nombre');
+        $table->text('descripcion')->nullable();
+        $table->boolean('predeterminada')->default(false);
+        $table->boolean('activa')->default(true);
+        $table->timestamps();
+    });
+
+    $this->listaPrecio = DB::table('listas_precios')->insertGetId([
+        'nombre' => 'Minorista',
+        'descripcion' => null,
+        'predeterminada' => true,
+        'activa' => true,
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+
+    // =====================================================
     // PRODUCTOS
     // =====================================================
 
     $schema->create('productos', function (Blueprint $table) {
         $table->id();
+
         $table->foreignId('categoria_id')
             ->constrained('categorias');
 
         $table->string('codigo')->nullable();
         $table->string('nombre');
         $table->string('slug');
-        $table->decimal('precio_compra', 12, 2)->default(0);
-        $table->decimal('precio_venta', 12, 2);
 
         $table->foreignId('proveedor_id')
             ->nullable()
             ->constrained('proveedores');
 
-        // Campo legacy. El stock operativo está en sucursal_producto.
-        $table->integer('stock')->default(0);
-
         $table->boolean('estado')->default(true);
         $table->timestamps();
+    });
+
+    // =====================================================
+    // PRECIOS POR LISTA
+    // =====================================================
+
+    $schema->create('lista_precio_producto', function (Blueprint $table) {
+        $table->id();
+
+        $table->foreignId('lista_precio_id')
+            ->constrained('listas_precios')
+            ->cascadeOnDelete();
+
+        $table->foreignId('producto_id')
+            ->constrained('productos')
+            ->cascadeOnDelete();
+
+        $table->decimal('precio', 10, 2);
+
+        $table->timestamps();
+
+        $table->unique(['lista_precio_id', 'producto_id']);
     });
 
     // =====================================================
@@ -136,6 +176,12 @@ beforeEach(function () {
         $table->string('nombre');
         $table->string('telefono')->nullable();
         $table->string('direccion')->nullable();
+
+        $table->foreignId('lista_precio_id')
+            ->nullable()
+            ->constrained('listas_precios')
+            ->nullOnDelete();
+
         $table->boolean('es_consumidor_final')->default(false);
         $table->timestamps();
     });
@@ -165,7 +211,6 @@ beforeEach(function () {
         $table->decimal('total', 12, 2)->default(0);
         $table->text('observaciones')->nullable();
 
-        // Las ventas se registran directamente confirmadas.
         $table->string('estado')->default('confirmada');
 
         $table->timestamps();
@@ -314,12 +359,42 @@ beforeEach(function () {
         'updated_at' => now(),
     ]);
 
+    // =====================================================
+    // CLIENTES
+    // =====================================================
+
+    // El ID 1 está reservado para Consumidor Final.
+    // Se crea primero para respetar la estructura real.
+    DB::table('clientes')->insert([
+        'id' => 1,
+        'nombre' => 'Consumidor Final',
+        'telefono' => null,
+        'direccion' => null,
+        'lista_precio_id' => null,
+        'es_consumidor_final' => true,
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+
+    // Cliente comercial de prueba.
+    // Su ID será diferente de 1.
     $this->cliente = Cliente::create([
         'nombre' => 'Cliente de prueba',
         'es_consumidor_final' => false,
     ]);
 
-    // Caja de la sucursal principal.
+    DB::table('clientes')
+        ->where('id', $this->cliente->id)
+        ->update([
+            'lista_precio_id' => $this->listaPrecio,
+        ]);
+
+    $this->cliente->refresh();
+
+    // =====================================================
+    // CAJA
+    // =====================================================
+
     $caja = Caja::create([
         'sucursal_id' => $this->sucursal->id,
         'nombre' => 'Caja principal',
@@ -333,16 +408,25 @@ beforeEach(function () {
         'fecha_cierre' => null,
     ]);
 
-    // Producto de prueba.
+    // =====================================================
+    // PRODUCTO DE PRUEBA
+    // =====================================================
+
     $this->producto = Producto::create([
         'categoria_id' => $categoria,
         'proveedor_id' => $proveedor,
         'nombre' => 'Producto de prueba',
         'slug' => 'producto-prueba',
-        'precio_compra' => 50,
-        'precio_venta' => 100,
-        'stock' => 20,
         'estado' => true,
+    ]);
+
+    // Precio del producto en la lista Minorista.
+    DB::table('lista_precio_producto')->insert([
+        'lista_precio_id' => $this->listaPrecio,
+        'producto_id' => $this->producto->id,
+        'precio' => 100,
+        'created_at' => now(),
+        'updated_at' => now(),
     ]);
 
     // Stock operativo: 20 unidades en la sucursal principal.
@@ -389,7 +473,6 @@ test('registra una venta correctamente y descuenta el stock', function () {
             [
                 'producto_id' => $this->producto->id,
                 'cantidad' => 2,
-                'precio_unitario' => 100,
             ],
         ],
     ]);
@@ -420,7 +503,6 @@ test('calcula correctamente el descuento general', function () {
             [
                 'producto_id' => $this->producto->id,
                 'cantidad' => 2,
-                'precio_unitario' => 100,
             ],
         ],
     ]);
@@ -434,7 +516,7 @@ test('calcula correctamente el descuento general', function () {
         ->and((float) $venta->total)->toBe(180.0);
 });
 
-test('calcula correctamente los impuestos', function () {
+test('no aplica impuestos a las ventas', function () {
 
     $request = Request::create('/ventas', 'POST', [
         'cliente_id' => $this->cliente->id,
@@ -445,7 +527,6 @@ test('calcula correctamente los impuestos', function () {
             [
                 'producto_id' => $this->producto->id,
                 'cantidad' => 1,
-                'precio_unitario' => 100,
             ],
         ],
     ]);
@@ -455,8 +536,8 @@ test('calcula correctamente los impuestos', function () {
     $venta = Venta::first();
 
     expect((float) $venta->subtotal)->toBe(100.0)
-        ->and((float) $venta->impuestos)->toBe(21.0)
-        ->and((float) $venta->total)->toBe(121.0);
+        ->and((float) $venta->impuestos)->toBe(0.0)
+        ->and((float) $venta->total)->toBe(100.0);
 });
 
 /*
@@ -481,7 +562,6 @@ test('rechaza una venta cuando no hay stock suficiente', function () {
             [
                 'producto_id' => $this->producto->id,
                 'cantidad' => 2,
-                'precio_unitario' => 100,
             ],
         ],
     ]);
@@ -494,6 +574,7 @@ test('rechaza una venta cuando no hay stock suficiente', function () {
 });
 
 test('mantiene el stock cuando dos solicitudes alcanzan el limite disponible', function () {
+
     $primeraSolicitud = Request::create('/ventas', 'POST', [
         'cliente_id' => $this->cliente->id,
         'fecha' => now()->format('Y-m-d H:i:s'),
@@ -503,7 +584,6 @@ test('mantiene el stock cuando dos solicitudes alcanzan el limite disponible', f
             [
                 'producto_id' => $this->producto->id,
                 'cantidad' => 12,
-                'precio_unitario' => 100,
             ],
         ],
     ]);
@@ -519,7 +599,6 @@ test('mantiene el stock cuando dos solicitudes alcanzan el limite disponible', f
             [
                 'producto_id' => $this->producto->id,
                 'cantidad' => 9,
-                'precio_unitario' => 100,
             ],
         ],
     ]);
@@ -550,7 +629,6 @@ test('registra una venta con pago en efectivo y movimiento de caja', function ()
             [
                 'producto_id' => $this->producto->id,
                 'cantidad' => 1,
-                'precio_unitario' => 100,
             ],
         ],
         'pagos' => [
@@ -590,7 +668,6 @@ test('rechaza pagos si no existe una apertura de caja', function () {
             [
                 'producto_id' => $this->producto->id,
                 'cantidad' => 1,
-                'precio_unitario' => 100,
             ],
         ],
         'pagos' => [
@@ -626,7 +703,6 @@ test('anula una venta y recupera el stock', function () {
             [
                 'producto_id' => $this->producto->id,
                 'cantidad' => 3,
-                'precio_unitario' => 100,
             ],
         ],
     ]);
@@ -652,7 +728,6 @@ test('no permite anular una venta que ya está anulada', function () {
             [
                 'producto_id' => $this->producto->id,
                 'cantidad' => 1,
-                'precio_unitario' => 100,
             ],
         ],
     ]);
@@ -677,7 +752,6 @@ test('no permite anular una venta que ya está anulada', function () {
 
 test('registra un pago parcial de una venta', function () {
 
-    // Creamos una venta de $200 sin pagos.
     $requestVenta = Request::create('/ventas', 'POST', [
         'cliente_id' => $this->cliente->id,
         'fecha' => now()->format('Y-m-d H:i:s'),
@@ -687,7 +761,6 @@ test('registra un pago parcial de una venta', function () {
             [
                 'producto_id' => $this->producto->id,
                 'cantidad' => 2,
-                'precio_unitario' => 100,
             ],
         ],
     ]);
@@ -696,7 +769,6 @@ test('registra un pago parcial de una venta', function () {
 
     $venta = Venta::first();
 
-    // Registramos un pago parcial de $50.
     $requestPago = Request::create(
         '/ventas/'.$venta->id.'/registrar-pago',
         'POST',
@@ -729,7 +801,6 @@ test('permite completar el pago de una venta', function () {
             [
                 'producto_id' => $this->producto->id,
                 'cantidad' => 1,
-                'precio_unitario' => 100,
             ],
         ],
     ]);
@@ -769,7 +840,6 @@ test('rechaza un pago superior al saldo pendiente de una venta', function () {
             [
                 'producto_id' => $this->producto->id,
                 'cantidad' => 1,
-                'precio_unitario' => 100,
             ],
         ],
     ]);
@@ -816,7 +886,6 @@ test('al anular una venta con pago recupera el stock y registra un egreso', func
             [
                 'producto_id' => $this->producto->id,
                 'cantidad' => 2,
-                'precio_unitario' => 100,
             ],
         ],
     ]);
@@ -825,7 +894,6 @@ test('al anular una venta con pago recupera el stock y registra un egreso', func
 
     $venta = Venta::first();
 
-    // Registramos un pago de $200.
     $requestPago = Request::create(
         '/ventas/'.$venta->id.'/registrar-pago',
         'POST',
@@ -841,7 +909,6 @@ test('al anular una venta con pago recupera el stock y registra un egreso', func
 
     app(VentaController::class)->registrarPagoVenta($requestPago, $venta);
 
-    // Anulamos la venta.
     app(VentaController::class)->anular($venta->fresh());
 
     expect($venta->fresh()->estado)->toBe('anulada')
@@ -905,10 +972,8 @@ it('consulta la cuenta corriente y calcula correctamente los saldos', function (
 
 it('no permite consultar cuenta corriente para consumidor final', function () {
 
-    $cliente = Cliente::create([
-        'nombre' => 'Consumidor Final',
-        'es_consumidor_final' => true,
-    ]);
+    // Se utiliza el Consumidor Final reservado con ID 1.
+    $cliente = Cliente::findOrFail(1);
 
     $response = app(VentaController::class)
         ->cuentaCorriente($cliente);
@@ -1090,10 +1155,8 @@ it('rechaza saldar una cuenta cuando el cliente no tiene deudas', function () {
 
 it('no permite saldar cuenta corriente para consumidor final', function () {
 
-    $cliente = Cliente::create([
-        'nombre' => 'Consumidor Final',
-        'es_consumidor_final' => true,
-    ]);
+    // Se utiliza el Consumidor Final reservado con ID 1.
+    $cliente = Cliente::findOrFail(1);
 
     $request = Request::create('/ventas/saldar-cuenta', 'POST', [
         'pagos' => [

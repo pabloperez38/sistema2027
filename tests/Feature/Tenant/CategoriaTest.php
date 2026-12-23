@@ -102,8 +102,10 @@ it('muestra el listado de categorías', function () {
 | CREATE
 |--------------------------------------------------------------------------
 */
-
 it('muestra el formulario de creación de categorías', function () {
+
+    // Configuramos un tenant con un plan que permite crear categorías.
+    ($this->configurarTenant)(10);
 
     $controller = new CategoriaController;
 
@@ -172,7 +174,7 @@ it('rechaza la creación de una categoría sin nombre', function () {
         'estado' => 1,
     ]);
 
-    expect(fn () => $controller->store($request))
+    expect(fn() => $controller->store($request))
         ->toThrow(ValidationException::class);
 
     expect(Categoria::count())->toBe(1);
@@ -189,7 +191,7 @@ it('rechaza la creación de una categoría con nombre duplicado', function () {
         'estado' => 1,
     ]);
 
-    expect(fn () => $controller->store($request))
+    expect(fn() => $controller->store($request))
         ->toThrow(ValidationException::class);
 
     expect(Categoria::count())->toBe(1);
@@ -251,7 +253,7 @@ it('rechaza actualizar una categoría sin nombre', function () {
         'estado' => 1,
     ]);
 
-    expect(fn () => $controller->update($request, $this->categoria))
+    expect(fn() => $controller->update($request, $this->categoria))
         ->toThrow(ValidationException::class);
 });
 
@@ -270,7 +272,7 @@ it('rechaza actualizar una categoría con el nombre de otra existente', function
         'estado' => 1,
     ]);
 
-    expect(fn () => $controller->update($request, $this->categoria))
+    expect(fn() => $controller->update($request, $this->categoria))
         ->toThrow(ValidationException::class);
 
     expect($this->categoria->fresh()->nombre)
