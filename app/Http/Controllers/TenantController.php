@@ -120,7 +120,7 @@ class TenantController extends Controller
         $tenant->save();
 
         // 3. Crear el dominio
-        $centralDomain = env('CENTRAL_DOMAIN', 'sistemadeventas.test');
+        $centralDomain = config('tenancy.central_domains.0');
 
         $tenant->domains()->create([
             'domain' => strtolower($request->subdomain) . '.' . $centralDomain,

@@ -41,7 +41,7 @@
                                 <span class="input-group-text"><i class="bx bx-globe"></i></span>
                                 <input type="text" class="form-control bg-light" id="subdomain"
                                     value="{{ $tenant->id }}" readonly />
-                                <span class="input-group-text">.{{ env('CENTRAL_DOMAIN', 'mitienda.test') }}</span>
+                                <span class="input-group-text">.{{ config('tenancy.central_domains.0') }}</span>
                             </div>
                             <small class="form-text text-muted">El subdominio es el identificador único del tenant y no se
                                 puede modificar.</small>

@@ -41,7 +41,7 @@
                                 <input type="text" class="form-control @error('subdomain') is-invalid @enderror"
                                     id="subdomain" name="subdomain" value="{{ old('subdomain') }}" placeholder="calzados"
                                     required autocomplete="off" />
-                                <span class="input-group-text">.{{ env('CENTRAL_DOMAIN', 'mitienda.test') }}</span>
+                                <span class="input-group-text">.{{ config('tenancy.central_domains.0') }}</span>
                             </div>
                             @error('subdomain')
                                 <div class="invalid-feedback d-block">{{ $message }}</div>
