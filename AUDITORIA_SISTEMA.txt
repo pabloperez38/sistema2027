@@ -1,126 +1,158 @@
-PENDIENTES DE AUDITORIA - SISTEMA VENTANEXO
-Fecha de actualizacion: 2026-12-21
+AUDITORIA PENDIENTE - SISTEMA VENTANEXO
+Fecha de actualizacion: 2026-12-23
 Entorno revisado: C:\wamp64\www\sistemadeventas
+Commit revisado: fdb0936
 
-Estado de verificacion:
-- 285 pruebas aprobadas con 768 aserciones.
-- Se agregaron 3 pruebas del borde de concurrencia para stock y limites.
-- Composer: manifest valido.
-- Vite: compilacion de produccion aprobada.
-- Rutas: 115 rutas detectadas sin errores de registro.
-- Health check local /up: HTTP 200, "Application up".
-- Entorno local: PHP 8.4.15, Laravel 13.46.0, MySQL, MySQLi.
-- El entorno revisado es local; no confirma la configuracion real de produccion.
+RESULTADO
+--------
 
-Este archivo contiene solo asuntos que siguen pendientes o requieren una decision.
-Los asuntos resueltos quedaron eliminados de esta revision.
+Los puntos resueltos quedan excluidos de este archivo.
+Solo se incluyen las tareas pendientes, ordenadas por prioridad.
 
 
-PENDIENTES DE PRIORIDAD ALTA
-----------------------------
+PRIORIDAD CRITICA
+-----------------
 
-1. Definir y aplicar roles y permisos internos por tenant
+No hay tareas criticas pendientes verificadas en este momento.
+
+Las vulnerabilidades de Composer fueron resueltas:
+- Composer audit no informa vulnerabilidades.
+- Se mantiene como control obligatorio repetir composer audit en cada
+  actualizacion de dependencias.
+
+
+PRIORIDAD ALTA
+--------------
+
+1. Definir roles y permisos internos por tenant
 Estado:
-- Existe un unico control central principal mediante es_admin.
-- Las rutas operativas tenant autentican, verifican correo y suscripcion,
-  pero no definen roles internos ni permisos por operacion.
-Accion pendiente:
-- Definir los roles necesarios y las operaciones permitidas para cada uno.
-- Agregar politicas o permisos y aplicar autorizacion en rutas y acciones
-  sensibles.
-- Agregar pruebas de acceso permitido y denegado por rol.
+- Existe un unico control central mediante es_admin.
+- Las rutas tenant autentican, verifican correo y suscripcion.
+- No se observaron roles internos ni permisos por operacion.
+Accion:
+- Definir administrador, vendedor, cajero y otros roles segun el negocio.
+- Implementar Policies, Gates o permisos por operacion.
+- Proteger controllers y vistas sensibles.
+- Agregar pruebas de acceso permitido y denegado.
 
-2. Completar las pruebas de suscripcion y bloqueo de rutas
+2. Completar las pruebas reales de suscripcion
 Estado:
-- Hay pruebas de vencimiento y de ejecucion directa del middleware.
-- Todavia no consta cobertura suficiente de la solicitud HTTP completa para
-  todos los estados y rutas protegidas.
-Accion pendiente:
-- Confirmar el comportamiento esperado de prueba_gratis sin fecha de fin.
-- Cubrir activa, prueba vigente, prueba vencida, vencida, cancelada y
-  fecha de fin nula.
-- Cubrir el bloqueo HTTP de las rutas operativas para cada estado invalido.
+- Hay pruebas del middleware y solicitudes HTTP sinteticas.
+- Hay cobertura para activa, prueba vigente, vencida, cancelada y estado nulo.
+Accion:
+- Confirmar la politica funcional de prueba_gratis sin fecha de fin.
+- Cubrir todas las rutas operativas reales protegidas por suscripcion.
+- Mantener pruebas separadas para central y tenant.
 
-
-PENDIENTES DE PRIORIDAD MEDIA
------------------------------
-
-3. Verificar limites concurrentes de productos, categorias y sucursales
+3. Validar concurrencia real en MySQL
 Estado:
-- Productos, categorias y sucursales usan bloqueo lockForUpdate sobre el
-  tenant dentro de una transaccion central.
-- Se agregaron pruebas del borde: stock compartido, limite de productos y
-  limite de categorias.
-- Estas pruebas representan solicitudes consecutivas que alcanzan el limite;
-  el entorno actual no permite una ejecucion simultanea multiproceso fiable
-  con las bases SQLite temporales.
-- Falta validar el comportamiento real bajo concurrencia y documentar que
-  el bloqueo funciona con el motor de base de datos elegido.
-Accion pendiente:
-- Ejecutar pruebas concurrentes reales o documentar una limitacion si la
-  infraestructura de pruebas no puede representarlas.
-- Revisar especialmente la separacion entre transaccion central y transaccion
-  tenant, que debe permanecer consistente ante errores parciales.
+- Ventas, compras, caja, transferencias y limites usan transacciones o
+  bloqueo pesimista lockForUpdate.
+- Las pruebas actuales son casos consecutivos y no concurrencia real
+  multiproceso.
+Accion:
+- Ejecutar dos o mas procesos simultaneos con MySQL.
+- Verificar stock compartido y limites de productos, categorias y sucursales.
+- Confirmar que no ocurran incrementos dobles ni estados parciales.
 
-4. Incorporar validaciones y recuperacion al despliegue
-Accion pendiente:
-- Confirmar que el checkout remoto de despliegue sea desechable y aislado.
-- Ejecutar Pest, composer validate y npm run build antes de desplegar.
-- Revisar por separado deploy-ventanexo antes de modificar produccion.
-- Agregar comprobacion de salud posterior y documentar y probar rollback.
-
-5. Definir y comprobar backups y restauracion
-Accion pendiente:
-- Definir backups centrales y por tenant, retencion, cifrado y acceso.
-- Probar la restauracion periodicamente y documentar los pasos.
-- Confirmar el alcance de la eliminacion de tenants y su relacion con backups.
-- Verificar que los archivos del almacenamiento y las bases quedan cubiertos.
-
-6. Centralizar y corregir la configuracion de dominio
-Estado confirmado:
-- config/tenancy.php usa env('CENTRAL_DOMAIN') en lugar de config().
-- app/Http/Controllers/TenantController.php usa env('CENTRAL_DOMAIN').
-- Las vistas admin/tenants/create y edit usan env('CENTRAL_DOMAIN').
-- .env.example no incluye CENTRAL_DOMAIN.
-Accion pendiente:
-- Reemplazar todas las lecturas directas de env() por config().
-- Agregar CENTRAL_DOMAIN a .env.example.
-- Mantener el prefijo admin_ventanexo_ definido en config/tenancy.php.
-- Agregar pruebas de consistencia del dominio central configurado.
-
-7. Agregar historial auditable de movimientos de inventario
+4. Endurecer CI/CD y despliegue
 Estado:
-- No se encontro una tabla o capa de auditoria general para cambios de stock.
-- Existen historial de caja y movimientos comerciales, pero no una trazabilidad
-  completa y uniforme de entradas, salidas y ajustes de inventario.
-Accion pendiente:
-- Confirmar si el negocio requiere trazabilidad completa del inventario.
-- Si aplica, registrar entradas, salidas y ajustes con usuario, motivo y
-  referencia comercial.
-- Cubrir los flujos comerciales con pruebas.
+- GitHub Actions despliega con SSH al pushear main.
+- El workflow no ejecuta Composer validate, Composer audit, Pest ni Vite build.
+- No consta health check posterior ni rollback automatico.
+Accion:
+- Ejecutar validacion, auditoria y tests antes del SSH.
+- Compilar los assets antes de desplegar.
+- Confirmar que el checkout remoto sea aislado y desechable.
+- Agregar comprobacion de salud posterior.
+- Definir y probar rollback.
+- Revisar el script deploy-ventanexo antes de modificar produccion.
 
-
-PENDIENTES DE VERIFICACION OPERATIVA
-------------------------------------
-
-8. Verificar produccion y configurar monitoreo
-Estado local:
-- APP_DEBUG esta habilitado y el entorno local es local.
-- Debe verificarse separadamente que produccion use production,
-  APP_DEBUG=false y credenciales reales configuradas.
-Accion pendiente:
-- Verificar HTTPS y cookies seguras en produccion.
+5. Confirmar seguridad de produccion
+Estado:
+- El entorno local tiene APP_DEBUG habilitado.
+- No se verificaron secretos ni configuracion real de produccion.
+Accion:
+- Configurar APP_ENV=production y APP_DEBUG=false.
+- Verificar APP_KEY y credenciales reales.
+- Verificar HTTPS y cookies Secure, HttpOnly y SameSite.
 - Verificar credenciales de correo y enviar una prueba real.
-- Definir alertas para base central y tenants, errores, disponibilidad,
-  disco y almacenamiento.
-- Confirmar el comportamiento real de /up detras del servidor web de produccion.
 
 
-PENDIENTE DE DEFINICION FUNCIONAL
----------------------------------
+PRIORIDAD MEDIA
+---------------
 
-9. Definir recuperacion de registros y historial de precios/costos
-Accion pendiente:
-- Confirmar si el negocio necesita recuperar registros eliminados.
-- Confirmar si necesita consultar precios o costos historicos.
+6. Definir backups y restauracion
+Estado:
+- No se encontro una politica automatizada, retenida y probada.
+- La carpeta database/migrations/tenant_backup/ aparece eliminada
+  del directorio de trabajo; no se confirmo si fue intencional.
+- Esta carpeta no constituye por si sola un sistema de backups.
+Accion:
+- Confirmar si las eliminaciones de tenant_backup fueron intencionales.
+- Si no fueron intencionales, restaurar solo despues de determinar su uso.
+- Definir backups central y por tenant.
+- Definir frecuencia, retencion, cifrado y permisos.
+- Verificar bases, archivos publicos y storage tenant.
+- Ejecutar restauracion real y documentar el procedimiento.
+
+7. Incorporar trazabilidad de inventario
+Estado:
+- Hay movimientos de caja y movimientos comerciales.
+- No se encontro una auditoria uniforme de stock.
+- Compras, ventas, ajustes, anulaciones y transferencias modifican stock
+  sin una tabla general de auditoria.
+Accion:
+- Confirmar si el negocio requiere trazabilidad completa.
+- Registrar entradas, salidas, ajustes, usuario, motivo y referencia.
+- Cubrir compras, ventas, anulaciones y transferencias con pruebas.
+
+8. Configurar monitoreo y alertas
+Estado:
+- No se verificaron alertas externas ni logs centralizados.
+- /up responde correctamente en el entorno local.
+Accion:
+- Alertar por errores 5xx, errores criticos y disponibilidad.
+- Alertar por base central, bases tenant, CPU, disco y almacenamiento.
+- Confirmar /up detras del servidor web real.
+- Definir centralizacion o retencion de logs.
+
+9. Revisar integridad ante eliminaciones
+Estado:
+- Hay eliminaciones de categorias, clientes, proveedores, productos,
+  sucursales, compras y planes.
+- Debe verificarse que los registros vinculados no queden huérfanos.
+Accion:
+- Revisar claves foraneas y validaciones previas.
+- Confirmar mensajes ante datos dependientes.
+- Agregar pruebas de eliminacion permitida y denegada.
+
+10. Definir recuperacion y historial historico
+Estado:
+- No se encontraron SoftDeletes globales en los modelos principales.
+- No se observo versionado uniforme de precios o costos.
+Accion:
+- Confirmar si se requieren recuperacion de registros.
+- Confirmar si se requiere historial historico de precios y costos.
 - Implementar SoftDeletes o versionado solo si son requisitos del negocio.
+
+
+PRIORIDAD BAJA
+--------------
+
+11. Consistencia de .env.example
+Estado:
+- APP_NAME sigue como Laravel.
+- APP_URL sigue como localhost:8000.
+- APP_LOCALE sigue como en.
+Accion:
+- Alinear APP_NAME, APP_URL y APP_LOCALE con el entorno real.
+- Mantener valores separados para produccion.
+
+12. Mantener documentacion operativa
+Estado:
+- La auditoria debe actualizarse despues de cambios relevantes.
+Accion:
+- Documentar versiones PHP, Laravel, MySQL y Node.
+- Documentar los pasos de despliegue, restauracion y rollback.
+- Registrar alertas, responsables y periodicidad de verificaciones.
