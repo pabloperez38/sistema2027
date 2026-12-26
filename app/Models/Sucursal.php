@@ -35,4 +35,9 @@ class Sucursal extends Model
     {
         return $this->hasMany(Caja::class);
     }
+
+    public function puntosVenta(): HasMany
+    {
+        return $this->hasMany(PuntoVenta::class);
+    }
 }

@@ -62,6 +62,18 @@
                     <div>Sucursales</div>
                 </a>
             </li>
+            <li class="menu-item {{ request()->routeIs('puntos-venta.*') ? 'active' : '' }}">
+                <a href="{{ route('puntos-venta.index') }}" class="menu-link">
+                    <i class="menu-icon tf-icons bx bx-receipt"></i>
+                    <div>Puntos de Venta</div>
+                </a>
+            </li>
+            <li class="menu-item {{ request()->routeIs('arca.*') ? 'active' : '' }}">
+                <a href="{{ route('arca.edit') }}" class="menu-link">
+                    <i class="menu-icon tf-icons bx bx-file"></i>
+                    <div>Configuración ARCA</div>
+                </a>
+            </li>
 
             {{-- PERSONAS --}}
             <li class="menu-header small text-uppercase">

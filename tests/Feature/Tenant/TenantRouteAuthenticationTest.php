@@ -19,7 +19,7 @@ beforeEach(function () {
     $hostCentral = parse_url(config('app.url'), PHP_URL_HOST)
         ?: 'sistemadeventas.localhost';
 
-    $this->dominioTenant = 'remeras.' . $hostCentral;
+    $this->dominioTenant = 'remeras.'.$hostCentral;
 
     config([
         'database.default' => 'sqlite',
@@ -81,7 +81,7 @@ beforeEach(function () {
     $tenant->saveQuietly();
 
     // Registramos su subdominio.
-    $domain = new Domain();
+    $domain = new Domain;
     $domain->domain = $this->dominioTenant;
     $domain->tenant_id = $tenant->id;
     $domain->save();
@@ -117,7 +117,7 @@ afterEach(function () {
 });
 
 test('tenant business routes redirect guests to login', function (string $method, string $uri) {
-    $url = 'http://' . $this->dominioTenant . $uri;
+    $url = 'http://'.$this->dominioTenant.$uri;
 
     $this->call($method, $url)
         ->assertRedirect('/login');
@@ -126,4 +126,5 @@ test('tenant business routes redirect guests to login', function (string $method
     'purchase details' => ['POST', '/compras/1/detalles'],
     'cash register' => ['GET', '/caja'],
     'sales index' => ['GET', '/ventas'],
+    'customer registry lookup' => ['POST', '/clientes/consultar-cuit'],
 ]);

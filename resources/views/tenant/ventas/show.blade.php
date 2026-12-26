@@ -75,12 +75,24 @@
 
                 <div class="col-md-3">
                     <small class="text-muted d-block">Cliente</small>
+
                     <strong>{{ $venta->cliente->nombre }}</strong>
 
                     @if ($venta->cliente->es_consumidor_final)
                         <span class="badge bg-label-info ms-1">
                             Consumidor Final
                         </span>
+                    @endif
+
+                    @if ($venta->cliente->tipo_documento && $venta->cliente->numero_documento)
+                        <small class="d-block text-muted mt-1">
+                            {{ $venta->cliente->tipo_documento }}:
+                            {{ $venta->cliente->numero_documento }}
+                        </small>
+                    @else
+                        <small class="d-block text-muted mt-1">
+                            Sin documento informado
+                        </small>
                     @endif
                 </div>
 
@@ -158,7 +170,7 @@
                         <span class="text-danger">
                             - ${{ number_format($venta->descuento, 2, ',', '.') }}
                         </span>
-                    </div>                  
+                    </div>
 
                     <hr>
 

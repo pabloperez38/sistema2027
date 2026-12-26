@@ -9,17 +9,20 @@ use App\Http\Controllers\Tenant\CategoriaController;
 use App\Http\Controllers\Tenant\ClienteController;
 use App\Http\Controllers\Tenant\CompraController;
 use App\Http\Controllers\Tenant\CompraDetalleController;
+use App\Http\Controllers\Tenant\ConfiguracionArcaController;
+use App\Http\Controllers\Tenant\DashboardController;
+use App\Http\Controllers\Tenant\ListaPrecioController;
 use App\Http\Controllers\Tenant\ProductoController;
 use App\Http\Controllers\Tenant\ProveedorController;
+use App\Http\Controllers\Tenant\PuntoVentaController;
+use App\Http\Controllers\Tenant\SucursalController;
+use App\Http\Controllers\Tenant\TransferenciaController;
 use App\Http\Controllers\Tenant\VentaController;
+use App\Http\Middleware\Tenant\EstablecerSucursalActiva;
 use Illuminate\Support\Facades\Route;
 use Stancl\Tenancy\Middleware\InitializeTenancyByDomain;
 use Stancl\Tenancy\Middleware\PreventAccessFromCentralDomains;
-use App\Http\Controllers\Tenant\DashboardController;
-use App\Http\Middleware\Tenant\EstablecerSucursalActiva;
-use App\Http\Controllers\Tenant\SucursalController;
-use App\Http\Controllers\Tenant\TransferenciaController;
-use App\Http\Controllers\Tenant\ListaPrecioController;
+
 /*
 |--------------------------------------------------------------------------
 | Tenant Routes
@@ -50,7 +53,7 @@ Route::middleware([
         ->middleware(['auth', 'verified', 'suscripcion'])
         ->name('dashboard');
 
-    require __DIR__ . '/auth.php';
+    require __DIR__.'/auth.php';
 
     Route::get('/ajustes', [AjusteController::class, 'index'])->name('ajustes.index')->middleware(['auth', 'verified', 'suscripcion']);
     Route::post('/ajustes', [AjusteController::class, 'store'])->name('ajustes.store')->middleware(['auth', 'verified', 'suscripcion']);
@@ -69,7 +72,7 @@ Route::middleware([
 
     Route::patch('/listas-precios/{listaPrecio}/predeterminada', [
         ListaPrecioController::class,
-        'establecerPredeterminada'
+        'establecerPredeterminada',
     ])->name('listas-precios.predeterminada')
         ->middleware(['auth', 'verified', 'suscripcion']);
 
@@ -77,6 +80,10 @@ Route::middleware([
     Route::resource('/proveedores', ProveedorController::class)->parameters(['proveedores' => 'proveedor'])->middleware(['auth', 'verified', 'suscripcion']);
 
     // Clientes
+    Route::post('/clientes/consultar-cuit', [ClienteController::class, 'consultarCuit'])
+        ->name('clientes.consultar-cuit')
+        ->middleware(['auth', 'verified', 'suscripcion', 'throttle:10,1']);
+
     Route::resource('/clientes', ClienteController::class)->middleware(['auth', 'verified', 'suscripcion']);
 
     // Actualización de Precios
@@ -145,9 +152,9 @@ Route::middleware([
 
             Route::get('/{venta}', 'show')->name('show');
 
-            //Route::get('/{venta}/edit', 'edit')->name('edit');
+            // Route::get('/{venta}/edit', 'edit')->name('edit');
 
-            //Route::put('/{venta}', 'update')->name('update');
+            // Route::put('/{venta}', 'update')->name('update');
 
             Route::patch('/{venta}/confirmar', 'confirmar')->name('confirmar');
 
@@ -173,6 +180,12 @@ Route::middleware([
         ->parameters(['sucursales' => 'sucursal'])
         ->middleware(['auth', 'verified', 'suscripcion']);
 
+    // Puntos de venta
+    Route::resource('/puntos-venta', PuntoVentaController::class)
+        ->except(['show', 'destroy'])
+        ->parameters(['puntos-venta' => 'puntoVenta'])
+        ->middleware(['auth', 'verified', 'suscripcion']);
+
     // TRANSFERENCIAS
     Route::prefix('transferencias')
         ->name('transferencias.')
@@ -188,4 +201,13 @@ Route::middleware([
 
             Route::get('/{transferencia}', 'show')->name('show');
         });
+
+    // Configuración ARCA
+    Route::get('/configuracion-arca', [ConfiguracionArcaController::class, 'edit'])
+        ->name('arca.edit')
+        ->middleware(['auth', 'verified', 'suscripcion']);
+
+    Route::put('/configuracion-arca', [ConfiguracionArcaController::class, 'update'])
+        ->name('arca.update')
+        ->middleware(['auth', 'verified', 'suscripcion']);
 });

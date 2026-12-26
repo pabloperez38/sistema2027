@@ -47,6 +47,9 @@ beforeEach(function () {
         $table->string('telefono')->nullable();
         $table->string('direccion')->nullable();
         $table->boolean('es_consumidor_final')->default(false);
+        $table->string('tipo_documento', 10)->nullable();
+        $table->string('numero_documento', 20)->nullable();
+        $table->unsignedSmallInteger('condicion_iva')->nullable();
         $table->foreignId('lista_precio_id')
             ->nullable()
             ->constrained('listas_precios');

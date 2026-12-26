@@ -12,11 +12,15 @@ class Cliente extends Model
         'telefono',
         'direccion',
         'es_consumidor_final',
+        'tipo_documento',
+        'numero_documento',
+        'condicion_iva',
         'lista_precio_id',
     ];
 
     protected $casts = [
         'es_consumidor_final' => 'boolean',
+        'condicion_iva' => 'integer',
     ];
 
     public function listaPrecio(): BelongsTo
