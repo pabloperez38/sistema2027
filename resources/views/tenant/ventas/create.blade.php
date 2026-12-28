@@ -83,7 +83,7 @@
                                         <small class="text-warning d-block mt-1">
                                             <i class="bx bx-info-circle"></i>
                                             No hay clientes registrados.
-                                            <a href="{{ url('/clientes/create') }}" target="_blank">
+                                            <a href="{{ url('/clientes/create') }}">
                                                 Crear cliente
                                             </a>.
                                         </small>
@@ -216,7 +216,7 @@
                                     <div class="alert alert-warning mt-3 mb-0">
                                         <i class="bx bx-info-circle me-1"></i>
                                         No hay productos registrados.
-                                        <a href="{{ url('/productos/create') }}" target="_blank">
+                                        <a href="{{ url('/productos/create') }}">
                                             Registrar producto
                                         </a>
                                         antes de realizar una venta.

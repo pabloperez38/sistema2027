@@ -6,12 +6,11 @@ use App\Http\Controllers\Controller;
 use App\Models\Cliente;
 use App\Models\ListaPrecio;
 use App\Services\Arca\PadronArcaService;
-use Facturas\Errors\ArcaError;
-use Facturas\Errors\SafeErrorMetadata;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use LaPyme\Facturas\Exceptions\ArcaException;
 
 class ClienteController extends Controller
 {
@@ -153,13 +152,18 @@ class ClienteController extends Controller
 
         try {
             $contribuyente = $padron->consultarCuit($validated['cuit']);
-        } catch (ArcaError $error) {
+        } catch (ArcaException $error) {
             report($error);
 
             return response()->json([
                 'message' => 'No se pudo consultar el Padrón de ARCA.',
-                'diagnostico' => SafeErrorMetadata::from($error),
             ], 502);
+        } catch (\Throwable $error) {
+            report($error);
+
+            return response()->json([
+                'message' => 'Ocurrió un error al consultar el Padrón de ARCA.',
+            ], 500);
         }
 
         if ($contribuyente === null) {
@@ -167,6 +171,13 @@ class ClienteController extends Controller
                 'message' => 'ARCA no encontró información para ese CUIT.',
             ], 404);
         }
+
+        $errores = is_array($contribuyente['errors'] ?? null)
+            ? array_values(array_filter(
+                $contribuyente['errors'],
+                fn ($error) => is_string($error) && trim($error) !== ''
+            ))
+            : [];
 
         $direccion = array_filter([
             $contribuyente['address']['street'] ?? null,
@@ -177,9 +188,13 @@ class ClienteController extends Controller
 
         return response()->json([
             'data' => [
-                'taxId' => $contribuyente['taxId'],
+                'taxId' => $contribuyente['taxId'] ?? null,
                 'name' => $contribuyente['name'] ?? null,
                 'address' => $direccion === [] ? null : implode(', ', $direccion),
+                'condition' => $contribuyente['condition'] ?? null,
+                'taxes' => $contribuyente['taxes'] ?? [],
+                'activities' => $contribuyente['activities'] ?? [],
+                'errors' => $errores,
             ],
         ]);
     }

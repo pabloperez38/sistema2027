@@ -10,7 +10,7 @@
         "laravel/breeze": "^2.4",
         "laravel/framework": "^13.17",
         "laravel/tinker": "^3.0",
-        "maurocasas/facturas-laravel": "^0.1.2",
+        "pabloperez38/factu-arca": "dev-main",
         "stancl/tenancy": "^3.10"
     },
     "require-dev": {
@@ -87,5 +87,10 @@
         }
     },
     "minimum-stability": "stable",
-    "prefer-stable": true
+    "prefer-stable": true,
+    "repositories": [{
+        "name": "factu-arca",
+        "type": "vcs",
+        "url": "https://github.com/pabloperez38/factu-arca"
+    }]
 }

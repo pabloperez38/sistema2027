@@ -3,20 +3,25 @@
 namespace App\Services\Arca;
 
 use App\Models\ConfiguracionArca;
-use Facturas\ArcaClient;
-use Facturas\Store\DatabaseStore;
 use Illuminate\Support\Facades\DB;
+use LaPyme\Facturas\ArcaClient;
+use LaPyme\Facturas\ArcaClientFactory;
 use RuntimeException;
 
 class ArcaTenantClient
 {
     public function crear(): ArcaClient
     {
-        if (! tenant()) {
+        $tenant = tenant();
+
+        if (! $tenant) {
             throw new RuntimeException(
                 'No se puede iniciar ARCA fuera de un comercio.'
             );
         }
+
+        // Garantizar que la conexión activa sea la del tenant.
+        DB::connection('tenant')->getPdo();
 
         $configuracion = ConfiguracionArca::first();
 
@@ -27,28 +32,34 @@ class ArcaTenantClient
         }
 
         if (
+            empty($configuracion->cuit) ||
             empty($configuracion->certificado) ||
             empty($configuracion->clave_privada)
         ) {
             throw new RuntimeException(
-                'Faltan el certificado o la clave privada.'
+                'Faltan datos de configuración de ARCA.'
             );
         }
 
-        // La conexión activa corresponde a la base de datos del tenant.
-        $store = new DatabaseStore(
-            DB::connection(),
-            'arca_store'
-        );
+        $tenantId = (string) $tenant->getTenantKey();
 
-        return ArcaClient::create([
-            'taxId' => $configuracion->cuit,
-            'certificatePem' => $configuracion->certificado,
-            'privateKeyPem' => $configuracion->clave_privada,
+        $credentials = [
+            'tax_id' => $configuracion->cuit,
+            'certificate' => $configuracion->certificado,
+            'private_key' => $configuracion->clave_privada,
             'environment' => $configuracion->ambiente === 'produccion'
                 ? 'production'
                 : 'test',
-            'store' => $store,
-        ]);
+        ];
+
+        $options = [
+            'timeout' => (int) config('facturas.timeout', 30),
+        ];
+
+        return (new ArcaClientFactory)->forTenant(
+            $tenantId,
+            $credentials,
+            $options
+        );
     }
 }

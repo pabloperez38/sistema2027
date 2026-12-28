@@ -51,12 +51,8 @@ class PadronArcaService
             ]);
         }
 
-        // Obtener el cliente ARCA configurado para el tenant.
         $arca = app(ArcaTenantClient::class)->crear();
 
-        // Consultar el padrón A5/A13.
-        $contribuyente = $arca->padron->getTaxpayerDetails($cuit);
-
-        return $contribuyente;
+        return $arca->padron()->getTaxpayerDetails($cuit);
     }
 }
