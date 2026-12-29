@@ -1,8 +1,8 @@
 <?php
 
-namespace App\\Services\\Arca;
+namespace App\Services\Arca;
 
-use Illuminate\\Validation\\ValidationException;
+use Illuminate\Validation\ValidationException;
 use RuntimeException;
 
 class PadronArcaService
@@ -18,7 +18,7 @@ class PadronArcaService
             );
         }
 
-        $numero = preg_replace('/\\D/', '', $numeroDocumento);
+        $numero = preg_replace('/\D/', '', $numeroDocumento);
 
         if (! is_string($numero)) {
             throw ValidationException::withMessages([
@@ -35,7 +35,7 @@ class PadronArcaService
             return $padron->getTaxpayerDetails($cuit);
         }
 
-        if ($tipoDocumento !== 'DNI' || ! preg_match('/^\\d{7,8}$/', $numero)) {
+        if ($tipoDocumento !== 'DNI' || ! preg_match('/^\d{7,8}$/', $numero)) {
             throw ValidationException::withMessages([
                 'numero_documento' => 'El DNI debe tener 7 u 8 dígitos.',
             ]);
@@ -47,10 +47,10 @@ class PadronArcaService
 
         $cuits = array_values(array_unique(array_filter(
             array_map(
-                fn ($id) => preg_replace('/\\D/', '', (string) $id),
+                fn ($id) => preg_replace('/\D/', '', (string) $id),
                 is_array($cuitList) ? $cuitList : []
             ),
-            fn ($id) => is_string($id) && preg_match('/^\\d{11}$/', $id)
+            fn ($id) => is_string($id) && preg_match('/^\d{11}$/', $id)
         )));
 
         if ($cuits === []) {
@@ -89,7 +89,7 @@ class PadronArcaService
 
         $cuit = str_replace([' ', '-'], '', $cuit);
 
-        if (! preg_match('/^\\d{11}$/', $cuit)) {
+        if (! preg_match('/^\d{11}$/', $cuit)) {
             throw ValidationException::withMessages([
                 'numero_documento' => 'El CUIT debe tener exactamente 11 dígitos.',
             ]);
