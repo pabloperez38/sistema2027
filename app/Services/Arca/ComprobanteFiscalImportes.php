@@ -1,6 +1,6 @@
 <?php
 
-namespace App\\Services\\Arca;
+namespace App\Services\Arca;
 
 use RuntimeException;
 
