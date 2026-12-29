@@ -436,6 +436,7 @@ class VentaController extends Controller
             'cliente',
             'detalles.producto',
             'pagos',
+            'comprobantesFiscales.puntoVenta',
         ]);
 
         $totalPagadoVenta = $venta->pagos->sum('monto');
