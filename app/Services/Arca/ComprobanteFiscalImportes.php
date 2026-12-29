@@ -68,10 +68,20 @@ class ComprobanteFiscalImportes
             );
         }
 
-        $ultimoIndice = array_key_last($itemsBase);
-        $itemsBase[$ultimoIndice]['amount'] += $diferenciaSubtotal;
+        $indiceAjuste = array_key_last($itemsBase);
 
-        if ($itemsBase[$ultimoIndice]['amount'] < 0) {
+        if ($diferenciaSubtotal < 0) {
+            foreach (array_reverse(array_keys($itemsBase)) as $indice) {
+                if ($itemsBase[$indice]['amount'] >= abs($diferenciaSubtotal)) {
+                    $indiceAjuste = $indice;
+                    break;
+                }
+            }
+        }
+
+        $itemsBase[$indiceAjuste]['amount'] += $diferenciaSubtotal;
+
+        if ($itemsBase[$indiceAjuste]['amount'] < 0) {
             throw new RuntimeException(
                 'No se pudieron conciliar los importes de los productos con el subtotal de la venta.'
             );
