@@ -8,6 +8,7 @@ use App\Http\Controllers\Tenant\CajaController;
 use App\Http\Controllers\Tenant\CategoriaController;
 use App\Http\Controllers\Tenant\ClienteController;
 use App\Http\Controllers\Tenant\CompraController;
+use App\Http\Controllers\Tenant\ComprobanteFiscalController;
 use App\Http\Controllers\Tenant\CompraDetalleController;
 use App\Http\Controllers\Tenant\ConfiguracionArcaController;
 use App\Http\Controllers\Tenant\DashboardController;
@@ -28,10 +29,7 @@ use Stancl\Tenancy\Middleware\PreventAccessFromCentralDomains;
 | Tenant Routes
 |--------------------------------------------------------------------------
 |
-| Here you can register the tenant routes for your application.
-| These routes are loaded by the TenantRouteServiceProvider.
-|
-| Feel free to customize them however you want. Good luck!
+| Here you can register your tenant routes. These routes are loaded by the TenantRouteServiceProvider.
 |
 */
 
@@ -58,13 +56,9 @@ Route::middleware([
     Route::get('/ajustes', [AjusteController::class, 'index'])->name('ajustes.index')->middleware(['auth', 'verified', 'suscripcion']);
     Route::post('/ajustes', [AjusteController::class, 'store'])->name('ajustes.store')->middleware(['auth', 'verified', 'suscripcion']);
 
-    // Categorias
     Route::resource('/categorias', CategoriaController::class)->middleware(['auth', 'verified', 'suscripcion']);
-
-    // Productos
     Route::resource('/productos', ProductoController::class)->middleware(['auth', 'verified', 'suscripcion']);
 
-    // Listas de precios
     Route::resource('/listas-precios', ListaPrecioController::class)
         ->except(['show'])
         ->parameters(['listas-precios' => 'listaPrecio'])
@@ -76,17 +70,14 @@ Route::middleware([
     ])->name('listas-precios.predeterminada')
         ->middleware(['auth', 'verified', 'suscripcion']);
 
-    // Proveedores
     Route::resource('/proveedores', ProveedorController::class)->parameters(['proveedores' => 'proveedor'])->middleware(['auth', 'verified', 'suscripcion']);
 
-    // Clientes
     Route::post('/clientes/consultar-cuit', [ClienteController::class, 'consultarCuit'])
         ->name('clientes.consultar-cuit')
         ->middleware(['auth', 'verified', 'suscripcion', 'throttle:10,1']);
 
     Route::resource('/clientes', ClienteController::class)->middleware(['auth', 'verified', 'suscripcion']);
 
-    // Actualización de Precios
     Route::get('/actualizacion-precios', [ActualizacionPrecioController::class, 'index'])
         ->name('actualizacion-precios.index')->middleware(['auth', 'verified', 'suscripcion']);
 
@@ -96,81 +87,57 @@ Route::middleware([
     Route::post('/actualizacion-precios/actualizar', [ActualizacionPrecioController::class, 'actualizar'])
         ->name('actualizacion-precios.actualizar')->middleware(['auth', 'verified', 'suscripcion']);
 
-    // Compras
     Route::resource('/compras', CompraController::class)->middleware(['auth', 'verified', 'suscripcion']);
 
     Route::prefix('compras/{compra}')
         ->name('compras.')
         ->middleware(['auth', 'verified', 'suscripcion'])
         ->group(function () {
-
-            Route::post('/detalles', [CompraDetalleController::class, 'store'])
-                ->name('detalles.store');
-
-            Route::put('/detalles/{detalle}', [CompraDetalleController::class, 'update'])
-                ->name('detalles.update');
-
-            Route::delete('/detalles/{detalle}', [CompraDetalleController::class, 'destroy'])
-                ->name('detalles.destroy');
+            Route::post('/detalles', [CompraDetalleController::class, 'store'])->name('detalles.store');
+            Route::put('/detalles/{detalle}', [CompraDetalleController::class, 'update'])->name('detalles.update');
+            Route::delete('/detalles/{detalle}', [CompraDetalleController::class, 'destroy'])->name('detalles.destroy');
         });
-
-    // Cajas
 
     Route::prefix('caja')
         ->name('caja.')
         ->middleware(['auth', 'verified', 'suscripcion'])
         ->controller(CajaController::class)
         ->group(function () {
-
             Route::get('/', 'index')->name('index');
-
             Route::post('/abrir', 'abrir')->name('abrir');
-
             Route::post('/cerrar', 'cerrar')->name('cerrar');
-
             Route::post('/movimiento', 'movimiento')->name('movimiento');
-
-            // Historial de aperturas y cierres
             Route::get('/historial', 'historial')->name('historial');
-
-            // Movimientos de una apertura determinada
             Route::get('/movimientos/{apertura}', 'movimientos')->name('movimientos');
         });
 
-    // Rutas para ventas
     Route::prefix('ventas')
         ->name('ventas.')
         ->middleware(['auth', 'verified', 'suscripcion'])
         ->controller(VentaController::class)
         ->group(function () {
-
             Route::get('/', 'index')->name('index');
-
             Route::get('/create', 'create')->name('create');
-
             Route::post('/', 'store')->name('store');
 
+            Route::get('/comprobantes-fiscales/{comprobanteFiscal}/previsualizar', [
+                ComprobanteFiscalController::class,
+                'preview',
+            ])->name('comprobantes-fiscales.preview');
+
+            Route::post('/{venta}/comprobantes-fiscales', [
+                ComprobanteFiscalController::class,
+                'store',
+            ])->name('comprobantes-fiscales.store');
+
             Route::get('/{venta}', 'show')->name('show');
-
-            // Route::get('/{venta}/edit', 'edit')->name('edit');
-
-            // Route::put('/{venta}', 'update')->name('update');
-
             Route::patch('/{venta}/confirmar', 'confirmar')->name('confirmar');
-
             Route::patch('/{venta}/anular', 'anular')->name('anular');
-
-            Route::post('/{venta}/registrar-pago', 'registrarPagoVenta')
-                ->name('registrar-pago');
-
-            Route::post('/cliente/{cliente}/saldar-cuenta', 'saldarCuenta')
-                ->name('saldar-cuenta');
-
-            Route::get('/cliente/{cliente}/cuenta-corriente', 'cuentaCorriente')
-                ->name('cuenta-corriente');
+            Route::post('/{venta}/registrar-pago', 'registrarPagoVenta')->name('registrar-pago');
+            Route::post('/cliente/{cliente}/saldar-cuenta', 'saldarCuenta')->name('saldar-cuenta');
+            Route::get('/cliente/{cliente}/cuenta-corriente', 'cuentaCorriente')->name('cuenta-corriente');
         });
 
-    // Sucursales
     Route::post('/cambiar-sucursal', [SucursalController::class, 'cambiar'])
         ->middleware(['auth', 'verified', 'suscripcion'])
         ->name('sucursal.cambiar');
@@ -180,29 +147,22 @@ Route::middleware([
         ->parameters(['sucursales' => 'sucursal'])
         ->middleware(['auth', 'verified', 'suscripcion']);
 
-    // Puntos de venta
     Route::resource('/puntos-venta', PuntoVentaController::class)
         ->except(['show', 'destroy'])
         ->parameters(['puntos-venta' => 'puntoVenta'])
         ->middleware(['auth', 'verified', 'suscripcion']);
 
-    // TRANSFERENCIAS
     Route::prefix('transferencias')
         ->name('transferencias.')
         ->middleware(['auth', 'verified', 'suscripcion'])
         ->controller(TransferenciaController::class)
         ->group(function () {
-
             Route::get('/', 'index')->name('index');
-
             Route::get('/create', 'create')->name('create');
-
             Route::post('/', 'store')->name('store');
-
             Route::get('/{transferencia}', 'show')->name('show');
         });
 
-    // Configuración ARCA
     Route::get('/configuracion-arca', [ConfiguracionArcaController::class, 'edit'])
         ->name('arca.edit')
         ->middleware(['auth', 'verified', 'suscripcion']);

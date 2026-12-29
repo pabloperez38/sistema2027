@@ -2,9 +2,12 @@
 
 namespace App\Services\Arca;
 
+use App\Models\ComprobanteFiscal;
 use App\Models\ConfiguracionArca;
 use App\Models\PuntoVenta;
 use App\Models\Venta;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use RuntimeException;
 
 class ComprobanteFiscalService
@@ -165,6 +168,7 @@ class ComprobanteFiscalService
             'salesPoint' => (int) $puntoVenta->numero,
             'to' => $destinatario,
             'items' => $items,
+            'date' => now('America/Argentina/Buenos_Aires')->toDateString(),
         ];
 
         return [
@@ -195,4 +199,73 @@ class ComprobanteFiscalService
             'total' => $preparacion['total'],
         ];
     }
+
+    /**
+     * Genera una previsualización y guarda el comprobante como pendiente.
+     * No realiza llamadas de autorización ni reserva números en ARCA.
+     */
+    public function crearComprobantePendiente(Venta $venta): ComprobanteFiscal
+    {
+        if (! tenant()) {
+            throw new RuntimeException('No se puede guardar un comprobante fuera de un comercio.');
+        }
+
+        return DB::connection('tenant')->transaction(function () use ($venta) {
+            $ventaBloqueada = Venta::whereKey($venta->getKey())
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if ($ventaBloqueada->estado !== 'confirmada') {
+                throw new RuntimeException('Solo se pueden facturar ventas confirmadas.');
+            }
+
+            $existente = ComprobanteFiscal::where('venta_id', $ventaBloqueada->id)
+                ->lockForUpdate()
+                ->first();
+
+            if ($existente) {
+                return $existente;
+            }
+
+            $preparacion = $this->prepararComprobante($ventaBloqueada);
+            $arca = app(ArcaTenantClient::class)->crear();
+            $preview = $arca->preview($preparacion['input']);
+
+            $cliente = $preparacion['cliente'];
+            $tipoDocumento = strtoupper(trim((string) $cliente->tipo_documento));
+            $numeroDocumento = trim((string) $cliente->numero_documento);
+            $documentoTipo = match ($tipoDocumento) {
+                'DNI' => 96,
+                'CUIT' => 80,
+                default => 99,
+            };
+
+            return ComprobanteFiscal::create([
+                'venta_id' => $ventaBloqueada->id,
+                'punto_venta_id' => $preparacion['punto_venta']->id,
+                'tipo_comprobante' => (int) $preview['voucherType'],
+                'concepto' => (int) $preview['header']['concept'],
+                'documento_tipo' => $documentoTipo,
+                'documento_numero' => $numeroDocumento !== '' ? $numeroDocumento : null,
+                'fecha_emision' => $preview['date'],
+                'receptor_nombre' => $cliente->nombre,
+                'receptor_tipo_documento' => $tipoDocumento !== '' ? $tipoDocumento : null,
+                'receptor_numero_documento' => $numeroDocumento !== '' ? $numeroDocumento : null,
+                'importe_total' => $preparacion['total'],
+                'estado' => 'pendiente',
+                'clave_idempotencia' => (string) Str::uuid(),
+                'datos_solicitud' => [
+                    'input' => $preparacion['input'],
+                    'preview' => [
+                        'voucherClass' => $preview['voucherClass'],
+                        'voucherType' => $preview['voucherType'],
+                        'date' => $preview['date'],
+                        'header' => $preview['header'],
+                        'amounts' => $preview['amounts'],
+                    ],
+                ],
+            ]);
+        });
+    }
+
 }
