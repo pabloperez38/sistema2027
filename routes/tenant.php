@@ -8,6 +8,7 @@ use App\Http\Controllers\Tenant\CajaController;
 use App\Http\Controllers\Tenant\CategoriaController;
 use App\Http\Controllers\Tenant\ClienteController;
 use App\Http\Controllers\Tenant\CompraController;
+use App\Http\Controllers\Tenant\ComprobanteFiscalController;
 use App\Http\Controllers\Tenant\CompraDetalleController;
 use App\Http\Controllers\Tenant\ConfiguracionArcaController;
 use App\Http\Controllers\Tenant\DashboardController;
@@ -149,6 +150,9 @@ Route::middleware([
             Route::get('/create', 'create')->name('create');
 
             Route::post('/', 'store')->name('store');
+
+            Route::post('/{venta}/comprobantes-fiscales', [ComprobanteFiscalController::class, 'store'])
+                ->name('comprobantes-fiscales.store');
 
             Route::get('/{venta}', 'show')->name('show');
 
