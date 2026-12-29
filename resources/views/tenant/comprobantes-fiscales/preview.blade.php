@@ -52,7 +52,6 @@
 <body>
     @php
         $venta = $comprobanteFiscal->venta;
-        $items = data_get($comprobanteFiscal->datos_solicitud, 'input.items', []);
         $nombreEmisor = data_get($configuracion?->datos_padron, 'name')
             ?? data_get($configuracion?->datos_padron, 'businessName')
             ?? data_get($configuracion?->datos_padron, 'business_name')
@@ -83,9 +82,9 @@
             <section class="meta">
                 <h2>FACTURA</h2>
                 <p><strong>Punto de venta:</strong> {{ str_pad((string) $comprobanteFiscal->puntoVenta->numero, 5, '0', STR_PAD_LEFT) }}</p>
-                <p><strong>Número:</strong> Sin asignar</p>
+                <p><strong>Número:</strong> {{ $comprobanteFiscal->numero_comprobante ? str_pad((string) $comprobanteFiscal->numero_comprobante, 8, '0', STR_PAD_LEFT) : 'Sin asignar' }}</p>
                 <p><strong>Fecha:</strong> {{ $comprobanteFiscal->fecha_emision?->format('d/m/Y') }}</p>
-                <p><strong>Estado:</strong> Pendiente de autorización</p>
+                <p><strong>Estado:</strong> {{ $comprobanteFiscal->estado === 'autorizado' ? 'Autorizado' : 'Pendiente de autorización' }}</p>
             </section>
         </header>
 
@@ -135,10 +134,17 @@
             <div class="grand"><span>Total</span><span>$ {{ number_format((float) $comprobanteFiscal->importe_total, 2, ',', '.') }}</span></div>
         </section>
 
-        <div class="notice">
-            BORRADOR – SIN VALIDEZ FISCAL<br>
-            Este documento es una previsualización. No fue enviado ni autorizado por ARCA. No posee número definitivo ni CAE.
-        </div>
+        @if ($comprobanteFiscal->estado === 'autorizado')
+            <div class="notice" style="border-color: #198754; color: #146c43;">
+                COMPROBANTE AUTORIZADO POR ARCA<br>
+                CAE: {{ $comprobanteFiscal->cae }} · Vencimiento: {{ $comprobanteFiscal->cae_vencimiento?->format('d/m/Y') }}
+            </div>
+        @else
+            <div class="notice">
+                BORRADOR – SIN VALIDEZ FISCAL<br>
+                Este documento es una previsualización. No fue enviado ni autorizado por ARCA. No posee número definitivo ni CAE.
+            </div>
+        @endif
 
         <footer class="foot">
             Venta interna N.º {{ $venta->numero }} · Comprobante fiscal pendiente
