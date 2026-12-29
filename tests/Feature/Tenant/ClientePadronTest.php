@@ -1,11 +1,11 @@
 <?php
 
-use App\\Http\\Controllers\\Tenant\\ClienteController;
-use App\\Services\\Arca\\PadronArcaService;
-use Illuminate\\Http\\Request;
-use Illuminate\\Validation\\ValidationException;
-use Pabloperez38\\Facturas\\Exceptions\\ArcaSoapFaultException;
-use Mockery\\MockInterface;
+use App\Http\Controllers\Tenant\ClienteController;
+use App\Services\Arca\PadronArcaService;
+use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
+use Pabloperez38\Facturas\Exceptions\ArcaSoapFaultException;
+use Mockery\MockInterface;
 
 function requestPadron(array $data)
 {
