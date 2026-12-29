@@ -130,7 +130,7 @@
                         <tr>
                             <td>
                                 <strong>
-                                    {{ $detalle->producto->nombre ?? 'Producto no disponible' }}
+                                    {{ $detalle->producto_nombre ?: ($detalle->producto->nombre ?? 'Producto no disponible') }}
                                 </strong>
                             </td>
 

@@ -36,6 +36,7 @@ it('devuelve datos públicos del Padrón sin exponer la respuesta cruda', functi
         'data' => [
             'taxId' => '20123456786',
             'name' => 'Empresa de prueba',
+            'personType' => null,
             'address' => 'Calle 123, Concordia, 3200, Entre Ríos',
             'condition' => null,
             'taxes' => [],
@@ -90,6 +91,7 @@ it('devuelve las observaciones de ARCA cuando no puede mostrar los datos del con
         'data' => [
             'taxId' => '27255820422',
             'name' => null,
+            'personType' => null,
             'address' => null,
             'condition' => null,
             'taxes' => [],
