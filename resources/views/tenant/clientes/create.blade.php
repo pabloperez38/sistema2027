@@ -42,7 +42,7 @@
                                         <input type="text"
                                             class="form-control @error('numero_documento') is-invalid @enderror"
                                             id="numero_documento" name="numero_documento"
-                                            value="{{ old('numero_documento') }}" placeholder="Ej: 30558529535"
+                                            value="{{ old('numero_documento') }}" placeholder="Ingresá DNI o CUIT"
                                             inputmode="numeric" />
                                     </div>
 
@@ -58,7 +58,7 @@
 
                             <div class="alert alert-info mb-0">
                                 <i class="bx bx-info-circle me-1"></i>
-                                Ingresá el CUIT y consultá ARCA para completar automáticamente
+                                Ingresá el DNI o CUIT y consultá ARCA para completar automáticamente
                                 los datos disponibles del cliente. Luego podrás modificarlos.
                             </div>
                         </div>

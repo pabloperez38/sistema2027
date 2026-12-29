@@ -1,6 +1,6 @@
 <button type="button" class="btn btn-outline-primary btn-sm mt-2" id="consultar-cuit"
     data-url="{{ route('clientes.consultar-cuit') }}">
-    <i class="bx bx-search me-1"></i> Consultar CUIT en ARCA
+    <i class="bx bx-search me-1"></i> Consultar DNI / CUIT en ARCA
 </button>
 
 <div id="resultado-padron" class="mt-3" aria-live="polite"></div>
@@ -258,27 +258,44 @@
                 formulario.querySelector('#direccion').value = datos.address;
             }
 
-            formulario.querySelector('#tipo_documento').value = 'CUIT';
-
-            formulario.querySelector('#numero_documento').value =
-                datos.taxId || formulario.querySelector('#numero_documento').value;
+            const tipoDocumento = formulario.querySelector('#tipo_documento').value;
+            if (tipoDocumento === 'CUIT') {
+                formulario.querySelector('#numero_documento').value =
+                    datos.taxId || formulario.querySelector('#numero_documento').value;
+            }
 
             panel.classList.remove('d-none');
         }
 
-        boton.addEventListener('click', async function() {
-            const cuitInput = formulario.querySelector('#numero_documento');
-            const cuit = cuitInput.value.trim();
+        async function consultarPadron(cuitSeleccionado = null) {
+            const numero = formulario.querySelector('#numero_documento').value.trim();
+            const numeroNormalizado = numero.replace(/\D/g, '');
+            const selectorTipo = formulario.querySelector('#tipo_documento');
 
-            if (!cuit) {
+            if (!numeroNormalizado) {
                 resultado.className = 'small text-danger';
-                resultado.textContent = 'Ingresá un CUIT para realizar la consulta.';
+                resultado.textContent = 'Ingresá un DNI o CUIT para realizar la consulta.';
                 return;
             }
 
+            // Detectar el tipo en cada consulta para no reutilizar el valor
+            // seleccionado en una búsqueda anterior.
+            let tipoDocumento;
+
+            if (numeroNormalizado.length === 11) {
+                tipoDocumento = 'CUIT';
+            } else if ([7, 8].includes(numeroNormalizado.length)) {
+                tipoDocumento = 'DNI';
+            } else {
+                resultado.className = 'small text-danger';
+                resultado.textContent = 'El documento debe tener 7 u 8 dígitos (DNI) o 11 dígitos (CUIT).';
+                return;
+            }
+
+            selectorTipo.value = tipoDocumento;
+
             boton.disabled = true;
             panel.classList.add('d-none');
-
             resultado.className = 'small text-muted';
             resultado.textContent = 'Consultando el Padrón de ARCA...';
 
@@ -288,25 +305,44 @@
                     headers: {
                         'Accept': 'application/json',
                         'Content-Type': 'application/json',
-                        'X-CSRF-TOKEN': formulario.querySelector('input[name="_token"]')
-                            .value,
+                        'X-CSRF-TOKEN': formulario.querySelector('input[name="_token"]').value,
                     },
                     body: JSON.stringify({
-                        cuit
+                        tipo_documento: tipoDocumento,
+                        numero_documento: numero,
+                        selected_tax_id: cuitSeleccionado,
                     }),
                 });
 
                 const contenido = await respuesta.json();
 
-                if (!respuesta.ok) {
-                    const errorValidacion =
-                        Object.values(contenido.errors ?? {}).flat()[0];
+                if (respuesta.status === 409 && contenido.multiple && Array.isArray(contenido.taxIds)) {
+                    resultado.replaceChildren();
+                    resultado.className = 'mt-3';
+                    resultado.appendChild(crearElemento('p',
+                        'ARCA encontró más de un CUIT asociado. Seleccioná cuál querés consultar:',
+                        'small text-warning'));
 
-                    throw new Error(
-                        errorValidacion ||
-                        contenido.message ||
-                        `Error al consultar ARCA (HTTP ${respuesta.status}).`
-                    );
+                    const selector = document.createElement('select');
+                    selector.className = 'form-select form-select-sm mb-2';
+                    contenido.taxIds.forEach(id => {
+                        const opcion = document.createElement('option');
+                        opcion.value = id;
+                        opcion.textContent = id;
+                        selector.appendChild(opcion);
+                    });
+
+                    const elegir = crearElemento('button', 'Consultar CUIT seleccionado', 'btn btn-sm btn-primary');
+                    elegir.type = 'button';
+                    elegir.addEventListener('click', () => consultarPadron(selector.value));
+                    resultado.append(selector, elegir);
+                    return;
+                }
+
+                if (!respuesta.ok) {
+                    const errorValidacion = Object.values(contenido.errors ?? {}).flat()[0];
+                    throw new Error(errorValidacion || contenido.message ||
+                        `Error al consultar ARCA (HTTP ${respuesta.status}).`);
                 }
 
                 if (!contenido.data) {
@@ -314,17 +350,17 @@
                 }
 
                 mostrarDatos(contenido.data);
-
                 resultado.className = 'small text-success';
                 resultado.textContent =
                     'Consulta realizada. Revisá los datos antes de guardar el cliente.';
-
             } catch (error) {
                 resultado.className = 'small text-danger';
                 resultado.textContent = error.message;
             } finally {
                 boton.disabled = false;
             }
-        });
+        }
+
+        boton.addEventListener('click', () => consultarPadron());
     });
 </script>
