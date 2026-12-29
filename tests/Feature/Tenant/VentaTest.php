@@ -231,6 +231,8 @@ beforeEach(function () {
             ->constrained('productos')
             ->restrictOnDelete();
 
+        $table->string('producto_nombre')->nullable();
+
         $table->integer('cantidad');
         $table->decimal('precio_unitario', 12, 2);
         $table->decimal('subtotal', 12, 2);
@@ -489,7 +491,9 @@ test('registra una venta correctamente y descuenta el stock', function () {
 
     expect(($this->stockSucursal)())->toBe(18);
 
-    expect(VentaDetalle::where('venta_id', $venta->id)->count())->toBe(1);
+    expect(VentaDetalle::where('venta_id', $venta->id)->count())->toBe(1)
+        ->and(VentaDetalle::where('venta_id', $venta->id)->first()->producto_nombre)
+        ->toBe('Producto de prueba');
 });
 
 test('calcula correctamente el descuento general', function () {
