@@ -2,6 +2,7 @@
 
 namespace App\Services\Arca;
 
+use App\Models\ConfiguracionArca;
 use App\Models\PuntoVenta;
 use App\Models\Venta;
 use RuntimeException;
@@ -9,15 +10,15 @@ use RuntimeException;
 class ComprobanteFiscalService
 {
     /**
-     * Prepara una Factura C para previsualización.
+     * Prepara un comprobante fiscal para previsualización.
      *
      * No emite ni autoriza comprobantes.
      */
-    public function prepararFacturaC(Venta $venta): array
+    public function prepararComprobante(Venta $venta): array
     {
         if (! tenant()) {
             throw new RuntimeException(
-                'No se puede preparar una factura fuera de un comercio.'
+                'No se puede preparar un comprobante fuera de un comercio.'
             );
         }
 
@@ -27,12 +28,49 @@ class ComprobanteFiscalService
             );
         }
 
-        if ($venta->comprobantesFiscales()
+        if (
+            $venta->comprobantesFiscales()
             ->where('estado', 'autorizado')
             ->exists()
         ) {
             throw new RuntimeException(
                 'Esta venta ya tiene un comprobante autorizado.'
+            );
+        }
+
+        /*
+         * Configuración fiscal del emisor.
+         */
+        $configuracion = ConfiguracionArca::first();
+
+        if (! $configuracion || ! $configuracion->activo) {
+            throw new RuntimeException(
+                'El comercio no tiene una configuración ARCA activa.'
+            );
+        }
+
+        if (
+            empty($configuracion->cuit) ||
+            empty($configuracion->condicion_fiscal)
+        ) {
+            throw new RuntimeException(
+                'La configuración fiscal del comercio está incompleta. Verificá el CUIT y consultá el Padrón ARCA.'
+            );
+        }
+
+        $condicionEmisor = strtolower(
+            trim($configuracion->condicion_fiscal)
+        );
+
+        /*
+         * Por ahora el servicio contempla emisores monotributistas.
+         * Se ampliará cuando incorporemos otros tipos de comprobantes.
+         */
+        if ($condicionEmisor !== 'monotributo') {
+            throw new RuntimeException(
+                'La condición fiscal del emisor es '
+                    . $configuracion->condicion_fiscal
+                    . '. Esta versión todavía no contempla la preparación de comprobantes para esta condición fiscal.'
             );
         }
 
@@ -47,24 +85,16 @@ class ComprobanteFiscalService
         }
 
         /*
-         * Por ahora solo se contempla la condición fiscal
-         * Consumidor Final.
-         *
-         * No se debe inferir la condición fiscal a partir
-         * del tipo de documento.
+         * Por ahora solo se contempla Consumidor Final.
          */
         if (! $cliente->es_consumidor_final) {
             throw new RuntimeException(
-                'La condición fiscal del cliente todavía no está contemplada. Por ahora solo se pueden preparar facturas para Consumidor Final.'
+                'La condición fiscal del cliente todavía no está contemplada. Por ahora solo se pueden preparar comprobantes para Consumidor Final.'
             );
         }
 
         /*
          * Construcción del destinatario.
-         *
-         * La librería distingue:
-         * - condition: condición frente al IVA.
-         * - dni/cuit: identificación documental.
          */
         $destinatario = [
             'condition' => 'consumidor_final',
@@ -102,6 +132,9 @@ class ComprobanteFiscalService
             }
         }
 
+        /*
+         * Punto de venta correspondiente a la sucursal.
+         */
         $puntoVenta = PuntoVenta::where(
             'sucursal_id',
             $venta->sucursal_id
@@ -115,8 +148,9 @@ class ComprobanteFiscalService
             );
         }
 
-        // VentaNexo almacena importes en pesos.
-        // La librería ARCA recibe los importes en centavos.
+        /*
+         * Conversión de pesos a centavos.
+         */
         $totalCentavos = (int) round(
             (float) $venta->total * 100
         );
@@ -127,8 +161,11 @@ class ComprobanteFiscalService
             );
         }
 
+        /*
+         * Preparación de datos para el SDK.
+         */
         $input = [
-            'issuer' => 'monotributo',
+            'issuer' => $condicionEmisor,
             'salesPoint' => (int) $puntoVenta->numero,
             'to' => $destinatario,
             'items' => [
@@ -143,16 +180,17 @@ class ComprobanteFiscalService
             'venta' => $venta,
             'punto_venta' => $puntoVenta,
             'cliente' => $cliente,
+            'configuracion' => $configuracion,
             'total' => $venta->total,
         ];
     }
 
     /**
-     * Previsualiza la factura sin autorizarla.
+     * Previsualiza un comprobante sin autorizarlo.
      */
-    public function previsualizarFacturaC(Venta $venta): array
+    public function previsualizarComprobante(Venta $venta): array
     {
-        $preparacion = $this->prepararFacturaC($venta);
+        $preparacion = $this->prepararComprobante($venta);
 
         $arca = app(ArcaTenantClient::class)->crear();
 

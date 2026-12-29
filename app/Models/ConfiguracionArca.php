@@ -10,6 +10,10 @@ class ConfiguracionArca extends Model
 
     protected $fillable = [
         'cuit',
+        'condicion_fiscal',
+        'tipo_persona',
+        'datos_padron',
+        'padron_consultado_at',
         'certificado',
         'clave_privada',
         'ambiente',
@@ -27,6 +31,8 @@ class ConfiguracionArca extends Model
             'certificado' => 'encrypted',
             'clave_privada' => 'encrypted',
             'activo' => 'boolean',
+            'datos_padron' => 'array',
+            'padron_consultado_at' => 'datetime',
         ];
     }
 }

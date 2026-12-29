@@ -51,7 +51,7 @@ class ClienteController extends Controller
                 'required',
                 'integer',
                 Rule::exists('listas_precios', 'id')
-                    ->where(fn ($query) => $query->where('activa', true)),
+                    ->where(fn($query) => $query->where('activa', true)),
             ],
         ];
     }
@@ -175,7 +175,7 @@ class ClienteController extends Controller
         $errores = is_array($contribuyente['errors'] ?? null)
             ? array_values(array_filter(
                 $contribuyente['errors'],
-                fn ($error) => is_string($error) && trim($error) !== ''
+                fn($error) => is_string($error) && trim($error) !== ''
             ))
             : [];
 
@@ -184,12 +184,13 @@ class ClienteController extends Controller
             $contribuyente['address']['city'] ?? null,
             $contribuyente['address']['postalCode'] ?? null,
             $contribuyente['address']['province'] ?? null,
-        ], fn ($parte) => is_string($parte) && trim($parte) !== '');
+        ], fn($parte) => is_string($parte) && trim($parte) !== '');
 
         return response()->json([
             'data' => [
                 'taxId' => $contribuyente['taxId'] ?? null,
                 'name' => $contribuyente['name'] ?? null,
+                'personType' => $contribuyente['personType'] ?? null,
                 'address' => $direccion === [] ? null : implode(', ', $direccion),
                 'condition' => $contribuyente['condition'] ?? null,
                 'taxes' => $contribuyente['taxes'] ?? [],

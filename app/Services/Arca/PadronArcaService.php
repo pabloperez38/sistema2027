@@ -15,6 +15,15 @@ class PadronArcaService
             );
         }
 
+        $cuit = $this->normalizarCuit($cuit);
+
+        $arca = app(ArcaTenantClient::class)->crear();
+
+        return $arca->padron()->getTaxpayerDetails($cuit);
+    }
+
+    public function normalizarCuit(string $cuit): string
+    {
         if (! preg_match('/^[0-9 -]+$/D', $cuit)) {
             throw ValidationException::withMessages([
                 'cuit' => 'El CUIT solo puede contener números, espacios o guiones.',
@@ -29,8 +38,8 @@ class PadronArcaService
             ]);
         }
 
-        // Validar dígito verificador.
         $multiplicadores = [5, 4, 3, 2, 7, 6, 5, 4, 3, 2];
+
         $suma = 0;
 
         for ($i = 0; $i < 10; $i++) {
@@ -51,8 +60,6 @@ class PadronArcaService
             ]);
         }
 
-        $arca = app(ArcaTenantClient::class)->crear();
-
-        return $arca->padron()->getTaxpayerDetails($cuit);
+        return $cuit;
     }
 }
