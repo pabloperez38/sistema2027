@@ -1,7 +1,6 @@
 <?php
 
 use App\Services\Arca\ComprobanteFiscalDestinatario;
-use RuntimeException;
 
 beforeEach(function () {
     $this->destinatario = new ComprobanteFiscalDestinatario();
