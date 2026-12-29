@@ -149,15 +149,136 @@ class ComprobanteFiscalService
         }
 
         /*
-         * Conversión de pesos a centavos.
+         * Preparar los importes de cada renglón en centavos.
+         * El descuento general de la venta se distribuye proporcionalmente
+         * sin modificar los importes comerciales originales.
          */
+        $venta->loadMissing(['detalles.producto']);
+
+        if ($venta->detalles->isEmpty()) {
+            throw new RuntimeException(
+                'La venta no tiene productos asociados.'
+            );
+        }
+
+        $itemsBase = [];
+        $subtotalDetallesCentavos = 0;
+
+        foreach ($venta->detalles as $detalle) {
+            $importeCentavos = (int) round(
+                (float) $detalle->subtotal * 100
+            );
+
+            if ($importeCentavos < 0) {
+                throw new RuntimeException(
+                    'La venta contiene un importe de producto inválido.'
+                );
+            }
+
+            $itemsBase[] = [
+                'amount' => $importeCentavos,
+                'description' => $detalle->producto_nombre
+                    ?: ($detalle->producto?->nombre ?? 'Producto'),
+            ];
+
+            $subtotalDetallesCentavos += $importeCentavos;
+        }
+
+        $subtotalVentaCentavos = (int) round(
+            (float) $venta->subtotal * 100
+        );
+
+        /*
+         * Normalizar cualquier diferencia de redondeo de un centavo
+         * para que los renglones coincidan con el subtotal registrado.
+         */
+        $diferenciaSubtotal = $subtotalVentaCentavos - $subtotalDetallesCentavos;
+        $ultimoIndice = count($itemsBase) - 1;
+
+        $itemsBase[$ultimoIndice]['amount'] += $diferenciaSubtotal;
+
+        if ($itemsBase[$ultimoIndice]['amount'] < 0) {
+            throw new RuntimeException(
+                'No se pudieron conciliar los importes de los productos con el subtotal de la venta.'
+            );
+        }
+
         $totalCentavos = (int) round(
             (float) $venta->total * 100
         );
 
-        if ($totalCentavos <= 0) {
+        $descuentoCentavos = (int) round(
+            (float) $venta->descuento * 100
+        );
+
+        if (
+            $totalCentavos <= 0 ||
+            $subtotalVentaCentavos <= 0 ||
+            $descuentoCentavos < 0 ||
+            $descuentoCentavos > $subtotalVentaCentavos
+        ) {
             throw new RuntimeException(
-                'El total de la venta debe ser mayor a cero.'
+                'Los importes de la venta no son válidos para preparar el comprobante.'
+            );
+        }
+
+        /*
+         * Distribución proporcional mediante división entera.
+         * Los centavos restantes se asignan según los mayores restos,
+         * garantizando que la suma de los descuentos sea exacta.
+         */
+        $descuentosAsignados = [];
+        $restos = [];
+        $descuentoDistribuido = 0;
+
+        foreach ($itemsBase as $indice => $item) {
+            $numerador = $item['amount'] * $descuentoCentavos;
+            $descuentoLinea = intdiv($numerador, $subtotalVentaCentavos);
+
+            $descuentosAsignados[$indice] = $descuentoLinea;
+            $descuentoDistribuido += $descuentoLinea;
+
+            $restos[] = [
+                'indice' => $indice,
+                'resto' => $numerador % $subtotalVentaCentavos,
+            ];
+        }
+
+        usort($restos, function ($a, $b) {
+            return $b['resto'] <=> $a['resto'];
+        });
+
+        $centavosPendientes = $descuentoCentavos - $descuentoDistribuido;
+
+        for ($i = 0; $i < $centavosPendientes; $i++) {
+            $indice = $restos[$i]['indice'];
+            $descuentosAsignados[$indice]++;
+        }
+
+        $items = [];
+        $importeDistribuido = 0;
+
+        foreach ($itemsBase as $indice => $item) {
+            $importeFinal = $item['amount'] - $descuentosAsignados[$indice];
+
+            if ($importeFinal < 0) {
+                throw new RuntimeException(
+                    'La distribución del descuento produjo un importe de producto inválido.'
+                );
+            }
+
+            if ($importeFinal > 0) {
+                $items[] = [
+                    'amount' => $importeFinal,
+                ];
+            }
+
+            $importeDistribuido += $importeFinal;
+        }
+
+        if ($importeDistribuido !== $totalCentavos) {
+            throw new RuntimeException(
+                'La suma de los productos no coincide con el total de la venta.'
             );
         }
 
@@ -168,11 +289,7 @@ class ComprobanteFiscalService
             'issuer' => $condicionEmisor,
             'salesPoint' => (int) $puntoVenta->numero,
             'to' => $destinatario,
-            'items' => [
-                [
-                    'amount' => $totalCentavos,
-                ],
-            ],
+            'items' => $items,
         ];
 
         return [
