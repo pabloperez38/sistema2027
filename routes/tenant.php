@@ -2,27 +2,27 @@
 
 declare(strict_types=1);
 
-use App\\Http\\Controllers\\Tenant\\ActualizacionPrecioController;
-use App\\Http\\Controllers\\Tenant\\AjusteController;
-use App\\Http\\Controllers\\Tenant\\CajaController;
-use App\\Http\\Controllers\\Tenant\\CategoriaController;
-use App\\Http\\Controllers\\Tenant\\ClienteController;
-use App\\Http\\Controllers\\Tenant\\CompraController;
-use App\\Http\\Controllers\\Tenant\\ComprobanteFiscalController;
-use App\\Http\\Controllers\\Tenant\\CompraDetalleController;
-use App\\Http\\Controllers\\Tenant\\ConfiguracionArcaController;
-use App\\Http\\Controllers\\Tenant\\DashboardController;
-use App\\Http\\Controllers\\Tenant\\ListaPrecioController;
-use App\\Http\\Controllers\\Tenant\\ProductoController;
-use App\\Http\\Controllers\\Tenant\\ProveedorController;
-use App\\Http\\Controllers\\Tenant\\PuntoVentaController;
-use App\\Http\\Controllers\\Tenant\\SucursalController;
-use App\\Http\\Controllers\\Tenant\\TransferenciaController;
-use App\\Http\\Controllers\\Tenant\\VentaController;
-use App\\Http\\Middleware\\Tenant\\EstablecerSucursalActiva;
-use Illuminate\\Support\\Facades\\Route;
-use Stancl\\Tenancy\\Middleware\\InitializeTenancyByDomain;
-use Stancl\\Tenancy\\Middleware\\PreventAccessFromCentralDomains;
+use App\Http\Controllers\Tenant\ActualizacionPrecioController;
+use App\Http\Controllers\Tenant\AjusteController;
+use App\Http\Controllers\Tenant\CajaController;
+use App\Http\Controllers\Tenant\CategoriaController;
+use App\Http\Controllers\Tenant\ClienteController;
+use App\Http\Controllers\Tenant\CompraController;
+use App\Http\Controllers\Tenant\ComprobanteFiscalController;
+use App\Http\Controllers\Tenant\CompraDetalleController;
+use App\Http\Controllers\Tenant\ConfiguracionArcaController;
+use App\Http\Controllers\Tenant\DashboardController;
+use App\Http\Controllers\Tenant\ListaPrecioController;
+use App\Http\Controllers\Tenant\ProductoController;
+use App\Http\Controllers\Tenant\ProveedorController;
+use App\Http\Controllers\Tenant\PuntoVentaController;
+use App\Http\Controllers\Tenant\SucursalController;
+use App\Http\Controllers\Tenant\TransferenciaController;
+use App\Http\Controllers\Tenant\VentaController;
+use App\Http\Middleware\Tenant\EstablecerSucursalActiva;
+use Illuminate\Support\Facades\Route;
+use Stancl\Tenancy\Middleware\InitializeTenancyByDomain;
+use Stancl\Tenancy\Middleware\PreventAccessFromCentralDomains;
 
 /*
 |--------------------------------------------------------------------------
