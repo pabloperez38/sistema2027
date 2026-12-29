@@ -269,19 +269,30 @@
 
         async function consultarPadron(cuitSeleccionado = null) {
             const numero = formulario.querySelector('#numero_documento').value.trim();
+            const numeroNormalizado = numero.replace(/\D/g, '');
             const selectorTipo = formulario.querySelector('#tipo_documento');
-            let tipoDocumento = selectorTipo.value;
 
-            if (!tipoDocumento) {
-                tipoDocumento = /^\d{11}$/.test(numero.replace(/\D/g, '')) ? 'CUIT' : 'DNI';
-                selectorTipo.value = tipoDocumento;
-            }
-
-            if (!numero) {
+            if (!numeroNormalizado) {
                 resultado.className = 'small text-danger';
                 resultado.textContent = 'Ingresá un DNI o CUIT para realizar la consulta.';
                 return;
             }
+
+            // Detectar el tipo en cada consulta para no reutilizar el valor
+            // seleccionado en una búsqueda anterior.
+            let tipoDocumento;
+
+            if (numeroNormalizado.length === 11) {
+                tipoDocumento = 'CUIT';
+            } else if ([7, 8].includes(numeroNormalizado.length)) {
+                tipoDocumento = 'DNI';
+            } else {
+                resultado.className = 'small text-danger';
+                resultado.textContent = 'El documento debe tener 7 u 8 dígitos (DNI) o 11 dígitos (CUIT).';
+                return;
+            }
+
+            selectorTipo.value = tipoDocumento;
 
             boton.disabled = true;
             panel.classList.add('d-none');
