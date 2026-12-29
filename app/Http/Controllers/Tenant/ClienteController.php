@@ -147,7 +147,7 @@ class ClienteController extends Controller
         $validated = $request->validate([
             'tipo_documento' => ['required', Rule::in(['DNI', 'CUIT'])],
             'numero_documento' => ['required', 'string', 'max:20', 'regex:/^[0-9 -]+$/D'],
-            'selected_tax_id' => ['nullable', 'string', 'regex:/^\\d{11}$/D'],
+            'selected_tax_id' => ['nullable', 'string', 'regex:/^\d{11}$/D'],
         ], [
             'tipo_documento.required' => 'Seleccioná si vas a consultar por DNI o CUIT.',
             'tipo_documento.in' => 'El tipo de documento debe ser DNI o CUIT.',
@@ -166,7 +166,7 @@ class ClienteController extends Controller
             return response()->json([
                 'message' => 'No se pudo consultar el Padrón de ARCA.',
             ], 502);
-        } catch (\\Throwable $error) {
+        } catch (\Throwable $error) {
             report($error);
 
             return response()->json([
