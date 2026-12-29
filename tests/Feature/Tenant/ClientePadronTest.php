@@ -7,14 +7,6 @@ use Illuminate\Validation\ValidationException;
 use Pabloperez38\Facturas\Exceptions\ArcaSoapFaultException;
 use Mockery\MockInterface;
 
-function requestPadron(array $data)
-{
-    return (new ClienteController)->consultarCuit(
-        Request::create('/clientes/consultar-cuit', 'POST', $data),
-        app(PadronArcaService::class)
-    );
-}
-
 it('devuelve datos públicos del Padrón sin exponer la respuesta cruda al consultar CUIT', function () {
     $padron = mock(PadronArcaService::class, function (MockInterface $mock) {
         $mock->expects('consultarDocumento')
@@ -41,10 +33,15 @@ it('devuelve datos públicos del Padrón sin exponer la respuesta cruda al consu
     );
 
     expect($response->getStatusCode())->toBe(200);
-    expect($response->getData(true)['data'])->toMatchArray([
+    expect($response->getData(true)['data'])->toBe([
         'taxId' => '20123456786',
         'name' => 'Empresa de prueba',
+        'personType' => null,
         'address' => 'Calle 123, Concordia, 3200, Entre Ríos',
+        'condition' => null,
+        'taxes' => [],
+        'activities' => [],
+        'errors' => [],
     ]);
     expect($response->getData(true)['data'])->not->toHaveKey('raw');
 });
