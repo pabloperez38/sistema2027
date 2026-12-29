@@ -380,6 +380,7 @@ class VentaController extends Controller
                 VentaDetalle::create([
                     'venta_id' => $venta->id,
                     'producto_id' => $producto->id,
+                    'producto_nombre' => $producto->nombre,
                     'cantidad' => $cantidad,
                     'precio_unitario' => $precio,
                     'subtotal' => $subtotalDetalle,
