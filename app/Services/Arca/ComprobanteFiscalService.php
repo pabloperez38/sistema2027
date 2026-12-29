@@ -94,45 +94,17 @@ class ComprobanteFiscalService
         }
 
         /*
-         * Construcción del destinatario.
+         * Construcción y validación del destinatario.
+         * El SDK actual admite DNI y CUIT; la validación aplica el umbral
+         * normativo de identificación para Consumidor Final.
          */
-        $destinatario = [
-            'condition' => 'consumidor_final',
-        ];
-
-        $tipoDocumento = strtoupper(
-            trim((string) $cliente->tipo_documento)
-        );
-
-        $numeroDocumento = trim(
-            (string) $cliente->numero_documento
-        );
-
         $totalCentavos = (int) round((float) $venta->total * 100);
 
-        if ($numeroDocumento !== '') {
-            if ($tipoDocumento === 'DNI') {
-                if (! preg_match('/^\\d{7,8}$/', $numeroDocumento)) {
-                    throw new RuntimeException('El DNI del cliente debe tener 7 u 8 dígitos.');
-                }
-
-                $destinatario['dni'] = $numeroDocumento;
-            } elseif ($tipoDocumento === 'CUIT') {
-                if (! preg_match('/^\\d{11}$/', $numeroDocumento)) {
-                    throw new RuntimeException('El CUIT del cliente debe tener 11 dígitos.');
-                }
-
-                $destinatario['cuit'] = $numeroDocumento;
-            } else {
-                throw new RuntimeException(
-                    'El tipo de documento del cliente debe ser DNI o CUIT para la integración ARCA actual.'
-                );
-            }
-        } elseif ($totalCentavos >= 1_000_000_000) {
-            throw new RuntimeException(
-                'Para operaciones de $10.000.000 o más, ARCA exige identificar al Consumidor Final con DNI, CUIL, CDI o CUIT. La integración actual admite DNI o CUIT.'
-            );
-        }
+        $destinatario = app(ComprobanteFiscalDestinatario::class)->preparar(
+            (string) $cliente->tipo_documento,
+            (string) $cliente->numero_documento,
+            $totalCentavos
+        );
 
         /*
          * Punto de venta correspondiente a la sucursal.
