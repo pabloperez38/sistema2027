@@ -1,6 +1,6 @@
 <?php
 
-use App\\Services\\Arca\\ComprobanteFiscalImportes;
+use App\Services\Arca\ComprobanteFiscalImportes;
 
 beforeEach(function () {
     $this->importes = new ComprobanteFiscalImportes();
