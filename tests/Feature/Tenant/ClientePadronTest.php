@@ -4,7 +4,7 @@ use App\Http\Controllers\Tenant\ClienteController;
 use App\Services\Arca\PadronArcaService;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
-use LaPyme\Facturas\Exceptions\ArcaSoapFaultException;
+use Pabloperez38\Facturas\Exceptions\ArcaSoapFaultException;
 use Mockery\MockInterface;
 
 it('devuelve datos públicos del Padrón sin exponer la respuesta cruda', function () {

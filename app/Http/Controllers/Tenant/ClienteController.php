@@ -10,7 +10,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
-use LaPyme\Facturas\Exceptions\ArcaException;
+use Pabloperez38\Facturas\Exceptions\ArcaException;
 
 class ClienteController extends Controller
 {

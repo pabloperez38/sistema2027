@@ -2660,12 +2660,12 @@
             "source": {
                 "type": "git",
                 "url": "https://github.com/pabloperez38/factu-arca.git",
-                "reference": "cb71d4e6ce4ea438f761c468acade2cafc1cff85"
+                "reference": "56ce77248273732e465d3a8b6714a87fb375f329"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/pabloperez38/factu-arca/zipball/cb71d4e6ce4ea438f761c468acade2cafc1cff85",
-                "reference": "cb71d4e6ce4ea438f761c468acade2cafc1cff85",
+                "url": "https://api.github.com/repos/pabloperez38/factu-arca/zipball/56ce77248273732e465d3a8b6714a87fb375f329",
+                "reference": "56ce77248273732e465d3a8b6714a87fb375f329",
                 "shasum": ""
             },
             "require": {
@@ -2686,16 +2686,16 @@
             "extra": {
                 "laravel": {
                     "providers": [
-                        "LaPyme\\Facturas\\FacturasServiceProvider"
+                        "Pabloperez38\\Facturas\\FacturasServiceProvider"
                     ],
                     "aliases": {
-                        "Facturas": "LaPyme\\Facturas\\Facades\\Facturas"
+                        "Facturas": "Pabloperez38\\Facturas\\Facades\\Facturas"
                     }
                 }
             },
             "autoload": {
                 "psr-4": {
-                    "LaPyme\\Facturas\\": "src/"
+                    "Pabloperez38\\Facturas\\": "src/"
                 }
             },
             "scripts": {
@@ -2722,7 +2722,7 @@
                 "issues": "https://github.com/pabloperez38/factu-arca/issues",
                 "source": "https://github.com/pabloperez38/factu-arca"
             },
-            "time": "2026-12-26T23:10:11+00:00"
+            "time": "2026-12-28T23:11:47+00:00"
         },
         {
             "name": "phpoption/phpoption",

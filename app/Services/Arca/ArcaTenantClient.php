@@ -4,8 +4,8 @@ namespace App\Services\Arca;
 
 use App\Models\ConfiguracionArca;
 use Illuminate\Support\Facades\DB;
-use LaPyme\Facturas\ArcaClient;
-use LaPyme\Facturas\ArcaClientFactory;
+use Pabloperez38\Facturas\ArcaClient;
+use Pabloperez38\Facturas\ArcaClientFactory;
 use RuntimeException;
 
 class ArcaTenantClient
