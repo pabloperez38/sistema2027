@@ -142,6 +142,14 @@
                     </div>
                 </div>
 
+                <div class="d-flex flex-wrap gap-2 mt-3">
+                    <a href="{{ route('ventas.comprobantes-fiscales.preview', $comprobanteFiscal) }}"
+                        target="_blank" rel="noopener"
+                        class="btn btn-outline-primary">
+                        <i class="bx bx-file me-1"></i> Ver previsualización
+                    </a>
+                </div>
+
                 @if ($comprobanteFiscal->estado === 'pendiente')
                     <div class="alert alert-info mt-3 mb-0">
                         El comprobante está preparado y guardado. Todavía no fue enviado a ARCA y no tiene CAE.
