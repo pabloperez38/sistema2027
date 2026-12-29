@@ -106,6 +106,75 @@
         </div>
     </div>
 
+    {{-- Comprobante fiscal ARCA --}}
+    <div class="card shadow-sm mb-4">
+        <div class="card-header py-3 d-flex justify-content-between align-items-center">
+            <h5 class="mb-0">Comprobante fiscal</h5>
+            @if ($venta->comprobantesFiscales->isNotEmpty())
+                @php($comprobanteFiscal = $venta->comprobantesFiscales->first())
+                <span class="badge {{ $comprobanteFiscal->estado === 'autorizado' ? 'bg-label-success' : 'bg-label-warning' }}">
+                    {{ ucfirst($comprobanteFiscal->estado) }}
+                </span>
+            @else
+                <span class="badge bg-label-secondary">Sin preparar</span>
+            @endif
+        </div>
+        <div class="card-body">
+            @if ($venta->comprobantesFiscales->isNotEmpty())
+                <div class="row g-3">
+                    <div class="col-md-3">
+                        <small class="text-muted d-block">Tipo</small>
+                        <strong>
+                            {{ $comprobanteFiscal->tipo_comprobante === 11 ? 'Factura C' : 'Comprobante ' . $comprobanteFiscal->tipo_comprobante }}
+                        </strong>
+                    </div>
+                    <div class="col-md-3">
+                        <small class="text-muted d-block">Punto de venta</small>
+                        <strong>{{ $comprobanteFiscal->puntoVenta->numero }}</strong>
+                    </div>
+                    <div class="col-md-3">
+                        <small class="text-muted d-block">Número</small>
+                        <strong>{{ $comprobanteFiscal->numero_comprobante ?: 'Aún sin asignar' }}</strong>
+                    </div>
+                    <div class="col-md-3">
+                        <small class="text-muted d-block">Importe</small>
+                        <strong>$ {{ number_format($comprobanteFiscal->importe_total, 2, ',', '.') }}</strong>
+                    </div>
+                </div>
+
+                @if ($comprobanteFiscal->estado === 'pendiente')
+                    <div class="alert alert-info mt-3 mb-0">
+                        El comprobante está preparado y guardado. Todavía no fue enviado a ARCA y no tiene CAE.
+                    </div>
+                @elseif ($comprobanteFiscal->cae)
+                    <hr>
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <small class="text-muted d-block">CAE</small>
+                            <strong>{{ $comprobanteFiscal->cae }}</strong>
+                        </div>
+                        <div class="col-md-6">
+                            <small class="text-muted d-block">Vencimiento del CAE</small>
+                            <strong>{{ $comprobanteFiscal->cae_vencimiento?->format('d/m/Y') }}</strong>
+                        </div>
+                    </div>
+                @endif
+            @elseif ($venta->estado === 'confirmada')
+                <p class="text-muted">
+                    Podés preparar una Factura C para esta venta. Esta acción valida los datos y guarda una previsualización; no emite ni autoriza el comprobante.
+                </p>
+                <form method="POST" action="{{ route('ventas.comprobantes-fiscales.store', $venta) }}">
+                    @csrf
+                    <button type="submit" class="btn btn-outline-primary">
+                        <i class="bx bx-file me-1"></i> Preparar comprobante fiscal
+                    </button>
+                </form>
+            @else
+                <p class="text-muted mb-0">No se puede preparar un comprobante para una venta anulada.</p>
+            @endif
+        </div>
+    </div>
+
     {{-- Productos --}}
     <div class="card shadow-sm mb-4">
         <div class="card-header py-3">
