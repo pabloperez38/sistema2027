@@ -273,7 +273,7 @@
             let tipoDocumento = selectorTipo.value;
 
             if (!tipoDocumento) {
-                tipoDocumento = /^\\d{11}$/.test(numero.replace(/\\D/g, '')) ? 'CUIT' : 'DNI';
+                tipoDocumento = /^\d{11}$/.test(numero.replace(/\D/g, '')) ? 'CUIT' : 'DNI';
                 selectorTipo.value = tipoDocumento;
             }
 
