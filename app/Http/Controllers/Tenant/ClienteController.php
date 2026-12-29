@@ -145,20 +145,28 @@ class ClienteController extends Controller
     public function consultarCuit(Request $request, PadronArcaService $padron): JsonResponse
     {
         $validated = $request->validate([
-            'cuit' => ['required', 'string', 'max:20', 'regex:/^[0-9 -]+$/D'],
+            'tipo_documento' => ['required', Rule::in(['DNI', 'CUIT'])],
+            'numero_documento' => ['required', 'string', 'max:20', 'regex:/^[0-9 -]+$/D'],
+            'selected_tax_id' => ['nullable', 'string', 'regex:/^\\d{11}$/D'],
         ], [
-            'cuit.regex' => 'El CUIT solo puede contener números, espacios o guiones.',
+            'tipo_documento.required' => 'Seleccioná si vas a consultar por DNI o CUIT.',
+            'tipo_documento.in' => 'El tipo de documento debe ser DNI o CUIT.',
+            'numero_documento.regex' => 'El documento solo puede contener números, espacios o guiones.',
         ]);
 
         try {
-            $contribuyente = $padron->consultarCuit($validated['cuit']);
+            $contribuyente = $padron->consultarDocumento(
+                $validated['tipo_documento'],
+                $validated['numero_documento'],
+                $validated['selected_tax_id'] ?? null
+            );
         } catch (ArcaException $error) {
             report($error);
 
             return response()->json([
                 'message' => 'No se pudo consultar el Padrón de ARCA.',
             ], 502);
-        } catch (\Throwable $error) {
+        } catch (\\Throwable $error) {
             report($error);
 
             return response()->json([
@@ -168,8 +176,15 @@ class ClienteController extends Controller
 
         if ($contribuyente === null) {
             return response()->json([
-                'message' => 'ARCA no encontró información para ese CUIT.',
+                'message' => 'ARCA no encontró una persona asociada a ese documento.',
             ], 404);
+        }
+
+        if (($contribuyente['multiple'] ?? false) === true) {
+            return response()->json([
+                'multiple' => true,
+                'taxIds' => $contribuyente['taxIds'] ?? [],
+            ], 409);
         }
 
         $errores = is_array($contribuyente['errors'] ?? null)
