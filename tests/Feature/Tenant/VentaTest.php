@@ -491,9 +491,12 @@ test('registra una venta correctamente y descuenta el stock', function () {
 
     expect(($this->stockSucursal)())->toBe(18);
 
-    expect(VentaDetalle::where('venta_id', $venta->id)->count())->toBe(1)
-        ->and(VentaDetalle::where('venta_id', $venta->id)->first()->producto_nombre)
-        ->toBe('Producto de prueba');
+    $this->producto->update(['nombre' => 'Producto modificado']);
+
+    $detalle = VentaDetalle::where('venta_id', $venta->id)->first();
+
+    expect($detalle->producto_nombre)->toBe('Producto de prueba')
+        ->and($detalle->producto->nombre)->toBe('Producto modificado');
 });
 
 test('calcula correctamente el descuento general', function () {
