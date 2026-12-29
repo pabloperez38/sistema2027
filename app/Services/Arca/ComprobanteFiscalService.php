@@ -94,43 +94,17 @@ class ComprobanteFiscalService
         }
 
         /*
-         * Construcción del destinatario.
+         * Construcción y validación del destinatario.
+         * El SDK actual admite DNI y CUIT; la validación aplica el umbral
+         * normativo de identificación para Consumidor Final.
          */
-        $destinatario = [
-            'condition' => 'consumidor_final',
-        ];
+        $totalCentavos = (int) round((float) $venta->total * 100);
 
-        $tipoDocumento = strtoupper(
-            trim((string) $cliente->tipo_documento)
+        $destinatario = app(ComprobanteFiscalDestinatario::class)->preparar(
+            (string) $cliente->tipo_documento,
+            (string) $cliente->numero_documento,
+            $totalCentavos
         );
-
-        $numeroDocumento = trim(
-            (string) $cliente->numero_documento
-        );
-
-        if ($numeroDocumento !== '') {
-            if ($tipoDocumento === 'DNI') {
-                if (! preg_match('/^\d{7,8}$/', $numeroDocumento)) {
-                    throw new RuntimeException(
-                        'El DNI del cliente debe tener 7 u 8 dígitos.'
-                    );
-                }
-
-                $destinatario['dni'] = $numeroDocumento;
-            } elseif ($tipoDocumento === 'CUIT') {
-                if (! preg_match('/^\d{11}$/', $numeroDocumento)) {
-                    throw new RuntimeException(
-                        'El CUIT del cliente debe tener 11 dígitos.'
-                    );
-                }
-
-                $destinatario['cuit'] = $numeroDocumento;
-            } else {
-                throw new RuntimeException(
-                    'El tipo de documento del cliente debe ser DNI o CUIT.'
-                );
-            }
-        }
 
         /*
          * Punto de venta correspondiente a la sucursal.
@@ -149,138 +123,39 @@ class ComprobanteFiscalService
         }
 
         /*
-         * Preparar los importes de cada renglón en centavos.
-         * El descuento general de la venta se distribuye proporcionalmente
-         * sin modificar los importes comerciales originales.
+         * Preparar los importes originales de cada renglón en centavos.
+         * La clase auxiliar valida la coherencia con subtotal, descuento,
+         * impuestos y total, y distribuye el descuento general.
          */
         $venta->loadMissing(['detalles.producto']);
 
         if ($venta->detalles->isEmpty()) {
-            throw new RuntimeException(
-                'La venta no tiene productos asociados.'
-            );
+            throw new RuntimeException('La venta no tiene productos asociados.');
         }
 
         $itemsBase = [];
-        $subtotalDetallesCentavos = 0;
 
         foreach ($venta->detalles as $detalle) {
-            $importeCentavos = (int) round(
-                (float) $detalle->subtotal * 100
-            );
-
-            if ($importeCentavos < 0) {
-                throw new RuntimeException(
-                    'La venta contiene un importe de producto inválido.'
-                );
-            }
+            $importeCentavos = (int) round((float) $detalle->subtotal * 100);
 
             $itemsBase[] = [
                 'amount' => $importeCentavos,
                 'description' => $detalle->producto_nombre
                     ?: ($detalle->producto?->nombre ?? 'Producto'),
             ];
-
-            $subtotalDetallesCentavos += $importeCentavos;
         }
 
-        $subtotalVentaCentavos = (int) round(
-            (float) $venta->subtotal * 100
+        $subtotalVentaCentavos = (int) round((float) $venta->subtotal * 100);
+        $descuentoCentavos = (int) round((float) $venta->descuento * 100);
+        $impuestosCentavos = (int) round((float) ($venta->impuestos ?? 0) * 100);
+
+        $items = app(ComprobanteFiscalImportes::class)->prepararItems(
+            $itemsBase,
+            $subtotalVentaCentavos,
+            $descuentoCentavos,
+            $impuestosCentavos,
+            $totalCentavos
         );
-
-        /*
-         * Normalizar cualquier diferencia de redondeo de un centavo
-         * para que los renglones coincidan con el subtotal registrado.
-         */
-        $diferenciaSubtotal = $subtotalVentaCentavos - $subtotalDetallesCentavos;
-        $ultimoIndice = count($itemsBase) - 1;
-
-        $itemsBase[$ultimoIndice]['amount'] += $diferenciaSubtotal;
-
-        if ($itemsBase[$ultimoIndice]['amount'] < 0) {
-            throw new RuntimeException(
-                'No se pudieron conciliar los importes de los productos con el subtotal de la venta.'
-            );
-        }
-
-        $totalCentavos = (int) round(
-            (float) $venta->total * 100
-        );
-
-        $descuentoCentavos = (int) round(
-            (float) $venta->descuento * 100
-        );
-
-        if (
-            $totalCentavos <= 0 ||
-            $subtotalVentaCentavos <= 0 ||
-            $descuentoCentavos < 0 ||
-            $descuentoCentavos > $subtotalVentaCentavos
-        ) {
-            throw new RuntimeException(
-                'Los importes de la venta no son válidos para preparar el comprobante.'
-            );
-        }
-
-        /*
-         * Distribución proporcional mediante división entera.
-         * Los centavos restantes se asignan según los mayores restos,
-         * garantizando que la suma de los descuentos sea exacta.
-         */
-        $descuentosAsignados = [];
-        $restos = [];
-        $descuentoDistribuido = 0;
-
-        foreach ($itemsBase as $indice => $item) {
-            $numerador = $item['amount'] * $descuentoCentavos;
-            $descuentoLinea = intdiv($numerador, $subtotalVentaCentavos);
-
-            $descuentosAsignados[$indice] = $descuentoLinea;
-            $descuentoDistribuido += $descuentoLinea;
-
-            $restos[] = [
-                'indice' => $indice,
-                'resto' => $numerador % $subtotalVentaCentavos,
-            ];
-        }
-
-        usort($restos, function ($a, $b) {
-            return $b['resto'] <=> $a['resto'];
-        });
-
-        $centavosPendientes = $descuentoCentavos - $descuentoDistribuido;
-
-        for ($i = 0; $i < $centavosPendientes; $i++) {
-            $indice = $restos[$i]['indice'];
-            $descuentosAsignados[$indice]++;
-        }
-
-        $items = [];
-        $importeDistribuido = 0;
-
-        foreach ($itemsBase as $indice => $item) {
-            $importeFinal = $item['amount'] - $descuentosAsignados[$indice];
-
-            if ($importeFinal < 0) {
-                throw new RuntimeException(
-                    'La distribución del descuento produjo un importe de producto inválido.'
-                );
-            }
-
-            if ($importeFinal > 0) {
-                $items[] = [
-                    'amount' => $importeFinal,
-                ];
-            }
-
-            $importeDistribuido += $importeFinal;
-        }
-
-        if ($importeDistribuido !== $totalCentavos) {
-            throw new RuntimeException(
-                'La suma de los productos no coincide con el total de la venta.'
-            );
-        }
 
         /*
          * Preparación de datos para el SDK.
