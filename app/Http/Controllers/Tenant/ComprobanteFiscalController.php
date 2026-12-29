@@ -68,7 +68,7 @@ class ComprobanteFiscalController extends Controller
             404
         );
 
-        $comprobanteFiscal->load(['venta.cliente', 'venta.detalles', 'puntoVenta']);
+        $comprobanteFiscal->load(['venta.cliente', 'venta.detalles.producto', 'puntoVenta']);
 
         abort_unless(
             (int) $comprobanteFiscal->venta->sucursal_id === $sucursalId,
