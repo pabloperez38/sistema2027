@@ -1,12 +1,12 @@
 <?php
 
-namespace App\\Http\\Controllers\\Tenant;
+namespace App\Http\Controllers\Tenant;
 
-use App\\Http\\Controllers\\Controller;
-use App\\Models\\Sucursal;
-use App\\Models\\Venta;
-use App\\Services\\Arca\\ComprobanteFiscalService;
-use Illuminate\\Http\\RedirectResponse;
+use App\Http\Controllers\Controller;
+use App\Models\Sucursal;
+use App\Models\Venta;
+use App\Services\Arca\ComprobanteFiscalService;
+use Illuminate\Http\RedirectResponse;
 use RuntimeException;
 use Throwable;
 
