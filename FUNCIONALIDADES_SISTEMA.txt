@@ -1,470 +1,375 @@
-LISTADO DE FUNCIONALIDADES - SISTEMA VENTANEXO
-Fecha: 2026-12-21
+LISTADO COMPLETO DE FUNCIONALIDADES - SISTEMA VENTANEXO
+Fecha de actualizacion: 2026-12-30
 Entorno revisado: C:\wamp64\www\sistemadeventas
+Commit revisado: 2cf72c7e43dc
 
-1. FUNCIONAMIENTO GENERAL
+1. PLATAFORMA MULTI-TENANT
 --------------------------
 
-- Administrar una plataforma central con múltiples comercios independientes.
-- Identificar cada comercio como tenant mediante su subdominio.
+- Operar varios comercios independientes desde una plataforma central.
+- Identificar cada tenant por subdominio.
 - Mantener una base central para tenants, dominios, planes y suscripciones.
 - Mantener una base de datos independiente para los datos operativos de cada tenant.
-- Aislar datos de usuarios, productos, compras, ventas, clientes y caja por tenant.
+- Crear la base del tenant y ejecutar sus migraciones al registrar un comercio.
 - Inicializar automáticamente el contexto tenant según el dominio solicitado.
-- Bloquear el acceso de usuarios tenant desde los dominios centrales.
-- Aplicar aislamiento de base de datos, caché, archivos y colas por tenant.
-- Administrar sucursales dentro de cada comercio.
-- Mantener una sucursal activa seleccionada mediante la sesión.
-
+- Impedir el acceso desde dominios centrales a rutas exclusivas de tenants.
+- Impedir el acceso desde dominios tenant a rutas exclusivas centrales.
+- Aislar base de datos, caché, archivos y colas por tenant.
+- Exponer el prefijo admin_ventanexo_ para las bases tenant creadas.
+- Mantener sesiones y usuarios separados entre central y tenants.
+- Mantener sucursal activa por sesión.
 
 2. AREA CENTRAL
 ---------------
 
 2.1 Acceso central
 
-- Mostrar la pagina principal con los planes activos.
-- Iniciar y cerrar sesion.
-- Recuperar contrasena.
-- Confirmar contrasena.
-- Verificar el correo electronico.
-- Mostrar el dashboard central a usuarios autenticados.
-- Restringir la administracion central a usuarios con es_admin.
-- Mostrar informacion de bloqueo de acceso sin permitir ingresar a secciones restringidas.
+- Mostrar los planes activos en la página pública.
+- Separar visualmente el plan destacado.
+- Iniciar, cerrar y recuperar sesiones.
+- Confirmar contraseña y verificar correo electrónico.
+- Mostrar el dashboard central a usuarios autenticados y verificados.
+- Restringir la administración central mediante autenticación y es_admin.
 
-2.2 Administracion de tenants
+2.2 Gestión de tenants
 
-- Mostrar el listado de comercios registrados.
-- Crear nuevos tenants.
-- Registrar el nombre comercial del tenant.
-- Generar el identificador mediante un subdominio.
-- Validar subdominios reservados.
-- Validar subdominios duplicados.
-- Validar el formato permitido del subdominio.
-- Comprobar disponibilidad de subdominios mediante una ruta JSON.
-- Asignar un plan activo al tenant.
-- Definir la duracion inicial de la suscripcion.
-- Calcular la fecha de inicio y fin de la suscripcion.
-- Crear el tenant en la base central.
-- Guardar los datos principales del tenant.
-- Crear el dominio del tenant.
-- Crear la base de datos propia del tenant.
-- Ejecutar las migraciones tenant.
-- Ejecutar el seeder tenant configurado.
+- Listar comercios registrados con dominio y plan.
+- Crear tenants con nombre comercial, subdominio y plan.
+- Validar subdominios reservados, duplicados y caracteres permitidos.
+- Comprobar disponibilidad de subdominios mediante JSON.
+- Crear el dominio asociado al tenant.
+- Crear automáticamente la base de datos del tenant.
+- Ejecutar migraciones tenant y su seeder configurado.
 - Crear el usuario propietario dentro del tenant.
-- Consultar y editar el tenant.
-- Editar el nombre comercial.
-- Cambiar el plan contratado.
-- Cambiar el estado de suscripcion.
-- Modificar la fecha de fin de suscripcion.
-- Modificar los datos del propietario.
-- Cambiar la contrasena del propietario.
+- Definir duración inicial de suscripción en días.
+- Consultar y editar datos generales de cada tenant.
+- Cambiar plan, estado y fechas de suscripción.
+- Modificar datos y contraseña del propietario.
 - Renovar suscripciones por 1, 3, 6 o 12 meses.
-- Mantener la fecha de inicio original al renovar.
-- Extender desde la fecha vigente si todavia no vencio.
-- Reiniciar desde hoy si la suscripcion ya vencio.
-- Establecer el tenant renovado como activo.
-- Eliminar tenants.
-- Eliminar asociados de dominio segun la operacion de tenancy.
+- Mantener la fecha original al renovar.
+- Extender desde la fecha vigente si todavía no venció.
+- Reiniciar desde hoy si ya venció.
+- Eliminar tenants y sus dominios asociados.
 
-2.3 Administracion de planes
+2.3 Gestión de planes
 
-- Mostrar el listado de planes.
-- Crear planes.
-- Editar planes.
-- Eliminar planes sin tenants asociados.
-- Impedir eliminar planes que tengan tiendas suscritas.
-- Definir nombre y descripcion.
-- Generar o validar el slug del plan.
-- Definir precio e intervalo mensual o anual.
-- Definir limite de productos.
-- Definir limite de categorias.
-- Definir limite de sucursales.
-- Permitir limites ilimitados mediante valores nulos.
-- Definir el color visual del plan.
+- Crear, listar, editar y eliminar planes sin tenants asociados.
+- Impedir eliminar planes que tengan comercios suscriptos.
+- Definir nombre, descripción, slug, precio e intervalo.
+- Definir límites de productos, categorías, sucursales y listas de precios.
+- Admitir límites ilimitados mediante valores nulos.
 - Activar o desactivar soporte por WhatsApp.
 - Activar o desactivar dominio personalizado.
 - Marcar o quitar un plan destacado.
 - Activar o desactivar el plan.
 
+3. AUTENTICACIÓN Y PERFIL
+-------------------------
 
-3. AUTENTICACION Y USUARIOS
----------------------------
-
-- Registrar usuarios.
-- Iniciar sesion con correo y contrasena.
-- Validar contrasenas incorrectas.
-- Mantener la sesion autenticada.
-- Cerrar sesion.
-- Solicitar restablecimiento de contrasena.
-- Mostrar el formulario de restablecimiento.
-- Confirmar contrasena antes de operaciones protegidas.
-- Enviar notificaciones de restablecimiento.
-- Solicitar una nueva verificacion de correo.
-- Verificar un correo mediante enlace firmado.
-- Rechazar enlaces de verificacion invalidos.
-- Actualizar contrasena.
-- Exigir la contrasena actual para cambiarla.
+- Registrar usuarios según las rutas disponibles.
+- Iniciar sesión con correo y contraseña.
+- Mantener la sesión autenticada.
+- Cerrar sesión.
+- Solicitar restablecimiento de contraseña.
+- Mostrar y procesar el formulario de restablecimiento.
+- Confirmar contraseña antes de operaciones protegidas.
+- Actualizar contraseña exigiendo la contraseña actual.
 - Actualizar datos de perfil.
-- Identificar usuarios generales y usuarios propietarios de cada tenant.
-- Mantener al administrador general fuera de las bases tenant.
-- Distinguir al usuario central con es_admin.
-
+- Solicitar una nueva verificación de correo.
+- Verificar correo mediante enlace firmado.
+- Rechazar enlaces inválidos.
+- Mantener separado el administrador central de los usuarios tenant.
 
 4. SUSCRIPCIONES
 ----------------
 
-- Guardar el estado de suscripcion.
-- Guardar fecha de inicio y fecha de fin.
-- Admitir suscripcion activa.
-- Admitir prueba gratuita.
-- Admitir suscripcion vencida.
-- Admitir suscripcion cancelada.
-- Calcular si una suscripcion esta vencida.
-- Permitir vigencia hasta el dia indicado como fecha de fin.
-- Tratar una fecha de fin nula como sin vencimiento.
-- Calcular los dias restantes.
-- Devolver dias negativos para una suscripcion vencida.
-- Bloquear rutas operativas de tenants sin suscripcion valida.
-- Permitir prueba gratuita sin fecha de fin segun la configuracion.
-- Redirigir suscripciones invalidas a la pagina de aviso de vencimiento.
-- Mantener disponible la pagina de suscripcion vencida.
-- Verificar suscripcion antes de acceder al dashboard tenant.
-- Verificar suscripcion antes de operaciones de inventario, ventas y caja.
+- Guardar plan, estado, fecha de inicio y fecha de finalización.
+- Admitir suscripciones activas y vencidas.
+- Admitir estados de prueba y cancelación.
+- Permitir vigencia hasta el día indicado como fecha de fin.
+- Interpretar una fecha de fin nula como sin vencimiento.
+- Calcular si una suscripción está vencida y los días restantes.
+- Bloquear rutas operativas cuando no hay suscripción válida.
+- Redirigir al tenant vencido a /suscripcion-vencida.
+- Mantener disponible la página de aviso de vencimiento.
+- Verificar suscripción antes de dashboard, inventario, ventas y caja.
 - Renovar suscripciones desde el panel central.
-
 
 5. TENANT Y SUCURSALES
 ----------------------
 
-- Mostrar ajustes generales del negocio.
-- Crear o actualizar nombre, datos fiscales y configuracion comercial.
-- Administrar sucursales.
-- Crear sucursales.
-- Editar sucursales.
-- Activar o desactivar sucursales.
+- Mostrar y actualizar ajustes generales del negocio.
+- Registrar nombre, datos fiscales y configuración comercial.
+- Crear, editar, activar y desactivar sucursales.
 - Marcar una sucursal principal.
-- Consultar sucursales disponibles.
-- Cambiar la sucursal activa.
-- Conservar la sucursal activa entre solicitudes.
+- Cambiar la sucursal activa mediante la sesión.
+- Mantener disponible el listado de sucursales activas.
 - Mantener stock independiente por sucursal.
-- Impedir configuraciones invalidas de sucursal principal y activa.
 - Excluir sucursales inactivas de operaciones cuando corresponda.
-- Transferir productos entre sucursales.
-- Registrar origen, destino, fecha y observaciones de transferencias.
-- Registrar los detalles de productos y cantidades transferidas.
+- Crear puntos de venta asociados a sucursales.
+- Validar número de punto de venta único entre 1 y 65535.
+- Activar o desactivar puntos de venta.
+
+6. TRANSFERENCIAS DE STOCK
+--------------------------
+
+- Crear, listar y consultar transferencias.
+- Registrar sucursal origen, destino, fecha y observaciones.
+- Registrar productos y cantidades transferidas.
 - Asociar la transferencia al usuario que la realiza.
-- Verificar que origen y destino sean sucursales distintas.
-- Verificar que ambas sucursales esten activas.
-- Verificar stock disponible antes de transferir.
-- Descontar stock del origen.
-- Acreditar stock en destino.
+- Impedir origen y destino iguales.
+- Exigir sucursales activas y distintas.
 - Impedir transferencias sin detalles.
 - Impedir repetir productos dentro de una transferencia.
+- Verificar stock disponible en la sucursal origen.
+- Descontar stock del origen y acreditarlo en el destino.
+- Mantener consistencia mediante transacciones y bloqueos.
 
-
-6. CATEGORIAS
+7. CATEGORÍAS
 -------------
 
-- Mostrar el listado de categorias.
-- Crear categorias.
-- Editar categorias.
-- Cambiar el nombre de una categoria.
-- Generar el slug de la categoria.
-- Activar o desactivar categorias.
-- Eliminar categorias sin productos asociados.
-- Impedir eliminar categorias con productos asociados.
-- Validar nombre obligatorio.
+- Listar categorías con paginación.
+- Crear y editar categorías.
+- Generar slug y validar nombres.
 - Impedir nombres duplicados.
-- Aplicar el limite de categorias del plan contratado.
-- Mostrar advertencia cuando el limite fue alcanzado.
+- Activar o desactivar categorías.
+- Eliminar categorías sin productos asociados.
+- Impedir eliminar categorías con productos asociados.
+- Aplicar el límite de categorías del plan.
+- Mostrar aviso al alcanzar el límite.
 
-
-7. PRODUCTOS
+8. PRODUCTOS
 ------------
 
-- Mostrar el listado de productos con paginacion.
-- Crear productos.
-- Consultar productos.
-- Editar productos.
-- Eliminar productos.
-- Impedir eliminar productos asociados a compras o ventas.
-- Recomendar desactivar un producto que no puede eliminarse.
-- Registrar codigo de producto.
-- Validar que el codigo sea unico.
-- Registrar nombre y slug.
-- Generar automaticamente slug basado en el nombre.
-- Evitar slugs duplicados.
-- Asociar un producto a una categoria.
-- Asociar un producto a un proveedor.
-- Registrar precio de compra.
-- Registrar precio de venta.
-- Mantener un campo de stock legacy.
-- Mantener stock operativo separado por sucursal.
+- Listar, crear, consultar, editar y eliminar productos.
+- Registrar código único, nombre, slug, categoría y proveedor.
+- Registrar precio de compra y precio de venta.
+- Mantener stock legacy y stock operativo por sucursal.
 - Registrar stock inicial por sucursal.
 - Actualizar stock por sucursal.
-- Validar que se indique stock para todas las sucursales activas.
+- Exigir stock para todas las sucursales activas.
 - Impedir stock negativo.
 - Activar o desactivar productos.
-- Filtrar categorias disponibles al crear o editar.
-- Aplicar el limite de productos del plan contratado.
-- Mostrar advertencia cuando el limite fue alcanzado.
-- Soportar planes ilimitados.
-- Actualizar masivamente los precios.
-- Previsualizar aumentos o descuentos antes de aplicarlos.
-- Seleccionar todos los productos.
-- Filtrar por proveedor.
-- Filtrar por categoria.
-- Aplicar porcentaje de aumento o disminucion.
-- Permitir descuento hasta el 100 por ciento.
+- Impedir eliminar productos asociados a compras o ventas.
+- Recomendar desactivar productos que no pueden eliminarse.
+- Aplicar el límite de productos del plan.
+- Admitir planes con límite ilimitado.
+- Actualizar masivamente precios de venta.
+- Previsualizar aumentos o descuentos antes de aplicar.
+- Seleccionar todos los productos o filtrar por proveedor y categoría.
+- Aplicar porcentajes de aumento o descuento.
+- Impedir porcentajes negativos o mayores al 100 por ciento.
 - Redondear nuevos precios a dos decimales.
-- Impedir porcentajes negativos.
-- Impedir porcentajes superiores a 100.
-- Impedir operaciones o alcances invalidos.
 
+9. LISTAS DE PRECIOS
+--------------------
 
-8. PROVEEDORES
---------------
+- Crear, listar, editar y eliminar listas de precios.
+- Definir nombre, descripción y estado activo.
+- Asociar productos y clientes a listas.
+- Mantener una única lista predeterminada.
+- Impedir desactivar o eliminar la lista predeterminada.
+- Impedir eliminar listas con productos o clientes asociados.
+- Aplicar el límite de listas de precios del plan contratado.
+- Sustituir automáticamente la predeterminada al establecer otra.
 
-- Mostrar el listado de proveedores.
-- Crear proveedores.
-- Consultar proveedores.
-- Editar proveedores.
-- Eliminar proveedores.
+10. PROVEEDORES
+---------------
+
+- Listar, crear, consultar, editar y eliminar proveedores.
 - Asignar proveedores a productos.
-- Validar datos obligatorios y limites definidos por el formulario.
+- Validar datos obligatorios y límites definidos por los formularios.
 
+11. CLIENTES
+------------
 
-9. CLIENTES
------------
-
-- Mostrar el listado de clientes.
-- Crear clientes.
-- Consultar clientes.
-- Editar clientes.
-- Eliminar clientes.
-- Registrar nombre.
-- Registrar telefono y direccion.
-- Registrar si el cliente es consumidor final.
-- Consultar la cuenta corriente de cada cliente.
-- Calcular saldos pendientes.
-- Identificar consumidores finales sin cuenta corriente comercial.
-- Impedir saldar cuentas de consumidores finales cuando corresponda.
+- Listar, crear, consultar, editar y eliminar clientes.
+- Registrar nombre, teléfono, dirección y lista de precios.
+- Registrar tipo y número de documento DNI o CUIT.
+- Registrar condición frente al IVA.
+- Detectar si el cliente es consumidor final.
+- Validar formato y dígito verificador de CUIT.
+- Validar DNI con 7 u 8 dígitos.
+- Consultar datos fiscales en el Padrón ARCA por DNI o CUIT.
+- Manejar respuestas múltiples para seleccionar el CUIT asociado.
+- Consultar cuenta corriente de cada cliente.
+- Calcular saldo pendiente.
+- Impedir operaciones comerciales de cuenta corriente sobre consumidores finales.
 - Saldar la deuda de una venta.
-- Distribuir pagos entre varias ventas desde la mas antigua.
+- Distribuir pagos entre varias ventas desde la más antigua.
 - Rechazar cobros superiores a la deuda total.
-- Impedir saldar cuentas sin deuda.
-- Impedir registrar cobros con caja cerrada.
+- Impedir cobrar sin deuda o con caja cerrada.
 
-
-10. COMPRAS
+12. COMPRAS
 -----------
 
-- Mostrar el listado de compras.
-- Crear compras.
-- Consultar compras.
-- Editar compras.
-- Anular o eliminar compras segun la operacion disponible.
-- Registrar proveedor.
-- Registrar sucursal.
-- Registrar fecha.
-- Registrar tipo y numero de comprobante.
-- Registrar observaciones.
-- Agregar detalles de productos.
-- Registrar cantidad por detalle.
-- Registrar precio unitario.
-- Calcular subtotal.
-- Registrar descuento.
-- Registrar impuestos.
-- Calcular el total.
-- Impedir descuentos que superen el importe de la compra.
-- Impedir agregar productos inactivos.
-- Bloquear productos y sucursales durante la operacion.
+- Listar, crear, consultar, editar y eliminar compras según el flujo disponible.
+- Registrar proveedor, sucursal, fecha y comprobante.
+- Registrar observaciones y detalles de productos.
+- Registrar cantidad, precio unitario, subtotal, descuento e impuestos.
+- Calcular total.
+- Impedir descuentos superiores al importe.
+- Impedir incorporar productos inactivos.
+- Bloquear productos y sucursales relevantes durante la operación.
 - Incrementar el stock de la sucursal al registrar compras.
-- Crear filas de stock si aun no existen.
-- Registrar el detalle historico de la compra.
-- Agregar, actualizar y eliminar detalles de compras existentes.
+- Crear filas de stock si todavía no existen.
+- Agregar, actualizar y eliminar detalles de una compra.
 - Mantener consistencia mediante transacciones.
 
+13. VENTAS
+----------
 
-11. VENTAS
------------
-
-- Mostrar el listado de ventas.
-- Crear ventas.
-- Consultar una venta.
-- Confirmar ventas.
-- Anular ventas.
-- Registrar fecha y observaciones.
-- Asociar la venta a un cliente.
+- Listar, crear, consultar, confirmar y anular ventas.
+- Registrar fecha, observaciones y cliente.
 - Asociar la venta a la sucursal activa.
-- Registrar detalles de productos.
-- Registrar cantidad por producto.
-- Registrar precio unitario.
-- Calcular subtotal.
-- Aplicar descuento general por porcentaje.
-- Aplicar impuestos.
-- Calcular total.
-- Impedir total igual o inferior a cero.
+- Registrar detalles con producto, cantidad y precio unitario.
 - Agrupar cantidades repetidas de un producto.
-- Bloquear productos y filas de stock durante la venta.
-- Verificar que cada producto este activo.
-- Verificar que el producto exista.
+- Calcular subtotal, descuento general, impuestos y total.
+- Impedir total igual o inferior a cero.
+- Bloquear productos y stock durante la operación.
+- Verificar que los productos existan y estén activos.
 - Verificar disponibilidad en la sucursal activa.
 - Impedir ventas sin stock suficiente.
-- Descontar stock al confirmar una venta.
-- Generar numero correlativo de venta.
-- Registrar directamente las ventas confirmadas.
-- Impedir confirmar o anular una venta cuando corresponda.
-- Recuperar stock al anular una venta.
-- Impedir anular una venta ya anulada.
+- Descontar stock al confirmar.
+- Generar número correlativo de venta.
+- Recuperar stock al anular una venta confirmada.
+- Impedir confirmar o anular estados ya anulados.
 - Registrar egresos de caja asociados a anulaciones pagadas.
 
-11.1 Pagos de ventas
+13.1 Pagos de ventas
 
-- Registrar pagos parciales.
-- Permitir completar el pago pendiente.
-- Registrar efectivo, transferencia o tarjeta segun disponibilidad.
-- Impedir pagos superiores al saldo pendiente.
-- Impedir pagos si no existe una apertura de caja.
-- Asociar pagos a ventas y cobros.
-- Registrar movimientos de caja por cobros.
-- Impedir registrar ventas pendientes para consumidores finales.
+- Registrar pagos parciales o completar el saldo pendiente.
+- Registrar efectivo, transferencia o tarjeta según disponibilidad.
+- Impedir pagos superiores al saldo.
+- Exigir una caja abierta.
+- Asociar pagos a ventas, cobros y movimientos de caja.
+- Impedir ventas pendientes para consumidores finales.
 
-11.2 Cuentas corrientes
+13.2 Cuenta corriente
 
-- Consultar saldo total del cliente.
-- Consultar ventas con deuda.
-- Saldar una sola venta.
-- Distribuir un cobro entre varias ventas.
+- Consultar saldo total y ventas con deuda.
+- Saldar una venta o distribuir un cobro entre varias.
 - Rechazar cobros superiores a la deuda.
 - Impedir operaciones sobre consumidores finales.
-- Impedir cobros con caja cerrada.
-- Mantener consistencia del cobro y las ventas mediante transacciones.
+- Mantener consistencia mediante transacciones.
 
-
-12. CAJA
+14. CAJA
 --------
 
-- Mostrar el estado de caja de la sucursal activa.
-- Registrar apertura de caja.
-- Registrar monto inicial.
-- Impedir aperturas duplicadas si ya existe una caja abierta.
-- Mostrar aperturas y cierres historicos.
+- Mostrar estado de caja de la sucursal activa.
+- Abrir caja con monto inicial.
+- Impedir aperturas duplicadas.
+- Mostrar historial de aperturas y cierres.
 - Consultar movimientos de una apertura.
-- Cerrar caja.
-- Registrar monto esperado.
-- Registrar monto real.
-- Calcular diferencia entre monto real y esperado.
+- Cerrar caja registrando monto esperado, real y diferencia.
 - Registrar observaciones de cierre.
-- Registrar movimientos de ingreso.
-- Registrar movimientos de egreso.
-- Registrar medio de pago.
-- Registrar concepto y monto.
-- Asociar movimientos a una apertura.
-- Asociar movimientos a referencias comerciales.
-- Impedir movimientos si la caja no esta abierta.
+- Registrar movimientos de ingreso y egreso.
+- Registrar medio de pago, concepto y monto.
+- Asociar movimientos a aperturas y referencias comerciales.
+- Impedir movimientos sin caja abierta.
 - Mantener caja separada por sucursal.
-- Impedir operar sobre aperturas que pertenecen a otra sucursal activa.
+- Impedir operar sobre aperturas de otra sucursal.
 
-
-13. AJUSTES GENERALES
+15. AJUSTES GENERALES
 ---------------------
 
-- Mostrar los ajustes del negocio.
-- Crear los ajustes si no existen.
-- Actualizar ajustes existentes.
-- Registrar nombre del negocio.
-- Registrar telefono.
-- Registrar direccion.
-- Registrar correo.
-- Registrar descripcion.
+- Crear ajustes si todavía no existen.
+- Actualizar nombre, teléfono, dirección, correo y descripción.
 - Cargar un logo.
-- Validar que el logo sea una imagen.
-- Limitar el tamano del logo.
+- Validar formato de imagen y tamaño máximo.
 - Conservar el logo anterior si no se carga uno nuevo.
 - Reemplazar el logo anterior al cargar uno nuevo.
 
+16. FACTURACIÓN ARCA
+--------------------
 
-14. DASHBOARD OPERATIVO
+- Configurar CUIT del emisor.
+- Seleccionar ambiente homologación o producción.
+- Cargar certificado y clave privada.
+- Validar que existan y sean archivos válidos.
+- Validar vigencia y correspondencia entre certificado y clave.
+- Comprobar que el CUIT coincida con el certificado cuando esté disponible.
+- Consultar el Padrón ARCA del propio tenant.
+- Guardar condición fiscal, tipo de persona y datos del padrón.
+- Invalidar datos fiscales anteriores si cambia el CUIT.
+- Crear puntos de venta asociados a sucursales.
+- Preparar comprobantes fiscales para ventas confirmadas.
+- Permitir la preparación solo para monotributistas y Consumidor Final
+  en la implementación actual.
+- Asociar el punto de venta activo de la sucursal.
+- Preparar destinatario según DNI o CUIT.
+- Construir importes, descuentos e impuestos en centavos.
+- Previsualizar comprobantes sin autorizar.
+- Guardar comprobantes como pendientes con clave de idempotencia.
+- Impedir emitir un comprobante autorizado repetido.
+- Mostrar una previsualización imprimible de comprobantes pendientes.
+- Registrar el estado pendiente sin reservar o autorizar números ante ARCA.
+
+17. DASHBOARD OPERATIVO
 -----------------------
 
-- Mostrar resumen operativo del tenant.
-- Presentar totales comerciales y financieros disponibles.
-- Mostrar datos asociados a la sucursal activa.
-- Mostrar estados de suscripcion.
-- Mostrar uso de limites contratados.
-- Mostrar cantidad de productos utilizados.
-- Mostrar limite de productos contratado.
-- Mostrar cantidad de categorias utilizadas.
-- Mostrar limite de categorias contratado.
-- Mostrar cantidad de sucursales utilizadas.
-- Mostrar limite de sucursales contratado.
-- Bloquear el dashboard sin suscripcion valida.
+- Mostrar resumen comercial y financiero disponible.
+- Presentar datos asociados a la sucursal activa.
+- Mostrar estado de suscripción.
+- Mostrar uso de límites contratados.
+- Mostrar cantidad y límite de productos.
+- Mostrar cantidad y límite de categorías.
+- Mostrar cantidad y límite de sucursales.
+- Mostrar cantidad y límite de listas de precios cuando corresponda.
+- Bloquear el dashboard sin suscripción válida.
 
-
-15. AISLAMIENTO Y SEGURIDAD
+18. AISLAMIENTO Y SEGURIDAD
 ---------------------------
 
 - Resolver tenants por dominio.
 - Rechazar dominios desconocidos.
-- Impedir acceso de dominios centrales a rutas tenant.
-- Mantener productos aislados entre subdominios.
-- Evitar que una solicitud consulte recursos de otro tenant.
+- Evitar recursos cruzados entre tenants.
 - Mantener usuarios separados por base tenant.
-- Mantener al administrador central separado de usuarios tenant.
-- Proteger rutas centrales con autenticacion y es_admin.
-- Proteger rutas tenant con autenticacion y correo verificado.
-- Bloquear rutas tenant vencidas mediante middleware de suscripcion.
-- Bloquear solicitudes guest con redireccion a login.
-- Validar datos antes de crear o actualizar registros.
-- Usar transacciones para operaciones de negocio.
+- Mantener administrador central separado de usuarios tenant.
+- Proteger rutas centrales con auth, verified y central.admin.
+- Proteger rutas tenant con auth, verified y suscripcion.
+- Validar entradas antes de crear o actualizar datos.
+- Usar transacciones en operaciones de negocio.
 - Bloquear filas relevantes con lockForUpdate.
-- Bloquear productos ordenadamente para reducir conflictos.
+- Bloquear productos en un orden estable para reducir conflictos.
 - Bloquear clientes, sucursales y stock durante operaciones sensibles.
+- Aplicar limitación de intentos a la consulta del Padrón por CUIT.
 
-
-16. PRUEBAS AUTOMATIZADAS
+19. PRUEBAS AUTOMATIZADAS
 -------------------------
 
-- Ejecutar pruebas Pest y PHPUnit.
-- Cubrir autenticacion central y tenant.
-- Cubrir recuperacion y actualizacion de contrasenas.
-- Cubrir confirmacion y verificacion de correo.
-- Cubrir aislamiento entre tenants.
-- Cubrir solicitudes HTTP mediante subdominios.
-- Cubrir rutas tenant protegidas para invitados.
-- Cubrir estados de suscripcion.
-- Cubrir suscripciones mediante middleware directo.
-- Cubrir suscripciones mediante solicitudes HTTP completas.
-- Cubrir administracion central.
-- Cubrir administracion de planes.
-- Cubrir listado y renovacion de tenants.
-- Cubrir disponibilidad, reserva y ocupacion de subdominios.
-- Cubrir categorias y sus limites.
-- Cubrir productos y sus limites.
-- Cubrir stock por sucursal.
-- Cubrir compras y detalles.
-- Cubrir ventas, pagos, anulaciones y cuentas corrientes.
+- Ejecutar 305 pruebas con 830 aserciones sin fallos.
+- Cubrir autenticación central y tenant.
+- Cubrir recuperación y actualización de contraseñas.
+- Cubrir confirmación y verificación de correo.
+- Cubrir aislamiento entre tenants y solicitudes por subdominio.
+- Cubrir rutas guest y suscripción.
+- Cubrir administración central y planes.
+- Cubrir alta, edición, renovación y eliminación de tenants.
+- Cubrir disponibilidad y reserva de subdominios.
+- Cubrir categorías, productos, clientes y proveedores.
+- Cubrir stock por sucursal, límites y actualización masiva de precios.
+- Cubrir compras, ventas, pagos, anulaciones y cuentas corrientes.
 - Cubrir caja y movimientos.
 - Cubrir ajustes y carga de logos.
-- Cubrir actualizacion masiva de precios.
-- Cubrir clientes y proveedores.
-- Cubrir transferencia de stock.
-- Cubrir los bordes de stock y limites ante solicitudes consecutivas.
-- Cubrir ausencia de registros cruzados entre tenants.
+- Cubrir consulta DNI/CUIT y cálculos unitarios fiscales.
+- Cubrir bordes consecutivos de stock y límites.
 
+Cobertura pendiente o limitada: transferencias feature, puntos de venta,
+listas de precios, configuración ARCA, comprobantes fiscales, concurrencia real
+multiproceso y eliminación con dependencias.
 
-17. OPERACION Y COMPILACION
+20. OPERACION Y COMPILACION
 ---------------------------
 
 - Ejecutar migraciones centrales.
 - Ejecutar migraciones para todos los tenants.
 - Limitar migraciones a un tenant determinado.
-- Compilar los recursos frontend con Vite.
+- Ejecutar seeders configurados por tenant.
+- Compilar recursos frontend con Vite.
 - Generar el enlace public/storage.
 - Ejecutar el servidor local de Laravel.
 - Ejecutar el servidor frontend de Vite.
-- Exponer el endpoint /up de comprobacion de salud.
-- Ejecutar validacion del manifest de Composer.
-- Mostrar las rutas registradas mediante Artisan.
-- Mostrar informacion del entorno mediante Artisan.
+- Exponer /up como comprobación de salud.
+- Validar el manifest de Composer.
+- Mostrar rutas registradas mediante Artisan.

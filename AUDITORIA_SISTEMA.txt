@@ -1,158 +1,244 @@
-AUDITORIA PENDIENTE - SISTEMA VENTANEXO
-Fecha de actualizacion: 2026-12-23
+AUDITORIA INTEGRAL - SISTEMA VENTANEXO
+Fecha de actualizacion: 2026-12-30
 Entorno revisado: C:\wamp64\www\sistemadeventas
-Commit revisado: fdb0936
+Commit revisado: 2cf72c7e43dc
+Repositorio: pabloperez38/sistema2027
 
-RESULTADO
---------
+RESULTADO EJECUTIVO
+-------------------
 
-Los puntos resueltos quedan excluidos de este archivo.
-Solo se incluyen las tareas pendientes, ordenadas por prioridad.
+El sistema dispone de una base funcional multi-tenant con operaciones comerciales,
+contabilidad de caja, stock por sucursal, suscripciones, fiscalización ARCA y
+pruebas automatizadas. La suite ejecutada pasó completamente: 305 pruebas, 830
+aserciones y 0 fallos. Composer no contiene errores de manifiesto y el frontend
+compila correctamente con Vite.
 
+La revisión no permitió declarar el despliegue o la operación de producción como
+completamente seguros. La auditoría de dependencias encontró tres vulnerabilidades
+de seguridad en dos paquetes, el flujo de CI/CD no ejecuta validaciones ni pruebas,
+existen controles internos limitados a es_admin y no se verificó la recuperación,
+la retención ni el endurecimiento real del entorno de producción.
+
+Estado global: CON OBSERVACIONES
+
+RESUMEN DE VALIDACION
+---------------------
+
+- PHP: 8.4.15
+- Laravel: 13.49.0
+- Stancl Tenancy: 3.10.1
+- Pest: 5.4.0
+- Node.js: 24.21.0
+- npm: 11.19.0
+- Vite: 8.4.2
+- Pruebas: 305 aprobadas, 830 aserciones
+- Vite build: aprobado
+- Composer validate: aprobado
+- Composer audit: 3 vulnerabilidades en 2 paquetes
+- Estado Git: sin cambios pendientes al iniciar la revisión
 
 PRIORIDAD CRITICA
 -----------------
 
-No hay tareas criticas pendientes verificadas en este momento.
-
-Las vulnerabilidades de Composer fueron resueltas:
-- Composer audit no informa vulnerabilidades.
-- Se mantiene como control obligatorio repetir composer audit en cada
-  actualizacion de dependencias.
-
+1. Actualizar dependencias PHP con vulnerabilidades conocidas
+Estado:
+- egulias/email-validator 4.0.5 tiene dos vulnerabilidades: inyección SMTP
+  mediante CRLF en partes locales citadas y consumo cuadrático de CPU en
+  dominios Unicode largos.
+- league/commonmark 2.11.5 tiene una vulnerabilidad media por denegación de
+  servicio en la extensión Embed.
+- Composer audit informa las tres vulnerabilidades.
+- La exposición depende del uso real de la validación de correo y Markdown.
+Acción:
+- Ejecutar composer update egulias/email-validator league/commonmark.
+- Confirmar que las versiones corregidas sean compatibles con Laravel 13.
+- Ejecutar Composer audit y la suite completa después de actualizar.
+- Bloquear cambios hasta que Composer audit quede sin vulnerabilidades conocidas.
 
 PRIORIDAD ALTA
 --------------
 
-1. Definir roles y permisos internos por tenant
+2. Endurecer el CI/CD y el despliegue
 Estado:
-- Existe un unico control central mediante es_admin.
-- Las rutas tenant autentican, verifican correo y suscripcion.
-- No se observaron roles internos ni permisos por operacion.
-Accion:
-- Definir administrador, vendedor, cajero y otros roles segun el negocio.
-- Implementar Policies, Gates o permisos por operacion.
-- Proteger controllers y vistas sensibles.
-- Agregar pruebas de acceso permitido y denegado.
+- GitHub Actions despliega al recibir cambios en main por SSH.
+- El workflow no ejecuta Composer validate, Composer audit, Pest ni npm build.
+- No se observó health check posterior ni procedimiento automático de rollback.
+- El script externo /usr/local/bin/deploy-ventanexo no pudo auditarse desde el repositorio.
+Acción:
+- Ejecutar validar manifest, audit, pruebas y build antes del despliegue.
+- Agregar comprobación de salud sobre el dominio de producción.
+- Revisar el script deploy-ventanexo antes de modificar producción.
+- Implementar aislamiento del checkout remoto y rollback probados.
+- Declarar artefactos de despliegue y pasos de reversión verificables.
 
-2. Completar las pruebas reales de suscripcion
+3. Definir roles y permisos internos por tenant
 Estado:
-- Hay pruebas del middleware y solicitudes HTTP sinteticas.
-- Hay cobertura para activa, prueba vigente, vencida, cancelada y estado nulo.
-Accion:
-- Confirmar la politica funcional de prueba_gratis sin fecha de fin.
-- Cubrir todas las rutas operativas reales protegidas por suscripcion.
-- Mantener pruebas separadas para central y tenant.
+- Solo existe una autorización central con es_admin.
+- Los usuarios tenant comparten el mismo conjunto de rutas operativas.
+- No se encontraron Policies, Gates ni permisos por operación para vendedor,
+  cajero, administrador de sucursal u otros perfiles.
+Acción:
+- Definir matriz de roles y permisos por módulo.
+- Implementar autorización Laravel en rutas y acciones sensibles.
+- Ocultar y bloquear acciones no permitidas tanto en vistas como en controllers.
+- Incorporar pruebas positivas y negativas de acceso.
 
-3. Validar concurrencia real en MySQL
+4. Confirmar seguridad y configuración de producción
 Estado:
-- Ventas, compras, caja, transferencias y limites usan transacciones o
-  bloqueo pesimista lockForUpdate.
-- Las pruebas actuales son casos consecutivos y no concurrencia real
-  multiproceso.
-Accion:
-- Ejecutar dos o mas procesos simultaneos con MySQL.
-- Verificar stock compartido y limites de productos, categorias y sucursales.
-- Confirmar que no ocurran incrementos dobles ni estados parciales.
-
-4. Endurecer CI/CD y despliegue
-Estado:
-- GitHub Actions despliega con SSH al pushear main.
-- El workflow no ejecuta Composer validate, Composer audit, Pest ni Vite build.
-- No consta health check posterior ni rollback automatico.
-Accion:
-- Ejecutar validacion, auditoria y tests antes del SSH.
-- Compilar los assets antes de desplegar.
-- Confirmar que el checkout remoto sea aislado y desechable.
-- Agregar comprobacion de salud posterior.
-- Definir y probar rollback.
-- Revisar el script deploy-ventanexo antes de modificar produccion.
-
-5. Confirmar seguridad de produccion
-Estado:
-- El entorno local tiene APP_DEBUG habilitado.
-- No se verificaron secretos ni configuracion real de produccion.
-Accion:
+- .env.example contiene entorno local, APP_DEBUG=true y APP_NAME=Laravel.
+- No se revisaron secretos ni valores reales del servidor de producción.
+- HTTPS, cookies, correo real y certificados fueron configuraciones no verificadas.
+Acción:
 - Configurar APP_ENV=production y APP_DEBUG=false.
-- Verificar APP_KEY y credenciales reales.
-- Verificar HTTPS y cookies Secure, HttpOnly y SameSite.
-- Verificar credenciales de correo y enviar una prueba real.
+- Verificar APP_KEY, credenciales de base, correo y claves externas.
+- Exigir HTTPS y configurar cookies Secure, HttpOnly y SameSite.
+- Ejecutar una recuperación y una verificación de correo reales.
+- Revisar secretos y permisos de certificados ARCA en el servidor.
 
+5. Completar pruebas de suscripción y borde funcional
+Estado:
+- Hay pruebas de middleware, suscripciones activa, vencida, cancelada y estados nulos.
+- La política exacta de prueba gratuita sin fecha de fin requiere confirmación
+  del negocio.
+- Falta una confirmación sistemática de todas las rutas tenant con suscripción.
+Acción:
+- Confirmar la política de prueba gratuita y documentar su vencimiento.
+- Cubrir todas las operaciones protegidas por suscripción con pruebas HTTP.
+- Mantener separadas las pruebas centrales y tenant.
+- Verificar renovaciones vencidas y vigentes desde el panel central.
+
+6. Validar concurrencia real en MySQL
+Estado:
+- Ventas, compras, caja y transferencias usan transacciones o lockForUpdate.
+- Las pruebas actuales validan principalmente secuencias consecutivas.
+- No se realizó una prueba multiproceso real contra MySQL.
+Acción:
+- Ejecutar procesos simultáneos contra MySQL para ventas, compras y transferencias.
+- Verificar stock compartido y límites de productos, categorías, sucursales y listas.
+- Confirmar que no ocurran incrementos dobles ni estados parciales.
 
 PRIORIDAD MEDIA
 ---------------
 
-6. Definir backups y restauracion
+7. Definir backups y restauración
 Estado:
-- No se encontro una politica automatizada, retenida y probada.
-- La carpeta database/migrations/tenant_backup/ aparece eliminada
-  del directorio de trabajo; no se confirmo si fue intencional.
-- Esta carpeta no constituye por si sola un sistema de backups.
-Accion:
-- Confirmar si las eliminaciones de tenant_backup fueron intencionales.
-- Si no fueron intencionales, restaurar solo despues de determinar su uso.
-- Definir backups central y por tenant.
-- Definir frecuencia, retencion, cifrado y permisos.
-- Verificar bases, archivos publicos y storage tenant.
-- Ejecutar restauracion real y documentar el procedimiento.
+- No se encontró una política automatizada, retenida y probada en el repositorio.
+- La carpeta tenant_backup no está disponible como evidencia de una política.
+- No se verificó el respaldo de bases central/tenant, storage, archivos públicos ni secretos.
+Acción:
+- Definir frecuencia, retención, cifrado y permisos.
+- Respaldar central, todas las bases tenant y archivos tenant relevantes.
+- Ejecutar restauración completa y restauración de un tenant aislado.
+- Documentar responsables, periodicidad y pruebas de recuperación.
 
-7. Incorporar trazabilidad de inventario
+8. Incorporar trazabilidad uniforme de inventario
 Estado:
-- Hay movimientos de caja y movimientos comerciales.
-- No se encontro una auditoria uniforme de stock.
-- Compras, ventas, ajustes, anulaciones y transferencias modifican stock
-  sin una tabla general de auditoria.
-Accion:
-- Confirmar si el negocio requiere trazabilidad completa.
+- Hay movimientos comerciales y de caja, pero no una auditoría uniforme de stock.
+- Compras, ventas, anulaciones y transferencias modifican stock sin una tabla
+  general de movimientos de inventario.
+Acción:
 - Registrar entradas, salidas, ajustes, usuario, motivo y referencia.
-- Cubrir compras, ventas, anulaciones y transferencias con pruebas.
+- Cubrir compras, ventas anuladas y transferencias.
+- Conservar el stock anterior y posterior de cada operación.
 
-8. Configurar monitoreo y alertas
+9. Completar cobertura de transferencias y fiscalización
 Estado:
-- No se verificaron alertas externas ni logs centralizados.
-- /up responde correctamente en el entorno local.
-Accion:
-- Alertar por errores 5xx, errores criticos y disponibilidad.
-- Alertar por base central, bases tenant, CPU, disco y almacenamiento.
-- Confirmar /up detras del servidor web real.
-- Definir centralizacion o retencion de logs.
+- Existe el módulo de transferencias de stock y comprobantes fiscales ARCA.
+- No se encontraron pruebas feature específicas para transferencias, puntos de venta,
+  listas de precios, configuración ARCA ni comprobantes fiscales.
+- Los comprobantes se generan como pendientes y requieren autorización posterior,
+  que no quedó implementada en el controlador auditado.
+Acción:
+- Agregar pruebas de creación, origen/destino, stock insuficiente y anulaciones.
+- Cubrir puntos de venta, listas predeterminadas y límites.
+- Cubrir configuración ARCA, Padrón, datos fiscales y previsualización.
+- Definir si la emisión posterior debe autorizar, obtener CAE, registrar errores y reintentos.
 
-9. Revisar integridad ante eliminaciones
+10. Revisar integridad ante eliminaciones
 Estado:
-- Hay eliminaciones de categorias, clientes, proveedores, productos,
-  sucursales, compras y planes.
-- Debe verificarse que los registros vinculados no queden huérfanos.
-Accion:
-- Revisar claves foraneas y validaciones previas.
-- Confirmar mensajes ante datos dependientes.
-- Agregar pruebas de eliminacion permitida y denegada.
+- Existen eliminaciones de categorías, clientes, proveedores, productos, sucursales,
+  compras y planes.
+- Debe verificarse el comportamiento real de cada clave foránea y cada validación
+  ante registros dependientes.
+Acción:
+- Revisar claves foráneas, restricciones y eliminaciones permitidas.
+- Confirmar respuestas y mensajes ante datos dependientes.
+- Agregar pruebas de eliminación permitida y denegada.
 
-10. Definir recuperacion y historial historico
+11. Configurar monitoreo y alertas
 Estado:
-- No se encontraron SoftDeletes globales en los modelos principales.
-- No se observo versionado uniforme de precios o costos.
-Accion:
-- Confirmar si se requieren recuperacion de registros.
-- Confirmar si se requiere historial historico de precios y costos.
-- Implementar SoftDeletes o versionado solo si son requisitos del negocio.
+- No se verificaron alertas externas ni centralización de logs.
+- /up responde en el entorno local.
+Acción:
+- Alertar por errores 5xx, disponibilidad, disco, CPU y fallos de base.
+- Centralizar o definir retención de logs central y tenant.
+- Validar /up detrás del servidor web real.
+- Incorporar alertas específicas para errores de ARCA y cola de trabajos.
 
+12. Revisar recuperación e historial histórico
+Estado:
+- No se encontraron SoftDeletes uniformes en los modelos principales.
+- No se observó versionado uniforme de precios o costos.
+Acción:
+- Confirmar si el negocio requiere recuperación de registros eliminados.
+- Confirmar si deben conservarse precios y costos históricos.
+- Aplicar SoftDeletes o versionado solo cuando sea un requisito aprobado.
 
 PRIORIDAD BAJA
 --------------
 
-11. Consistencia de .env.example
+13. Alinear .env.example
 Estado:
 - APP_NAME sigue como Laravel.
 - APP_URL sigue como localhost:8000.
 - APP_LOCALE sigue como en.
-Accion:
-- Alinear APP_NAME, APP_URL y APP_LOCALE con el entorno real.
-- Mantener valores separados para produccion.
+- CENTRAL_DOMAIN ya está definido, pero no coincide con el ejemplo anterior.
+Acción:
+- Usar APP_NAME=Ventanexo.
+- Usar el dominio central real o un ejemplo local coherente.
+- Configurar APP_LOCALE=es y valores de producción separados.
+- Revisar variables adicionales de ARCA y correo.
 
-12. Mantener documentacion operativa
+14. Mantener documentación operativa
 Estado:
-- La auditoria debe actualizarse despues de cambios relevantes.
-Accion:
-- Documentar versiones PHP, Laravel, MySQL y Node.
-- Documentar los pasos de despliegue, restauracion y rollback.
-- Registrar alertas, responsables y periodicidad de verificaciones.
+- Los documentos funcional y de auditoría deben reflejar cambios del sistema.
+Acción:
+- Registrar versiones PHP, Laravel, MySQL y Node.
+- Documentar despliegue, restauración, rollback y responsables.
+- Actualizar esta auditoría después de cambios de seguridad o arquitectura.
+- Repetir Composer audit y la suite completa en cada release.
+
+RESULTADO POR AREA
+------------------
+
+AREA                         ESTADO       OBSERVACION
+Multi-tenancy                 APROBADO     Datos y bases aislados por dominio
+Suscripciones                 APROBADO     Middleware protegido con observaciones de borde
+Autenticación                 APROBADO     Login, contraseña y correo cubiertos
+Autorización central          APROBADO     es_admin protege administración central
+Roles internos tenant         PENDIENTE    Falta una matriz por operación
+Inventario                    APROBADO     Stock por sucursal y transferencias implementados
+Compras                       APROBADO     Transacción y cobertura automatizada
+Ventas y cobros               APROBADO     Cobertura automatizada amplia
+Caja                          APROBADO     Aperturas, cierres y movimientos cubiertos
+ARCA fiscal                   CON OBS.     Preparación implementada; autorización posterior pendiente
+Padrón DNI/CUIT               CON OBS.     Implementado; falta cobertura feature amplia
+Listas de precios             CON OBS.     Implementado; cobertura específica limitada
+Puntos de venta               CON OBS.     Implementado; cobertura específica limitada
+Dependencias                  FALLA        3 vulnerabilidades conocidas
+CI/CD                         PENDIENTE    Sin validación ni pruebas automáticas
+Backups                       PENDIENTE    Sin política verificable
+Monitoreo                     PENDIENTE    Sin alertas externas verificadas
+
+PROXIMA REVISION
+----------------
+
+Debido a las vulnerabilidades actuales, ejecutar una nueva revisión después de
+actualizar las dependencias. Antes de una publicación en producción, verificar:
+
+1. Composer audit sin vulnerabilidades.
+2. PHP, Composer, Pest y npm build completos.
+3. CI ejecutando validaciones antes del SSH.
+4. Health check y rollback probados.
+5. Configuración de producción sin debug.
+6. Backup y restauración de un tenant.
