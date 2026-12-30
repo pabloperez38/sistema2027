@@ -169,7 +169,7 @@
         @endif
 
         <footer class="foot">
-            Venta interna N.º {{ $venta->numero }} · Comprobante fiscal {{ $comprobanteFiscal->estado }}
+            Referencia interna de venta: {{ $venta->numero }}
         </footer>
     </main>
 
