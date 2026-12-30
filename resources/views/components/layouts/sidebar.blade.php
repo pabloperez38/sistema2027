@@ -44,70 +44,14 @@
                 </a>
             </li>
         @else
-            {{-- CONFIGURACIÓN --}}
-            <li class="menu-header small text-uppercase">
-                <span class="menu-header-text">Configuración</span>
-            </li>
-
-            <li class="menu-item {{ request()->is('ajustes*') ? 'active' : '' }}">
-                <a href="{{ url('/ajustes') }}" class="menu-link">
-                    <i class="menu-icon tf-icons bx bx-cog"></i>
-                    <div>Ajustes</div>
-                </a>
-            </li>
-
-            <li class="menu-item {{ request()->routeIs('sucursales.*') ? 'active' : '' }}">
-                <a href="{{ route('sucursales.index') }}" class="menu-link">
-                    <i class="menu-icon tf-icons bx bx-git-branch"></i>
-                    <div>Sucursales</div>
-                </a>
-            </li>
-            <li class="menu-item {{ request()->routeIs('puntos-venta.*') ? 'active' : '' }}">
-                <a href="{{ route('puntos-venta.index') }}" class="menu-link">
-                    <i class="menu-icon tf-icons bx bx-receipt"></i>
-                    <div>Puntos de Venta</div>
-                </a>
-            </li>
-            <li class="menu-item {{ request()->routeIs('arca.*') ? 'active' : '' }}">
-                <a href="{{ route('arca.edit') }}" class="menu-link">
-                    <i class="menu-icon tf-icons bx bx-file"></i>
-                    <div>Configuración ARCA</div>
-                </a>
-            </li>
-
-            {{-- PERSONAS --}}
-            <li class="menu-header small text-uppercase">
-                <span class="menu-header-text">Personas</span>
-            </li>
-
-            <li class="menu-item {{ request()->routeIs('clientes.*') ? 'active' : '' }}">
-                <a href="{{ url('/clientes') }}" class="menu-link">
-                    <i class="menu-icon tf-icons bx bx-user"></i>
-                    <div>Clientes</div>
-                </a>
-            </li>
-
-            <li class="menu-item {{ request()->routeIs('proveedores.*') ? 'active' : '' }}">
-                <a href="{{ url('/proveedores') }}" class="menu-link">
-                    <i class="menu-icon tf-icons bx bx-user-pin"></i>
-                    <div>Proveedores</div>
-                </a>
-            </li>
-
-            {{-- CATÁLOGO --}}
-            <li class="menu-header small text-uppercase">
-                <span class="menu-header-text">Catálogo</span>
-            </li>
-
-            <li
-                class="menu-item {{ request()->is('categorias*') || request()->is('productos*') || request()->is('actualizacion-precios*') || request()->is('listas-precios*') ? 'active open' : '' }}">
+            {{-- GESTIÓN --}}
+            <li class="menu-item {{ request()->is('categorias*') || request()->is('productos*') || request()->is('actualizacion-precios*') || request()->is('listas-precios*') || request()->routeIs('clientes.*') || request()->routeIs('proveedores.*') ? 'active open' : '' }}">
                 <a href="javascript:void(0);" class="menu-link menu-toggle">
-                    <i class="menu-icon tf-icons bx bx-package"></i>
-                    <div>Productos</div>
+                    <i class="menu-icon tf-icons bx bx-layer"></i>
+                    <div>Gestión</div>
                 </a>
 
                 <ul class="menu-sub">
-
                     <li class="menu-item {{ request()->is('categorias*') ? 'active' : '' }}">
                         <a href="{{ url('/categorias') }}" class="menu-link">
                             <i class="menu-icon tf-icons bx bx-category"></i>
@@ -117,7 +61,7 @@
 
                     <li class="menu-item {{ request()->is('productos*') ? 'active' : '' }}">
                         <a href="{{ url('/productos') }}" class="menu-link">
-                            <i class="menu-icon tf-icons bx bx-list-ul"></i>
+                            <i class="menu-icon tf-icons bx bx-package"></i>
                             <div>Lista de productos</div>
                         </a>
                     </li>
@@ -136,40 +80,36 @@
                         </a>
                     </li>
 
+                    <li class="menu-item {{ request()->routeIs('clientes.*') ? 'active' : '' }}">
+                        <a href="{{ url('/clientes') }}" class="menu-link">
+                            <i class="menu-icon tf-icons bx bx-user"></i>
+                            <div>Clientes</div>
+                        </a>
+                    </li>
+
+                    <li class="menu-item {{ request()->routeIs('proveedores.*') ? 'active' : '' }}">
+                        <a href="{{ url('/proveedores') }}" class="menu-link">
+                            <i class="menu-icon tf-icons bx bx-user-pin"></i>
+                            <div>Proveedores</div>
+                        </a>
+                    </li>
                 </ul>
             </li>
 
-            {{-- INVENTARIO --}}
-            <li class="menu-header small text-uppercase">
-                <span class="menu-header-text">Inventario</span>
-            </li>
-
-            <li class="menu-item {{ request()->routeIs('transferencias.*') ? 'active' : '' }}">
-                <a href="{{ route('transferencias.index') }}" class="menu-link">
-                    <i class="menu-icon tf-icons bx bx-transfer"></i>
-                    <div>Transferencias</div>
-                </a>
-            </li>
-
             {{-- OPERACIONES --}}
-            <li class="menu-header small text-uppercase">
-                <span class="menu-header-text">Operaciones</span>
-            </li>
-
-            <li class="menu-item {{ request()->routeIs('compras.*') ? 'active' : '' }}">
-                <a href="{{ url('/compras') }}" class="menu-link">
-                    <i class="menu-icon tf-icons bx bx-shopping-bag"></i>
-                    <div>Compras</div>
-                </a>
-            </li>
-
-            <li class="menu-item {{ request()->routeIs('ventas.*') ? 'active open' : '' }}">
+            <li class="menu-item {{ request()->routeIs('compras.*') || request()->routeIs('ventas.*') || request()->routeIs('transferencias.*') ? 'active open' : '' }}">
                 <a href="javascript:void(0);" class="menu-link menu-toggle">
                     <i class="menu-icon tf-icons bx bx-cart"></i>
-                    <div>Ventas</div>
+                    <div>Operaciones</div>
                 </a>
 
                 <ul class="menu-sub">
+                    <li class="menu-item {{ request()->routeIs('compras.*') ? 'active' : '' }}">
+                        <a href="{{ url('/compras') }}" class="menu-link">
+                            <i class="menu-icon tf-icons bx bx-shopping-bag"></i>
+                            <div>Compras</div>
+                        </a>
+                    </li>
 
                     <li class="menu-item {{ request()->routeIs('ventas.index') ? 'active' : '' }}">
                         <a href="{{ route('ventas.index') }}" class="menu-link">
@@ -185,22 +125,23 @@
                         </a>
                     </li>
 
+                    <li class="menu-item {{ request()->routeIs('transferencias.*') ? 'active' : '' }}">
+                        <a href="{{ route('transferencias.index') }}" class="menu-link">
+                            <i class="menu-icon tf-icons bx bx-transfer"></i>
+                            <div>Transferencias</div>
+                        </a>
+                    </li>
                 </ul>
             </li>
 
-            {{-- CAJA --}}
-            <li class="menu-header small text-uppercase">
-                <span class="menu-header-text">Finanzas</span>
-            </li>
-
+            {{-- FINANZAS --}}
             <li class="menu-item {{ request()->routeIs('caja.*') ? 'active open' : '' }}">
                 <a href="javascript:void(0);" class="menu-link menu-toggle">
                     <i class="menu-icon tf-icons bx bx-wallet"></i>
-                    <div>Caja</div>
+                    <div>Finanzas</div>
                 </a>
 
                 <ul class="menu-sub">
-
                     <li class="menu-item {{ request()->routeIs('caja.index') ? 'active' : '' }}">
                         <a href="{{ route('caja.index') }}" class="menu-link">
                             <i class="menu-icon tf-icons bx bx-calculator"></i>
@@ -208,14 +149,50 @@
                         </a>
                     </li>
 
-                    <li
-                        class="menu-item {{ request()->routeIs('caja.historial') || request()->routeIs('caja.movimientos') ? 'active' : '' }}">
+                    <li class="menu-item {{ request()->routeIs('caja.historial') || request()->routeIs('caja.movimientos') ? 'active' : '' }}">
                         <a href="{{ route('caja.historial') }}" class="menu-link">
                             <i class="menu-icon tf-icons bx bx-history"></i>
                             <div>Historial</div>
                         </a>
                     </li>
+                </ul>
+            </li>
 
+            {{-- CONFIGURACIÓN --}}
+            <li class="menu-item {{ request()->is('ajustes*') || request()->routeIs('sucursales.*') || request()->routeIs('puntos-venta.*') || request()->routeIs('arca.*') ? 'active open' : '' }}">
+                <a href="javascript:void(0);" class="menu-link menu-toggle">
+                    <i class="menu-icon tf-icons bx bx-cog"></i>
+                    <div>Configuración</div>
+                </a>
+
+                <ul class="menu-sub">
+                    <li class="menu-item {{ request()->is('ajustes*') ? 'active' : '' }}">
+                        <a href="{{ url('/ajustes') }}" class="menu-link">
+                            <i class="menu-icon tf-icons bx bx-slider-alt"></i>
+                            <div>Ajustes</div>
+                        </a>
+                    </li>
+
+                    <li class="menu-item {{ request()->routeIs('sucursales.*') ? 'active' : '' }}">
+                        <a href="{{ route('sucursales.index') }}" class="menu-link">
+                            <i class="menu-icon tf-icons bx bx-git-branch"></i>
+                            <div>Sucursales</div>
+                        </a>
+                    </li>
+
+                    <li class="menu-item {{ request()->routeIs('puntos-venta.*') ? 'active' : '' }}">
+                        <a href="{{ route('puntos-venta.index') }}" class="menu-link">
+                            <i class="menu-icon tf-icons bx bx-receipt"></i>
+                            <div>Puntos de Venta</div>
+                        </a>
+                    </li>
+
+                    <li class="menu-item {{ request()->routeIs('arca.*') ? 'active' : '' }}">
+                        <a href="{{ route('arca.edit') }}" class="menu-link">
+                            <i class="menu-icon tf-icons bx bx-file"></i>
+                            <div>Configuración ARCA</div>
+                        </a>
+                    </li>
                 </ul>
             </li>
         @endif
