@@ -64,7 +64,9 @@
     </div>
 
     <main class="sheet">
-        <div class="watermark">BORRADOR</div>
+        @if ($comprobanteFiscal->estado !== 'autorizado')
+            <div class="watermark">BORRADOR</div>
+        @endif
 
         <header class="top">
             <section class="issuer">
@@ -84,7 +86,7 @@
                 <p><strong>Punto de venta:</strong> {{ str_pad((string) $comprobanteFiscal->puntoVenta->numero, 5, '0', STR_PAD_LEFT) }}</p>
                 <p><strong>Número:</strong> {{ $comprobanteFiscal->numero_comprobante ? str_pad((string) $comprobanteFiscal->numero_comprobante, 8, '0', STR_PAD_LEFT) : 'Sin asignar' }}</p>
                 <p><strong>Fecha:</strong> {{ $comprobanteFiscal->fecha_emision?->format('d/m/Y') }}</p>
-                <p><strong>Estado:</strong> {{ $comprobanteFiscal->estado === 'autorizado' ? 'Autorizado' : 'Pendiente de autorización' }}</p>
+                <p><strong>Estado:</strong> {{ match ($comprobanteFiscal->estado) { 'autorizado' => 'Autorizado', 'rechazado' => 'Rechazado por ARCA', 'indeterminado' => 'Resultado pendiente de conciliación', 'conflicto' => 'Conflicto para revisión', default => 'Pendiente de autorización' } }}</p>
             </section>
         </header>
 
@@ -146,8 +148,14 @@
             </div>
         @endif
 
+        @if ($comprobanteFiscal->estado === 'autorizado' && $comprobanteFiscal->qr)
+            <div class="notice" style="border-color: #198754; color: #146c43;">
+                <img src="{{ $comprobanteFiscal->qr }}" alt="Código QR del comprobante ARCA" style="width: 150px; height: 150px;">
+            </div>
+        @endif
+
         <footer class="foot">
-            Venta interna N.º {{ $venta->numero }} · Comprobante fiscal pendiente
+            Venta interna N.º {{ $venta->numero }} · Comprobante fiscal {{ $comprobanteFiscal->estado }}
         </footer>
     </main>
 </body>

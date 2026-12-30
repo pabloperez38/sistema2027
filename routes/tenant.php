@@ -130,6 +130,11 @@ Route::middleware([
                 'store',
             ])->name('comprobantes-fiscales.store');
 
+            Route::post('/comprobantes-fiscales/{comprobanteFiscal}/emitir', [
+                ComprobanteFiscalController::class,
+                'emitir',
+            ])->name('comprobantes-fiscales.emitir');
+
             Route::get('/{venta}', 'show')->name('show');
             Route::patch('/{venta}/confirmar', 'confirmar')->name('confirmar');
             Route::patch('/{venta}/anular', 'anular')->name('anular');
