@@ -32,6 +32,12 @@
         .totals div { display: flex; justify-content: space-between; padding: 7px 0; }
         .grand { margin-top: 8px; padding-top: 12px !important; border-top: 2px solid #222; font-size: 19px; font-weight: 700; }
         .notice { margin-top: 42px; padding: 13px; border: 1px solid #d92323; color: #a51e1e; text-align: center; font-size: 13px; font-weight: 700; }
+        .qr-section { margin: 28px auto 0; text-align: center; page-break-inside: avoid; }
+        .qr-section h3 { margin-bottom: 12px; }
+        #arca-qr { display: flex; justify-content: center; min-height: 180px; }
+        #arca-qr img, #arca-qr canvas { width: 180px !important; height: 180px !important; }
+        .qr-help { margin: 10px 0 4px; color: #60656d; font-size: 12px; }
+        .qr-section a { color: #2457a7; font-size: 12px; overflow-wrap: anywhere; }
         .foot { margin-top: 22px; color: #60656d; text-align: center; font-size: 11px; }
         @media print {
             @page { size: A4; margin: 12mm; }
@@ -149,14 +155,39 @@
         @endif
 
         @if ($comprobanteFiscal->estado === 'autorizado' && $comprobanteFiscal->qr)
-            <div class="notice" style="border-color: #198754; color: #146c43;">
-                <img src="{{ $comprobanteFiscal->qr }}" alt="Código QR del comprobante ARCA" style="width: 150px; height: 150px;">
-            </div>
+            <section class="qr-section" aria-label="Código QR del comprobante">
+                <h3 class="section-title">Código QR de ARCA</h3>
+                <div id="arca-qr"
+                    data-qr-url="{{ $comprobanteFiscal->qr }}"
+                    role="img"
+                    aria-label="Código QR para consultar el comprobante en ARCA"></div>
+                <p class="qr-help">Escaneá este código para consultar el comprobante en ARCA.</p>
+                <a href="{{ $comprobanteFiscal->qr }}" target="_blank" rel="noopener noreferrer">
+                    Consultar comprobante en ARCA
+                </a>
+            </section>
         @endif
 
         <footer class="foot">
             Venta interna N.º {{ $venta->numero }} · Comprobante fiscal {{ $comprobanteFiscal->estado }}
         </footer>
     </main>
+
+@if ($comprobanteFiscal->estado === 'autorizado' && $comprobanteFiscal->qr)
+    <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            const container = document.getElementById('arca-qr');
+            if (!container || typeof QRCode === 'undefined') return;
+
+            new QRCode(container, {
+                text: container.dataset.qrUrl,
+                width: 180,
+                height: 180,
+                correctLevel: QRCode.CorrectLevel.M
+            });
+        });
+    </script>
+@endif
 </body>
 </html>
