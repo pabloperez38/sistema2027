@@ -163,8 +163,9 @@ class ConfiguracionArcaController extends Controller
         $configuracion->save();
 
         try {
-            // Consultar el CUIT del propio tenant.
-            $resultado = $padronService->consultarCuit(
+            // Consultar el CUIT del propio tenant mediante el servicio A5.
+            $resultado = $padronService->consultarDocumento(
+                'CUIT',
                 $configuracion->cuit
             );
 
