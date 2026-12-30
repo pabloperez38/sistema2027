@@ -268,4 +268,120 @@ class ComprobanteFiscalService
         });
     }
 
+
+    /**
+     * Emite en ARCA un comprobante que ya fue preparado y guardado.
+     *
+     * La clave de idempotencia se conserva entre intentos para evitar
+     * duplicar comprobantes si la respuesta de ARCA se pierde.
+     */
+    public function emitirComprobante(ComprobanteFiscal $comprobanteFiscal): array
+    {
+        if (! tenant()) {
+            throw new RuntimeException('No se puede emitir un comprobante fuera de un comercio.');
+        }
+
+        $comprobanteFiscal->loadMissing(['venta', 'puntoVenta']);
+
+        if ($comprobanteFiscal->venta->estado !== 'confirmada') {
+            throw new RuntimeException('Solo se pueden emitir comprobantes de ventas confirmadas.');
+        }
+
+        if ($comprobanteFiscal->estado === 'autorizado') {
+            return $comprobanteFiscal->respuesta_arca ?? [
+                'kind' => 'authorized',
+                'voucher' => [
+                    'number' => $comprobanteFiscal->numero_comprobante,
+                    'cae' => $comprobanteFiscal->cae,
+                    'caeExpiry' => $comprobanteFiscal->cae_vencimiento?->toDateString(),
+                    'qr' => $comprobanteFiscal->qr,
+                ],
+            ];
+        }
+
+        if (! in_array($comprobanteFiscal->estado, ['pendiente', 'indeterminado'], true)) {
+            throw new RuntimeException(
+                'Este comprobante no se puede emitir nuevamente porque su estado es '.$comprobanteFiscal->estado.'.'
+            );
+        }
+
+        $configuracion = ConfiguracionArca::first();
+
+        if (! $configuracion || ! $configuracion->activo) {
+            throw new RuntimeException('La configuración ARCA del comercio no está activa.');
+        }
+
+        if ($configuracion->ambiente !== 'homologacion') {
+            throw new RuntimeException(
+                'La emisión de comprobantes está habilitada únicamente en homologación durante esta etapa de pruebas. No se envió nada a producción.'
+            );
+        }
+
+        $datosSolicitud = $comprobanteFiscal->datos_solicitud;
+        $input = $datosSolicitud['input'] ?? null;
+
+        if (! is_array($input) || empty($comprobanteFiscal->clave_idempotencia)) {
+            throw new RuntimeException('El comprobante no conserva los datos originales necesarios para emitirlo de forma segura.');
+        }
+
+        $arca = app(ArcaTenantClient::class)->crear();
+
+        $resultado = $arca->issue($input, [
+            'idempotencyKey' => $comprobanteFiscal->clave_idempotencia,
+        ]);
+
+        $kind = $resultado['kind'] ?? 'indeterminate';
+        $actualizacion = [
+            'respuesta_arca' => $resultado,
+            'resultado_arca' => null,
+            'observaciones_arca' => null,
+        ];
+
+        if ($kind === 'authorized') {
+            $voucher = $resultado['voucher'] ?? [];
+
+            $actualizacion = array_merge($actualizacion, [
+                'estado' => 'autorizado',
+                'numero_comprobante' => (int) ($voucher['number'] ?? 0),
+                'cae' => $voucher['cae'] ?? null,
+                'cae_vencimiento' => $voucher['caeExpiry'] ?? null,
+                'qr' => $voucher['qr'] ?? null,
+                'resultado_arca' => data_get($resultado, 'authorization.Resultado', 'A'),
+            ]);
+        } elseif ($kind === 'rejected') {
+            $actualizacion = array_merge($actualizacion, [
+                'estado' => 'rechazado',
+                'resultado_arca' => data_get($resultado, 'authorization.Resultado', 'R'),
+                'observaciones_arca' => json_encode(
+                    $resultado['issues'] ?? [],
+                    JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
+                ),
+            ]);
+        } elseif ($kind === 'conflict') {
+            $actualizacion = array_merge($actualizacion, [
+                'estado' => 'conflicto',
+                'observaciones_arca' => $resultado['reason'] ?? 'Conflicto con un comprobante existente en ARCA.',
+            ]);
+        } elseif ($kind === 'indeterminate') {
+            $actualizacion = array_merge($actualizacion, [
+                'estado' => 'indeterminado',
+                'observaciones_arca' => data_get($resultado, 'attempt.reason', 'ARCA no confirmó el resultado de la solicitud.'),
+            ]);
+        } elseif ($kind === 'not_sent') {
+            $actualizacion = array_merge($actualizacion, [
+                'estado' => 'pendiente',
+                'observaciones_arca' => data_get($resultado, 'attempt.message', 'La solicitud no llegó a enviarse a ARCA.'),
+            ]);
+        } else {
+            $actualizacion = array_merge($actualizacion, [
+                'estado' => 'indeterminado',
+                'observaciones_arca' => 'ARCA devolvió una respuesta no reconocida. Se requiere conciliación.',
+            ]);
+        }
+
+        $comprobanteFiscal->update($actualizacion);
+
+        return $resultado;
+    }
+
 }

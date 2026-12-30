@@ -150,9 +150,26 @@
                     </a>
                 </div>
 
-                @if ($comprobanteFiscal->estado === 'pendiente')
-                    <div class="alert alert-info mt-3 mb-0">
-                        El comprobante está preparado y guardado. Todavía no fue enviado a ARCA y no tiene CAE.
+                @if (in_array($comprobanteFiscal->estado, ['pendiente', 'indeterminado'], true))
+                    <div class="alert alert-info mt-3">
+                        @if ($comprobanteFiscal->estado === 'indeterminado')
+                            ARCA no confirmó el resultado de un intento anterior. Reintentá sobre este mismo comprobante para que el SDK concilie la operación con la misma clave de idempotencia.
+                        @else
+                            El comprobante está preparado y todavía no fue enviado a ARCA.
+                        @endif
+                    </div>
+
+                    <form method="POST" action="{{ route('ventas.comprobantes-fiscales.emitir', $comprobanteFiscal) }}"
+                        onsubmit="return confirm('¿Enviar esta Factura C a ARCA en ambiente de homologación?');">
+                        @csrf
+                        <button type="submit" class="btn btn-success">
+                            <i class="bx bx-send me-1"></i> Emitir factura en homologación
+                        </button>
+                    </form>
+                @elseif ($comprobanteFiscal->estado === 'rechazado' || $comprobanteFiscal->estado === 'conflicto')
+                    <div class="alert alert-danger mt-3 mb-0">
+                        <strong>La emisión requiere revisión.</strong>
+                        {{ $comprobanteFiscal->observaciones_arca }}
                     </div>
                 @elseif ($comprobanteFiscal->cae)
                     <hr>
