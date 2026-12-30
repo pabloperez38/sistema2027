@@ -340,6 +340,12 @@ class ComprobanteFiscalService
         if ($kind === 'authorized') {
             $voucher = $resultado['voucher'] ?? [];
 
+            if (empty($voucher['number']) || empty($voucher['cae'])) {
+                throw new RuntimeException(
+                    'ARCA informó una autorización, pero la respuesta no contiene el número y el CAE esperados. Reintentá sobre este mismo comprobante para recuperar la autorización.'
+                );
+            }
+
             $actualizacion = array_merge($actualizacion, [
                 'estado' => 'autorizado',
                 'numero_comprobante' => (int) ($voucher['number'] ?? 0),
@@ -353,7 +359,7 @@ class ComprobanteFiscalService
                 'estado' => 'rechazado',
                 'resultado_arca' => data_get($resultado, 'authorization.Resultado', 'R'),
                 'observaciones_arca' => json_encode(
-                    $resultado['issues'] ?? [],
+                    $resultado['issues'] ?? data_get($resultado, 'authorization.Observaciones', []),
                     JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
                 ),
             ]);

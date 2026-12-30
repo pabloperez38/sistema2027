@@ -64,7 +64,9 @@
     </div>
 
     <main class="sheet">
-        <div class="watermark">BORRADOR</div>
+        @if ($comprobanteFiscal->estado !== 'autorizado')
+            <div class="watermark">BORRADOR</div>
+        @endif
 
         <header class="top">
             <section class="issuer">
