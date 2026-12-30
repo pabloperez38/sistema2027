@@ -197,5 +197,15 @@
             </li>
         @endif
 
+        <li class="menu-item mt-auto">
+            <form method="POST" action="{{ route('logout') }}">
+                @csrf
+                <button type="submit" class="menu-link w-100 border-0 bg-transparent text-start text-danger">
+                    <i class="menu-icon tf-icons bx bx-log-out"></i>
+                    <div>Salir</div>
+                </button>
+            </form>
+        </li>
+
     </ul>
 </aside>
