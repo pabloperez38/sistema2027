@@ -232,7 +232,7 @@ class TenantController extends Controller
         try {
             $this->enviarEnlaceEstablecerPassword($tenant);
             $invitacionEnviada = true;
-        } catch (\\Throwable $exception) {
+        } catch (\Throwable $exception) {
             report($exception);
         }
 
@@ -421,7 +421,7 @@ class TenantController extends Controller
     {
         try {
             $this->enviarEnlaceEstablecerPassword($tenant);
-        } catch (\\Throwable $exception) {
+        } catch (\Throwable $exception) {
             report($exception);
 
             return redirect()
