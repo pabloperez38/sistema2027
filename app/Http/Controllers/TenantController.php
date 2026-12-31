@@ -96,44 +96,103 @@ class TenantController extends Controller
             (int) $request->dias_suscripcion
         );
 
-        // 1. Crear el tenant con sus datos
-        $tenant = Tenant::create([
-            'id' => strtolower($request->subdomain),
-            'name' => $request->name,
-            'plan_id' => $request->plan_id,
-            'estado_suscripcion' => 'activa',
-            'fecha_inicio_suscripcion' => $fechaInicio->toDateString(),
-            'fecha_fin_suscripcion' => $fechaFin->toDateString(),
-        ]);
+        $tenantId = strtolower($request->subdomain);
+        $tenant = null;
 
-        // 2. Guardar también los datos dentro del JSON
-        $datos = $tenant->data ?? [];
-
-        $tenant->data = array_merge($datos, [
-            'name' => $request->name,
-            'plan_id' => (int) $request->plan_id,
-            'estado_suscripcion' => 'activa',
-            'fecha_inicio_suscripcion' => $fechaInicio->toDateString(),
-            'fecha_fin_suscripcion' => $fechaFin->toDateString(),
-        ]);
-
-        $tenant->save();
-
-        // 3. Crear el dominio
-        $centralDomain = config('tenancy.central_domains.0');
-
-        $tenant->domains()->create([
-            'domain' => strtolower($request->subdomain) . '.' . $centralDomain,
-        ]);
-
-        // 4. Crear el administrador del tenant
-        $tenant->run(function () use ($request) {
-            User::create([
-                'name' => $request->owner_name,
-                'email' => $request->email,
-                'password' => Hash::make($request->password),
+        try {
+            // El tenant se mantiene cancelado mientras se aprovisiona.
+            // Así no puede operar antes de completar todos los pasos.
+            $tenant = Tenant::create([
+                'id' => $tenantId,
+                'name' => $request->name,
+                'plan_id' => $request->plan_id,
+                'estado_suscripcion' => 'cancelada',
+                'fecha_inicio_suscripcion' => $fechaInicio->toDateString(),
+                'fecha_fin_suscripcion' => $fechaFin->toDateString(),
             ]);
-        });
+
+            // Guardar también los datos dentro del JSON.
+            $datos = $tenant->data ?? [];
+
+            $tenant->data = array_merge($datos, [
+                'name' => $request->name,
+                'plan_id' => (int) $request->plan_id,
+                'estado_suscripcion' => 'cancelada',
+                'fecha_inicio_suscripcion' => $fechaInicio->toDateString(),
+                'fecha_fin_suscripcion' => $fechaFin->toDateString(),
+            ]);
+
+            $tenant->save();
+
+            // Crear primero el usuario dentro de la base tenant.
+            // TenantCreated ejecuta de forma síncrona la creación de la BD,
+            // las migraciones y los seeders (ver TenancyServiceProvider).
+            $tenant->run(function () use ($request) {
+                User::create([
+                    'name' => $request->owner_name,
+                    'email' => $request->email,
+                    'password' => Hash::make($request->password),
+                ]);
+            });
+
+            // Registrar el dominio solamente cuando la base y el usuario
+            // ya están preparados.
+            $centralDomain = config('tenancy.central_domains.0');
+
+            if (!$centralDomain) {
+                throw new RuntimeException('No hay un dominio central configurado para crear el subdominio.');
+            }
+
+            $tenant->domains()->create([
+                'domain' => $tenantId . '.' . $centralDomain,
+            ]);
+
+            // Habilitar el comercio como último paso.
+            $datos = $tenant->data ?? [];
+            $tenant->data = array_merge($datos, [
+                'estado_suscripcion' => 'activa',
+            ]);
+            $tenant->estado_suscripcion = 'activa';
+            $tenant->save();
+        } catch (Throwable $exception) {
+            report($exception);
+
+            // Tenant::create puede lanzar una excepción desde el pipeline
+            // TenantCreated antes de devolver el modelo. Recuperarlo por ID
+            // permite intentar limpiar también ese escenario.
+            $tenant = $tenant ?: Tenant::find($tenantId);
+            $falloLimpieza = false;
+
+            if ($tenant) {
+                try {
+                    $tenant->domains()->delete();
+                } catch (Throwable $cleanupException) {
+                    report($cleanupException);
+                    $falloLimpieza = true;
+                }
+
+                try {
+                    // TenantDeleted ejecuta DeleteDatabase de Stancl Tenancy.
+                    $tenant->delete();
+                } catch (Throwable $cleanupException) {
+                    report($cleanupException);
+                    $falloLimpieza = true;
+                }
+            }
+
+            $mensaje = $falloLimpieza
+                ? 'El alta falló y la limpieza automática no pudo completarse por completo. Revisá el registro de errores antes de volver a intentarlo.'
+                : 'No se pudo crear el comercio. Se revirtieron los recursos generados durante el alta. Revisá el error registrado antes de volver a intentarlo.';
+
+            return redirect()
+                ->route('admin.tenants.create')
+                ->withInput($request->except(['password', 'password_confirmation']))
+                ->with('swal', [
+                    'icon' => 'error',
+                    'title' => 'No se pudo crear el comercio',
+                    'text' => $mensaje,
+                ]);
+        }
 
         return redirect()->route('admin.tenants.index')->with(
             'swal',
