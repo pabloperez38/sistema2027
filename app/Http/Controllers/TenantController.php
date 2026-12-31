@@ -140,7 +140,7 @@ class TenantController extends Controller
             $centralDomain = config('tenancy.central_domains.0');
 
             if (!$centralDomain) {
-                throw new \\RuntimeException('No hay un dominio central configurado para crear el subdominio.');
+                throw new \RuntimeException('No hay un dominio central configurado para crear el subdominio.');
             }
 
             $tenant->domains()->create([
@@ -154,7 +154,7 @@ class TenantController extends Controller
             ]);
             $tenant->estado_suscripcion = 'activa';
             $tenant->save();
-        } catch (\\Throwable $exception) {
+        } catch (\Throwable $exception) {
             report($exception);
 
             // Tenant::create puede lanzar una excepción desde el pipeline
@@ -166,7 +166,7 @@ class TenantController extends Controller
             if ($tenant) {
                 try {
                     $tenant->domains()->delete();
-                } catch (\\Throwable $cleanupException) {
+                } catch (\Throwable $cleanupException) {
                     report($cleanupException);
                     $falloLimpieza = true;
                 }
@@ -174,9 +174,23 @@ class TenantController extends Controller
                 try {
                     // TenantDeleted ejecuta DeleteDatabase de Stancl Tenancy.
                     $tenant->delete();
-                } catch (Throwable $cleanupException) {
+                } catch (\Throwable $cleanupException) {
                     report($cleanupException);
                     $falloLimpieza = true;
+
+                    // Si Stancl eliminó el registro central antes de fallar
+                    // al borrar la base, conservar un tenant cancelado para
+                    // que el recurso pendiente siga siendo visible y recuperable.
+                    try {
+                        $tenant->estado_suscripcion = 'cancelada';
+                        $datos = $tenant->data ?? [];
+                        $tenant->data = array_merge($datos, [
+                            'estado_suscripcion' => 'cancelada',
+                        ]);
+                        $tenant->saveQuietly();
+                    } catch (\Throwable $recordException) {
+                        report($recordException);
+                    }
                 }
             }
 
