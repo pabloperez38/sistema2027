@@ -102,7 +102,10 @@ class TenantController extends Controller
         try {
             // El tenant se mantiene cancelado mientras se aprovisiona.
             // Así no puede operar antes de completar todos los pasos.
-            $tenant = Tenant::create([
+            // Mantener la instancia antes de guardar: Tenant::save() dispara
+            // TenantCreated de forma síncrona y puede lanzar una excepción
+            // antes de devolver el modelo si falla la creación/migración de la BD.
+            $tenant = new Tenant([
                 'id' => $tenantId,
                 'name' => $request->name,
                 'plan_id' => $request->plan_id,
@@ -110,6 +113,7 @@ class TenantController extends Controller
                 'fecha_inicio_suscripcion' => $fechaInicio->toDateString(),
                 'fecha_fin_suscripcion' => $fechaFin->toDateString(),
             ]);
+            $tenant->save();
 
             // Guardar también los datos dentro del JSON.
             $datos = $tenant->data ?? [];
@@ -157,13 +161,12 @@ class TenantController extends Controller
         } catch (\Throwable $exception) {
             report($exception);
 
-            // Tenant::create puede lanzar una excepción desde el pipeline
-            // TenantCreated antes de devolver el modelo. Recuperarlo por ID
-            // permite intentar limpiar también ese escenario.
-            $tenant = $tenant ?: Tenant::find($tenantId);
+            // La instancia se conserva incluso si TenantCreated lanza una
+            // excepción durante la creación o migración de la base tenant.
+            // Solo limpiar si esta misma instancia alcanzó a insertarse.
             $falloLimpieza = false;
 
-            if ($tenant) {
+            if ($tenant && $tenant->exists) {
                 try {
                     $tenant->domains()->delete();
                 } catch (\Throwable $cleanupException) {
