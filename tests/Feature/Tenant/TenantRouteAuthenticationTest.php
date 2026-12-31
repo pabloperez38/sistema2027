@@ -127,4 +127,5 @@ test('tenant business routes redirect guests to login', function (string $method
     'cash register' => ['GET', '/caja'],
     'sales index' => ['GET', '/ventas'],
     'customer registry lookup' => ['POST', '/clientes/consultar-cuit'],
+    'tenant backup download' => ['GET', '/respaldos/descargar'],
 ]);
