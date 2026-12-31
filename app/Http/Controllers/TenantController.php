@@ -161,6 +161,17 @@ class TenantController extends Controller
         } catch (\Throwable $exception) {
             report($exception);
 
+            // La inicialización del tenant puede haber cambiado la conexión
+            // predeterminada. Antes de limpiar, volver explícitamente al
+            // contexto central, incluso si la BD tenant nunca se creó.
+            try {
+                if (tenancy()->initialized) {
+                    tenancy()->end();
+                }
+            } catch (\Throwable $contextException) {
+                report($contextException);
+            }
+
             // La instancia se conserva incluso si TenantCreated lanza una
             // excepción durante la creación o migración de la base tenant.
             // Solo limpiar si esta misma instancia alcanzó a insertarse.
