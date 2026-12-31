@@ -157,30 +157,16 @@
                             @enderror
                         </div>
 
-                        <!-- Nueva Contraseña (Opcional) -->
-                        <div class="row">
-                            <div class="col-md-6 mb-3">
-                                <label class="form-label" for="password">Nueva Contraseña (Opcional)</label>
-                                <div class="input-group input-group-merge">
-                                    <span class="input-group-text"><i class="bx bx-lock-alt"></i></span>
-                                    <input type="password" class="form-control @error('password') is-invalid @enderror"
-                                        id="password" name="password" placeholder="Dejar en blanco para no cambiar" />
-                                </div>
-                                @error('password')
-                                    <div class="invalid-feedback d-block">{{ $message }}</div>
-                                @enderror
-                            </div>
-                            <div class="col-md-6 mb-3">
-                                <label class="form-label" for="password_confirmation">Confirmar Nueva Contraseña</label>
-                                <div class="input-group input-group-merge">
-                                    <span class="input-group-text"><i class="bx bx-check-shield"></i></span>
-                                    <input type="password" class="form-control" id="password_confirmation"
-                                        name="password_confirmation" placeholder="Repite la nueva contraseña" />
-                                </div>
-                            </div>
+                        <div class="alert alert-info" role="alert">
+                            Por seguridad, no podés definir ni conocer la contraseña del administrador.
+                            Si necesita ingresar nuevamente, podés enviarle un enlace para establecer una nueva.
                         </div>
-                        <small class="text-muted d-block mb-3">Si no deseas cambiar la contraseña del administrador, deja
-                            ambos campos vacíos.</small>
+
+                        <div class="mb-4">
+                            <button type="submit" form="form-enviar-invitacion" class="btn btn-outline-primary">
+                                <i class="bx bx-envelope me-1"></i> Enviar enlace para definir o restablecer contraseña
+                            </button>
+                        </div>
 
                         <div class="mt-4">
                             <button type="submit" class="btn btn-primary me-2">
@@ -188,6 +174,10 @@
                             </button>
                             <a href="{{ route('admin.tenants.index') }}" class="btn btn-outline-secondary">Cancelar</a>
                         </div>
+                    </form>
+
+                    <form id="form-enviar-invitacion" action="{{ route('admin.tenants.invitation', $tenant->id) }}" method="POST" class="d-none">
+                        @csrf
                     </form>
                 </div>
             </div>

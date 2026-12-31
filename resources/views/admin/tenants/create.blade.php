@@ -143,26 +143,11 @@
                             @enderror
                         </div>
 
-                        <!-- Contraseña -->
-                        <div class="row">
-                            <div class="col-md-6 mb-3">
-                                <label class="form-label" for="password">Contraseña</label>
-                                <div class="input-group input-group-merge">
-                                    <span class="input-group-text"><i class="bx bx-lock-alt"></i></span>
-                                    <input type="password" class="form-control @error('password') is-invalid @enderror"
-                                        id="password" name="password" placeholder="Mínimo 8 caracteres" required />
-                                </div>
-                                @error('password')
-                                    <div class="invalid-feedback d-block">{{ $message }}</div>
-                                @enderror
-                            </div>
-                            <div class="col-md-6 mb-3">
-                                <label class="form-label" for="password_confirmation">Confirmar Contraseña</label>
-                                <div class="input-group input-group-merge">
-                                    <span class="input-group-text"><i class="bx bx-check-shield"></i></span>
-                                    <input type="password" class="form-control" id="password_confirmation"
-                                        name="password_confirmation" placeholder="Repite la contraseña" required />
-                                </div>
+                        <div class="alert alert-info d-flex align-items-start gap-2" role="alert">
+                            <i class="bx bx-envelope fs-4"></i>
+                            <div>
+                                <strong>El administrador establecerá su propia contraseña.</strong>
+                                Al crear la tienda, VentaNexo enviará un enlace seguro al correo indicado.
                             </div>
                         </div>
 

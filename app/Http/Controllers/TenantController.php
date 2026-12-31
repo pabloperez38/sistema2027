@@ -4,8 +4,11 @@ namespace App\Http\Controllers;
 
 use App\Models\Tenant;
 use App\Models\User;
+use App\Notifications\PasswordResetNotification;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Password;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use App\Models\Plan;
 
@@ -78,7 +81,6 @@ class TenantController extends Controller
 
             'owner_name' => 'required|string|max:255',
             'email' => 'required|email|max:255',
-            'password' => 'required|string|min:8|confirmed',
 
         ], [
             'subdomain.regex' => 'El subdominio solo puede contener letras, números y guiones.',
@@ -135,7 +137,8 @@ class TenantController extends Controller
                 User::create([
                     'name' => $request->owner_name,
                     'email' => $request->email,
-                    'password' => Hash::make($request->password),
+                    // La contraseña real la establece el cliente desde el enlace.
+                    'password' => Str::random(64),
                 ]);
             });
 
@@ -222,12 +225,25 @@ class TenantController extends Controller
                 ]);
         }
 
+        // El comercio ya está aprovisionado. Si el correo falla, no se elimina
+        // la tienda: el superadmin podrá reenviar la invitación desde su edición.
+        $invitacionEnviada = false;
+
+        try {
+            $this->enviarEnlaceEstablecerPassword($tenant);
+            $invitacionEnviada = true;
+        } catch (\Throwable $exception) {
+            report($exception);
+        }
+
         return redirect()->route('admin.tenants.index')->with(
             'swal',
             [
-                'icon' => 'success',
-                'title' => '¡Éxito!',
-                'text' => 'La tienda ' . $request->name . ' se creó correctamente.',
+                'icon' => $invitacionEnviada ? 'success' : 'warning',
+                'title' => $invitacionEnviada ? '¡Tienda creada!' : 'Tienda creada; invitación pendiente',
+                'text' => $invitacionEnviada
+                    ? 'La tienda ' . $request->name . ' se creó correctamente. Se envió un enlace al administrador para que establezca su contraseña.'
+                    : 'La tienda ' . $request->name . ' se creó correctamente, pero no se pudo enviar el correo. Podés reenviar el enlace desde la edición de la tienda.',
             ]
         );
     }
@@ -336,7 +352,6 @@ class TenantController extends Controller
 
             'owner_name' => 'required|string|max:255',
             'email' => 'required|email|max:255',
-            'password' => 'nullable|string|min:8|confirmed',
         ], [
             'plan_id.required' => 'Debés seleccionar un plan.',
             'plan_id.exists' => 'El plan seleccionado no existe o está inactivo.',
@@ -352,7 +367,6 @@ class TenantController extends Controller
 
         // 2. Actualizar el usuario administrador
         $tenant->run(function () use ($request) {
-
             $user = User::first();
 
             if ($user) {
@@ -360,13 +374,6 @@ class TenantController extends Controller
                     'name' => $request->owner_name,
                     'email' => $request->email,
                 ]);
-
-                // Actualizar contraseña solamente si se ingresó una
-                if ($request->filled('password')) {
-                    $user->update([
-                        'password' => Hash::make($request->password),
-                    ]);
-                }
             }
         });
 
@@ -378,6 +385,61 @@ class TenantController extends Controller
                 'text' => 'La tienda ' . $request->name . ' se actualizó correctamente.',
             ]
         );
+    }
+
+    /**
+     * Envía al administrador del comercio un enlace seguro para establecer
+     * o restablecer su contraseña en el dominio de su propio tenant.
+     */
+    private function enviarEnlaceEstablecerPassword(Tenant $tenant): void
+    {
+        $credenciales = $tenant->run(function () {
+            $usuario = User::firstOrFail();
+            $token = Password::broker('users')->createToken($usuario);
+
+            return [
+                'email' => $usuario->email,
+                'token' => $token,
+            ];
+        });
+
+        $dominio = $tenant->domains()->firstOrFail()->domain;
+        $url = request()->getScheme() . '://' . $dominio . '/reset-password/' .
+            urlencode($credenciales['token']) . '?' .
+            http_build_query(['email' => $credenciales['email']]);
+
+        Notification::route('mail', $credenciales['email'])->notify(
+            new PasswordResetNotification($credenciales['token'], $url, true)
+        );
+    }
+
+    /**
+     * Reenvía el enlace para que el administrador establezca o restablezca
+     * su contraseña sin que el superadmin tenga que conocerla.
+     */
+    public function enviarInvitacion(Tenant $tenant)
+    {
+        try {
+            $this->enviarEnlaceEstablecerPassword($tenant);
+        } catch (\Throwable $exception) {
+            report($exception);
+
+            return redirect()
+                ->route('admin.tenants.edit', $tenant)
+                ->with('swal', [
+                    'icon' => 'error',
+                    'title' => 'No se pudo enviar el enlace',
+                    'text' => 'Revisá la configuración del correo e intentá nuevamente.',
+                ]);
+        }
+
+        return redirect()
+            ->route('admin.tenants.edit', $tenant)
+            ->with('swal', [
+                'icon' => 'success',
+                'title' => 'Enlace enviado',
+                'text' => 'Se envió un enlace seguro al correo del administrador del comercio.',
+            ]);
     }
 
     public function renovar(Request $request, Tenant $tenant)

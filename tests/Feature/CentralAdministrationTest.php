@@ -54,6 +54,17 @@ it('niega las rutas centrales a invitados y usuarios no administradores', functi
         ->assertRedirect('/');
 });
 
+it('muestra el alta de comercios sin solicitar una contraseña', function () {
+    crearPlanCentral();
+
+    $this->actingAs(crearUsuarioAdministradorCentral())
+        ->get(route('admin.tenants.create'))
+        ->assertOk()
+        ->assertViewIs('admin.tenants.create')
+        ->assertSee('El administrador establecerá su propia contraseña.')
+        ->assertDontSee('name="password"');
+});
+
 it('permite al administrador central listar tenants y planes', function () {
     crearPlanCentral();
 
@@ -212,8 +223,6 @@ it('limpia el alta del comercio cuando falla la preparacion de la base tenant', 
             'dias_suscripcion' => 30,
             'owner_name' => 'Administrador',
             'email' => 'admin@tiendafallida.test',
-            'password' => 'Password123',
-            'password_confirmation' => 'Password123',
         ])
         ->assertRedirect(route('admin.tenants.create'))
         ->assertSessionHas('swal.icon', 'error');

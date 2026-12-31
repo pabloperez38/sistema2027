@@ -12,11 +12,13 @@ class PasswordResetNotification extends Notification
 
     protected string $token;
     protected string $url;
+    protected bool $esInvitacion;
 
-    public function __construct(string $token, string $url)
+    public function __construct(string $token, string $url, bool $esInvitacion = false)
     {
         $this->token = $token;
         $this->url = $url;
+        $this->esInvitacion = $esInvitacion;
     }
 
     public function via(object $notifiable): array
@@ -27,9 +29,12 @@ class PasswordResetNotification extends Notification
     public function toMail(object $notifiable): MailMessage
     {
         return (new MailMessage)
-            ->subject('Restablecer contraseña | VentaNexo')
+            ->subject($this->esInvitacion
+                ? 'Establecé tu contraseña | VentaNexo'
+                : 'Restablecer contraseña | VentaNexo')
             ->view('emails.password-reset', [
                 'url' => $this->url,
+                'esInvitacion' => $this->esInvitacion,
             ]);
     }
 
