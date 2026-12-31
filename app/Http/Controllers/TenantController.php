@@ -140,7 +140,7 @@ class TenantController extends Controller
             $centralDomain = config('tenancy.central_domains.0');
 
             if (!$centralDomain) {
-                throw new RuntimeException('No hay un dominio central configurado para crear el subdominio.');
+                throw new \\RuntimeException('No hay un dominio central configurado para crear el subdominio.');
             }
 
             $tenant->domains()->create([
@@ -154,7 +154,7 @@ class TenantController extends Controller
             ]);
             $tenant->estado_suscripcion = 'activa';
             $tenant->save();
-        } catch (Throwable $exception) {
+        } catch (\\Throwable $exception) {
             report($exception);
 
             // Tenant::create puede lanzar una excepción desde el pipeline
@@ -166,7 +166,7 @@ class TenantController extends Controller
             if ($tenant) {
                 try {
                     $tenant->domains()->delete();
-                } catch (Throwable $cleanupException) {
+                } catch (\\Throwable $cleanupException) {
                     report($cleanupException);
                     $falloLimpieza = true;
                 }
