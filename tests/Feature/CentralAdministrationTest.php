@@ -199,7 +199,7 @@ it('limpia el alta del comercio cuando falla la preparacion de la base tenant', 
     // Simula un fallo antes de que Stancl termine de crear y migrar la base.
     // El resto del flujo debe detectar el error y eliminar el tenant incompleto.
     Event::fake([
-        \\Stancl\\Tenancy\\Events\\TenantCreated::class,
+        \Stancl\Tenancy\Events\TenantCreated::class,
     ]);
 
     $plan = crearPlanCentral();
