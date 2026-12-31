@@ -163,12 +163,9 @@
                         </div>
 
                         <div class="mb-4">
-                            <form action="{{ route('admin.tenants.invitation', $tenant->id) }}" method="POST">
-                                @csrf
-                                <button type="submit" class="btn btn-outline-primary">
-                                    <i class="bx bx-envelope me-1"></i> Enviar enlace para definir o restablecer contraseña
-                                </button>
-                            </form>
+                            <button type="submit" form="form-enviar-invitacion" class="btn btn-outline-primary">
+                                <i class="bx bx-envelope me-1"></i> Enviar enlace para definir o restablecer contraseña
+                            </button>
                         </div>
 
                         <div class="mt-4">
@@ -177,6 +174,10 @@
                             </button>
                             <a href="{{ route('admin.tenants.index') }}" class="btn btn-outline-secondary">Cancelar</a>
                         </div>
+                    </form>
+
+                    <form id="form-enviar-invitacion" action="{{ route('admin.tenants.invitation', $tenant->id) }}" method="POST" class="d-none">
+                        @csrf
                     </form>
                 </div>
             </div>
