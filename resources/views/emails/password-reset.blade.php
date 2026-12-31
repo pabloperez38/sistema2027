@@ -40,14 +40,25 @@
                                 ¡Hola!
                             </h2>
 
-                            <p style="font-size:15px; line-height:1.7; margin:0 0 20px;">
-                                Recibimos una solicitud para restablecer la contraseña de tu cuenta
-                                en <strong>VentaNexo</strong>.
-                            </p>
+                            @if ($esInvitacion)
+                                <p style="font-size:15px; line-height:1.7; margin:0 0 20px;">
+                                    Tu cuenta de administrador en <strong>VentaNexo</strong> ya está creada.
+                                    Para comenzar a utilizar tu tienda, necesitás establecer tu contraseña.
+                                </p>
 
-                            <p style="font-size:15px; line-height:1.7; margin:0 0 25px;">
-                                Para crear una nueva contraseña, hacé clic en el siguiente botón:
-                            </p>
+                                <p style="font-size:15px; line-height:1.7; margin:0 0 25px;">
+                                    Hacé clic en el siguiente botón para crearla:
+                                </p>
+                            @else
+                                <p style="font-size:15px; line-height:1.7; margin:0 0 20px;">
+                                    Recibimos una solicitud para restablecer la contraseña de tu cuenta
+                                    en <strong>VentaNexo</strong>.
+                                </p>
+
+                                <p style="font-size:15px; line-height:1.7; margin:0 0 25px;">
+                                    Para crear una nueva contraseña, hacé clic en el siguiente botón:
+                                </p>
+                            @endif
 
                             <!-- Botón -->
                             <table cellpadding="0" cellspacing="0" role="presentation" align="center">
@@ -57,7 +68,7 @@
                                             style="display:inline-block; padding:14px 30px; color:#ffffff;
                                             font-size:15px; font-weight:bold; text-decoration:none;
                                             border-radius:6px;">
-                                            Restablecer contraseña
+                                            {{ $esInvitacion ? 'Establecer contraseña' : 'Restablecer contraseña' }}
                                         </a>
                                     </td>
                                 </tr>
