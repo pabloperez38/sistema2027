@@ -68,6 +68,9 @@ foreach (config('tenancy.central_domains') as $domain) {
             Route::put('admin/tenants/{tenant}', [TenantController::class, 'update'])
                 ->name('admin.tenants.update');
 
+            Route::post('admin/tenants/{tenant}/enviar-invitacion', [TenantController::class, 'enviarInvitacion'])
+                ->name('admin.tenants.invitation');
+
             Route::delete('admin/tenants/{tenant}', [TenantController::class, 'destroy'])
                 ->name('admin.tenants.destroy');
 
