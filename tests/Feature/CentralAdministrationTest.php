@@ -4,6 +4,7 @@ use App\Models\Plan;
 use App\Models\Tenant;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Event;
 
 uses(RefreshDatabase::class);
 
@@ -192,4 +193,36 @@ it('renueva la suscripcion de un tenant desde administracion central', function 
     expect($tenant->estado_suscripcion)->toBe('activa');
     expect($tenant->fecha_fin_suscripcion)->toBe('2027-03-25');
     expect((int) $tenant->plan_id)->toBe($plan->id);
+});
+
+it('limpia el alta del comercio cuando falla la preparacion de la base tenant', function () {
+    // Simula un fallo antes de que Stancl termine de crear y migrar la base.
+    // El resto del flujo debe detectar el error y eliminar el tenant incompleto.
+    Event::fake([
+        \Stancl\Tenancy\Events\TenantCreated::class,
+    ]);
+
+    $plan = crearPlanCentral();
+
+    $this->actingAs(crearUsuarioAdministradorCentral())
+        ->post(route('admin.tenants.store'), [
+            'name' => 'Tienda Fallida',
+            'subdomain' => 'tiendafallida',
+            'plan_id' => $plan->id,
+            'dias_suscripcion' => 30,
+            'owner_name' => 'Administrador',
+            'email' => 'admin@tiendafallida.test',
+            'password' => 'Password123',
+            'password_confirmation' => 'Password123',
+        ])
+        ->assertRedirect(route('admin.tenants.create'))
+        ->assertSessionHas('swal.icon', 'error');
+
+    $this->assertDatabaseMissing('tenants', [
+        'id' => 'tiendafallida',
+    ]);
+
+    $this->assertDatabaseMissing('domains', [
+        'domain' => 'tiendafallida.' . config('tenancy.central_domains.0'),
+    ]);
 });
