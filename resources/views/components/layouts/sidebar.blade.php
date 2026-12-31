@@ -159,7 +159,7 @@
             </li>
 
             {{-- CONFIGURACIÓN --}}
-            <li class="menu-item {{ request()->is('ajustes*') || request()->routeIs('sucursales.*') || request()->routeIs('puntos-venta.*') || request()->routeIs('arca.*') ? 'active open' : '' }}">
+            <li class="menu-item {{ request()->is('ajustes*') || request()->routeIs('sucursales.*') || request()->routeIs('puntos-venta.*') || request()->routeIs('arca.*') || request()->routeIs('respaldos.*') ? 'active open' : '' }}">
                 <a href="javascript:void(0);" class="menu-link menu-toggle">
                     <i class="menu-icon tf-icons bx bx-cog"></i>
                     <div>Configuración</div>
@@ -191,6 +191,13 @@
                         <a href="{{ route('arca.edit') }}" class="menu-link">
                             <i class="menu-icon tf-icons bx bx-file"></i>
                             <div>Configuración ARCA</div>
+                        </a>
+                    </li>
+
+                    <li class="menu-item {{ request()->routeIs('respaldos.*') ? 'active' : '' }}">
+                        <a href="{{ route('respaldos.descargar') }}" class="menu-link">
+                            <i class="menu-icon tf-icons bx bx-download"></i>
+                            <div>Descargar respaldo</div>
                         </a>
                     </li>
                 </ul>

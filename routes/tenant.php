@@ -15,6 +15,7 @@ use App\Http\Controllers\Tenant\DashboardController;
 use App\Http\Controllers\Tenant\ListaPrecioController;
 use App\Http\Controllers\Tenant\ProductoController;
 use App\Http\Controllers\Tenant\ProveedorController;
+use App\Http\Controllers\Tenant\RespaldoController;
 use App\Http\Controllers\Tenant\PuntoVentaController;
 use App\Http\Controllers\Tenant\SucursalController;
 use App\Http\Controllers\Tenant\TransferenciaController;
@@ -46,6 +47,11 @@ Route::middleware([
     Route::get('/suscripcion-vencida', function () {
         return view('suscripcion-vencida');
     })->name('suscripcion.vencida');
+
+    // El respaldo permanece disponible incluso si la suscripción está vencida.
+    Route::get('/respaldos/descargar', [RespaldoController::class, 'descargar'])
+        ->middleware(['auth', 'verified'])
+        ->name('respaldos.descargar');
 
     Route::get('/dashboard', [DashboardController::class, 'index'])
         ->middleware(['auth', 'verified', 'suscripcion'])
