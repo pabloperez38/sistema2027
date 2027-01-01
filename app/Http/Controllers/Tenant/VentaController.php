@@ -120,8 +120,9 @@ class VentaController extends Controller
      * Registrar una venta.
      */
 
-    public function store(Request $request, MovimientoStockService $movimientosStock)
+    public function store(Request $request)
     {
+        $movimientosStock = app(MovimientoStockService::class);
         $validated = $request->validate([
             'cliente_id' => 'required|exists:clientes,id',
             'fecha' => 'required|date',
@@ -766,8 +767,9 @@ class VentaController extends Controller
     /**
      * Anular una venta de la sucursal activa.
      */
-    public function anular(Venta $venta, MovimientoStockService $movimientosStock)
+    public function anular(Venta $venta)
     {
+        $movimientosStock = app(MovimientoStockService::class);
         try {
 
             DB::transaction(function () use ($venta, $movimientosStock) {
