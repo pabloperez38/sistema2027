@@ -532,6 +532,56 @@ it('rechaza una categoría inexistente', function () {
         ->toThrow(ValidationException::class);
 });
 
+it('registra entradas y salidas con saldo anterior y posterior', function () {
+    $service = app(MovimientoStockService::class);
+
+    $entrada = $service->aplicar(
+        $this->producto->id,
+        $this->sucursal->id,
+        4,
+        'ajuste_manual',
+        null,
+        'Diferencia positiva en conteo físico.'
+    );
+
+    $salida = $service->aplicar(
+        $this->producto->id,
+        $this->sucursal->id,
+        -3,
+        'ajuste_manual',
+        null,
+        'Corrección de unidades dañadas.'
+    );
+
+    expect($entrada->stock_anterior)->toBe(10)
+        ->and($entrada->stock_posterior)->toBe(14)
+        ->and($entrada->sentido)->toBe('entrada')
+        ->and($salida->stock_anterior)->toBe(14)
+        ->and($salida->stock_posterior)->toBe(11)
+        ->and($salida->sentido)->toBe('salida')
+        ->and((int) DB::table('sucursal_producto')->where('sucursal_id', $this->sucursal->id)->where('producto_id', $this->producto->id)->value('stock'))->toBe(11)
+        ->and(MovimientoStock::where('producto_id', $this->producto->id)->count())->toBe(2);
+});
+
+it('rechaza un movimiento de salida que dejaría stock negativo', function () {
+    $service = app(MovimientoStockService::class);
+
+    expect(fn () => $service->aplicar(
+        $this->producto->id,
+        $this->sucursal->id,
+        -11,
+        'ajuste_manual',
+        null,
+        'Prueba de salida superior al saldo.'
+    ))->toThrow(ValidationException::class);
+
+    expect((int) DB::table('sucursal_producto')
+        ->where('sucursal_id', $this->sucursal->id)
+        ->where('producto_id', $this->producto->id)
+        ->value('stock'))->toBe(10)
+        ->and(MovimientoStock::count())->toBe(0);
+});
+
 /*
 |--------------------------------------------------------------------------
 | DESTROY
@@ -638,6 +688,13 @@ it('crea un producto correctamente', function () {
 
     expect((int) $producto->sucursales()->first()->pivot->stock)
         ->toBe(20);
+
+    $movimientoInicial = MovimientoStock::where('producto_id', $producto->id)->first();
+
+    expect($movimientoInicial)->not->toBeNull()
+        ->and($movimientoInicial->tipo)->toBe('saldo_inicial')
+        ->and($movimientoInicial->stock_anterior)->toBe(0)
+        ->and($movimientoInicial->stock_posterior)->toBe(20);
 
     expect((float) $producto->listasPrecios()->first()->pivot->precio)
         ->toBe(2500.0);
