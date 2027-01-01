@@ -74,7 +74,7 @@ Campos:
 - id
 - gasto_id
 - sucursal_id
-- caja_apertura_id nullable (definir si se permiten pagos desde banco/administración sin apertura)
+- caja_apertura_id (obligatorio)
 - fecha
 - medio_pago (efectivo, transferencia, tarjeta; ampliar solo si el producto incorpora otros medios)
 - monto decimal(12,2)
@@ -82,24 +82,21 @@ Campos:
 - usuario_id nullable
 - timestamps
 
-Cada pago representa dinero efectivamente entregado. Si se paga desde una caja abierta, crea en la misma transacción un `caja_movimientos` de tipo `egreso`, con referencia `gasto_pago` y el ID del pago. El movimiento debe tener el mismo importe y medio de pago.
+Cada pago representa dinero efectivamente entregado. **Todos los pagos requieren una caja abierta de la sucursal correspondiente**, sin excepción por medio de pago (efectivo, transferencia o tarjeta). El pago crea en la misma transacción un `caja_movimientos` de tipo `egreso`, con referencia `gasto_pago` y el ID del pago. El movimiento debe tener el mismo importe y medio de pago.
 
 **Regla anti-duplicación:** la pantalla de gastos no debe pedir además que el usuario cargue un egreso manual por el mismo pago. El egreso se genera automáticamente. Los egresos manuales actuales se mantienen para movimientos que no se gestionen como gastos.
 
 **Importe pendiente:** importe_total menos suma de pagos no anulados. El estado pagado/parcial/pendiente se actualiza transaccionalmente y no se permite pagar por encima del saldo.
 
-## 4. Política de caja: decisión necesaria antes de programar
+## 4. Política de caja confirmada
 
-El código actual exige una caja abierta para registrar movimientos manuales y para cobrar ventas. El alta de una venta también obtiene una apertura de caja durante la transacción.
+Se confirma mantener para la primera versión el criterio actual de VentaNexo:
+- Todo pago de gasto exige una caja abierta en la sucursal del gasto.
+- La exigencia se aplica a efectivo, transferencia y tarjeta.
+- No se permite registrar un pago real sin caja abierta.
+- Cada pago genera automáticamente un egreso en `caja_movimientos`, asociado a la apertura utilizada.
 
-Para la primera versión se recomienda mantener una regla simple:
-- Todo pago de gasto en efectivo se realiza desde la caja abierta de la sucursal correspondiente.
-- Los pagos por transferencia/tarjeta también quedan asociados a la apertura si el sistema continúa usando aperturas como contenedor de todos los medios de pago.
-- No se permite registrar un pago real sin caja abierta en la primera versión.
-
-Más adelante se puede incorporar una cuenta bancaria/cartera y pagos externos a la caja, pero no conviene simularlos con una apertura si el comercio necesita conciliación bancaria real.
-
-Esta regla debe validarse con el usuario antes de desarrollar, especialmente para gastos pagados desde banco fuera del horario de caja.
+Más adelante se podrá incorporar una cuenta bancaria/cartera y pagos externos a la caja, pero eso requerirá un diseño específico de cuentas y conciliación; no forma parte de esta primera etapa.
 
 ## 5. Segunda etapa: cuentas por pagar a proveedores
 
@@ -176,12 +173,6 @@ No sumar el total de ventas a los cobros, ni el total de compras a los pagos, po
 - El pago genera exactamente un egreso de caja, en la misma transacción.
 - Un error al crear el movimiento de caja revierte también el pago.
 - La sucursal del gasto, pago y apertura es coherente.
+- Los pagos por cualquier medio requieren una apertura de caja de la sucursal.
 - Los gastos no alteran stock.
 - Las migraciones y pruebas se ejecutan en tenant/testing; no se toca la base central ni producción.
-
-## 11. Validaciones pendientes del usuario
-
-Antes de escribir migraciones y pantallas, confirmar:
-1. ¿Los gastos pagados por transferencia o tarjeta también deben exigir caja abierta, igual que hoy los movimientos de caja?
-2. ¿Se debe permitir registrar gastos sin proveedor (por ejemplo alquiler, servicios, impuestos)? La propuesta indica que sí.
-3. ¿Se permite cargar un gasto pendiente y registrar los pagos después? La propuesta indica que sí.
