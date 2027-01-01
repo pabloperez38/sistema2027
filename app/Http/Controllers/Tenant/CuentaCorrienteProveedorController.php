@@ -29,6 +29,8 @@ class CuentaCorrienteProveedorController extends Controller
 
         $creditos = ProveedorCredito::with(['compra', 'devolucion'])
             ->where('proveedor_id', $proveedor->id)
+            ->when($request->filled('desde'), fn ($q) => $q->whereDate('fecha', '>=', $request->desde))
+            ->when($request->filled('hasta'), fn ($q) => $q->whereDate('fecha', '<=', $request->hasta))
             ->orderBy('fecha')
             ->orderBy('id')
             ->get();
