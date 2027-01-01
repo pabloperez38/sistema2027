@@ -2,7 +2,7 @@
 
 **Proyecto:** VentaNexo  
 **Rama de trabajo:** `audit/modulo-caja-finanzas`  
-**Estado:** primera etapa implementada inicialmente en la rama de trabajo; pendiente de pruebas locales y revisión.
+**Estado:** primera etapa implementada en la rama de trabajo; pruebas automatizadas y validación manual realizadas. Pendiente de una última ejecución local tras los ajustes finales y de revisión del PR.
 
 ## 1. Objetivo
 
@@ -163,11 +163,11 @@ No sumar el total de ventas a los cobros, ni el total de compras a los pagos, po
 5. Mejorar cuenta corriente de clientes.
 6. Implementar tablero e informes financieros.
 
-## 10. Estado de implementación inicial
+## 10. Estado de implementación
 
-Se incorporaron en esta rama las migraciones tenant para categorías, gastos y pagos; modelos Eloquent; controladores; pantallas de listado, alta, detalle y pago; rutas y accesos en el menú. Los pagos exigen caja abierta y generan automáticamente un egreso relacionado en la misma transacción. La anulación está habilitada solamente para gastos sin pagos.
+Se incorporaron en esta rama las migraciones tenant para categorías, gastos y pagos; modelos Eloquent; controladores; pantallas de listado, alta, detalle y pago; rutas y accesos en el menú. Los pagos exigen caja abierta y generan automáticamente un egreso relacionado en la misma transacción. La anulación está habilitada solamente para gastos sin pagos y se ejecuta bloqueando el registro del gasto dentro de una transacción para evitar competir con un pago concurrente.
 
-Esta implementación todavía requiere ejecutar migraciones y pruebas en el entorno local tenant, revisar la integración y completar pruebas automatizadas antes de considerarla terminada.
+La primera ejecución local informada por el usuario fue de 318 tests aprobados y 906 assertions. Después de esa ejecución se agregaron dos pruebas (anulación de un gasto sin pagos y aislamiento por sucursal) y se reforzó la anulación transaccional. Por eso, esos últimos cambios todavía deben validarse con una nueva ejecución local completa.
 
 ## 11. Criterios de aceptación de la primera etapa
 
@@ -179,6 +179,8 @@ Esta implementación todavía requiere ejecutar migraciones y pruebas en el ento
 - El pago genera exactamente un egreso de caja, en la misma transacción.
 - Un error al crear el movimiento de caja revierte también el pago.
 - La sucursal del gasto, pago y apertura es coherente.
+- Un gasto de otra sucursal no puede consultarse ni modificarse desde la sucursal activa.
+- La anulación bloquea el mismo registro que bloquea el pago y comprueba nuevamente que no existan pagos.
 - Los pagos por cualquier medio requieren una apertura de caja de la sucursal.
 - Los gastos no alteran stock.
 - Las migraciones y pruebas se ejecutan en tenant/testing; no se toca la base central ni producción.
