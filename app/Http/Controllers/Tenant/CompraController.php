@@ -167,7 +167,7 @@ class CompraController extends Controller
     public function edit(Compra $compra)
     {
         if ($compra->pagos()->exists() || $compra->aplicacionesCredito()->exists()) {
-            return redirect()->route('compras.show', $compra)->with('error', 'No se puede editar una compra que ya tiene pagos registrados.');
+            return redirect()->route('compras.show', $compra)->with('error', 'No se puede editar una compra que ya tiene pagos o créditos aplicados.');
         }
 
         if (!$compra->estado) {
