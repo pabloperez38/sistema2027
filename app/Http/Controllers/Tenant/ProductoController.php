@@ -120,6 +120,10 @@ class ProductoController extends Controller
             ]);
         }
 
+        $sucursalesActivas = Sucursal::where('activa', true)->get();
+        $idsSucursales = $sucursalesActivas->pluck('id')
+            ->map(fn($id) => (int) $id)->all();
+
         $listasPrecios = ListaPrecio::where('activa', true)->get();
 
         if ($listasPrecios->isEmpty()) {
@@ -167,7 +171,21 @@ class ProductoController extends Controller
             'proveedor_id' => 'nullable|exists:proveedores,id',
             'categoria_id' => 'required|exists:categorias,id',
             'estado' => 'required|boolean',
+            'stocks' => [
+                'required',
+                'array',
+                function ($attribute, $value, $fail) use ($idsSucursales) {
+                    $recibidos = array_map('intval', array_keys($value));
 
+                    if (
+                        array_diff($idsSucursales, $recibidos) ||
+                        array_diff($recibidos, $idsSucursales)
+                    ) {
+                        $fail('Debés indicar el stock de todas las sucursales activas.');
+                    }
+                },
+            ],
+            'stocks.*' => 'required|integer|min:0',
             'precios' => 'required|array',
         ], $reglasPrecios), [
             'codigo.unique' => 'El código ya está en uso. Por favor, elegí otro.',
@@ -344,11 +362,6 @@ class ProductoController extends Controller
      */
     public function update(Request $request, Producto $producto)
     {
-        $sucursalesActivas = Sucursal::where('activa', true)->get();
-
-        $idsSucursales = $sucursalesActivas->pluck('id')
-            ->map(fn($id) => (int) $id)->all();
-
         $listasPrecios = ListaPrecio::where('activa', true)->get();
 
         if ($listasPrecios->isEmpty()) {
@@ -400,27 +413,6 @@ class ProductoController extends Controller
             'proveedor_id' => 'nullable|exists:proveedores,id',
             'categoria_id' => 'required|exists:categorias,id',
             'estado' => 'required|boolean',
-
-            'stocks' => [
-                'required',
-                'array',
-                function ($attribute, $value, $fail) use ($idsListasPrecios) {
-
-                    if (!is_array($value)) {
-                        return;
-                    }
-
-                    $idsRecibidos = array_map('strval', array_keys($value));
-
-                    if (
-                        array_diff($idsListasPrecios, $idsRecibidos) ||
-                        array_diff($idsRecibidos, $idsListasPrecios)
-                    ) {
-                        $fail('Debés indicar los precios de todas las listas activas.');
-                    }
-                },
-            ],
-            'stocks.*' => 'required|integer|min:0',
             'precios' => 'required|array',
         ], $reglasPrecios));
 
