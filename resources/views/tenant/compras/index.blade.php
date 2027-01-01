@@ -115,18 +115,19 @@
                                         <i class="bx bx-edit-alt"></i>
                                     </a>
 
-                                    <form action="{{ url('/compras/' . $compra->id) }}" method="POST"
-                                        class="d-inline form-delete">
-
-                                        @csrf
-                                        @method('DELETE')
-
-                                        <button type="button" class="btn btn-sm btn-icon btn-outline-danger btn-delete"
-                                            title="Anular Compra">
-                                            <i class="bx bx-x-circle"></i>
-                                        </button>
-
-                                    </form>
+                                    @if ($compra->pagos->isNotEmpty())
+                                        <a href="{{ route('compras.show', $compra) }}" class="btn btn-sm btn-outline-danger" title="Resolver devolución y anular">
+                                            <i class="bx bx-transfer-alt me-1"></i> Devolver / anular
+                                        </a>
+                                    @else
+                                        <form action="{{ url('/compras/' . $compra->id) }}" method="POST" class="d-inline form-delete">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button type="button" class="btn btn-sm btn-icon btn-outline-danger btn-delete" title="Anular Compra">
+                                                <i class="bx bx-x-circle"></i>
+                                            </button>
+                                        </form>
+                                    @endif
                                 @endif
 
                             </td>
