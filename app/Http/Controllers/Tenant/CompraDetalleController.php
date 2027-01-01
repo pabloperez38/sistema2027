@@ -16,7 +16,7 @@ class CompraDetalleController extends Controller
         $movimientosStock = app(MovimientoStockService::class);
         $validated = $request->validate([
             'producto_id' => 'required|exists:productos,id',
-            'cantidad' => 'required|numeric|gt:0',
+            'cantidad' => 'required|integer|min:1',
             'precio_unitario' => 'required|numeric|min:0',
             'descuento' => 'nullable|numeric|min:0',
         ]);
@@ -60,7 +60,7 @@ class CompraDetalleController extends Controller
     {
         $movimientosStock = app(MovimientoStockService::class);
         $validated = $request->validate([
-            'cantidad' => 'required|numeric|gt:0',
+            'cantidad' => 'required|integer|min:1',
             'precio_unitario' => 'required|numeric|min:0',
             'descuento' => 'nullable|numeric|min:0',
         ]);
