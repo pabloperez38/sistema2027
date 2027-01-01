@@ -183,55 +183,40 @@
                             @endforelse
                         </div>
 
-                        {{-- Stock por sucursal --}}
+                        {{-- Stock de solo lectura: los cambios se realizan mediante ajustes trazables. --}}
                         <div class="card bg-lighter border-0 p-3 mb-3">
-                            <h6 class="fw-bold mb-3 text-secondary">
-                                <i class="bx bx-store me-1"></i> Stock por Sucursal
-                            </h6>
+                            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                                <div>
+                                    <h6 class="fw-bold mb-1 text-secondary">
+                                        <i class="bx bx-store me-1"></i> Stock por sucursal
+                                    </h6>
+                                    <small class="text-muted">Las existencias se consultan aquí. Para modificarlas, registrá un ajuste con su motivo.</small>
+                                </div>
+                                <a href="{{ route('inventario.ajustes.create', ['producto_id' => $producto->id]) }}" class="btn btn-sm btn-outline-primary">
+                                    <i class="bx bx-slider-alt me-1"></i> Ajustar stock
+                                </a>
+                            </div>
 
                             <div class="row g-3">
                                 @foreach ($sucursales as $sucursal)
                                     @php
-                                        $stockActual =
-                                            $producto->sucursales->firstWhere('id', $sucursal->id)?->pivot->stock ?? 0;
+                                        $stockActual = $producto->sucursales->firstWhere('id', $sucursal->id)?->pivot->stock ?? 0;
                                     @endphp
-
                                     <div class="col-md-4">
-                                        <label class="form-label" for="stock_{{ $sucursal->id }}">
-                                            {{ $sucursal->nombre }}
-                                            @if ($sucursal->principal)
-                                                <span class="badge bg-label-primary ms-1">Principal</span>
-                                            @endif
-                                        </label>
-
-                                        <div class="input-group input-group-merge">
-                                            <span class="input-group-text">
-                                                <i class="bx bx-layer"></i>
-                                            </span>
-                                            <input type="number" min="0" step="1"
-                                                class="form-control @error('stocks.' . $sucursal->id) is-invalid @enderror"
-                                                id="stock_{{ $sucursal->id }}" name="stocks[{{ $sucursal->id }}]"
-                                                value="{{ old('stocks.' . $sucursal->id, $stockActual) }}" required>
+                                        <div class="border rounded p-3 h-100 bg-white">
+                                            <div class="text-muted small">{{ $sucursal->nombre }}</div>
+                                            <div class="fs-4 fw-bold">{{ number_format((int) $stockActual, 0, ',', '.') }}</div>
+                                            <small class="text-muted">unidades</small>
                                         </div>
-
-                                        @error('stocks.' . $sucursal->id)
-                                            <div class="invalid-feedback d-block">{{ $message }}</div>
-                                        @enderror
                                     </div>
                                 @endforeach
                             </div>
-
-                            @error('stocks')
-                                <div class="text-danger small mt-2">{{ $message }}</div>
-                            @enderror
-
-                            <small class="text-muted d-block mt-3">
-                                <i class="bx bx-info-circle me-1"></i>
-                                Podés modificar el inventario de cualquiera de las sucursales desde aquí.
-                            </small>
+                            <a href="{{ route('inventario.productos.movimientos', $producto->id) }}" class="small mt-3 d-inline-block">
+                                <i class="bx bx-history me-1"></i> Consultar historial completo del producto
+                            </a>
                         </div>
 
-                        {{-- Botones --}}
+                                                {{-- Botones --}}
                         <div class="d-flex gap-2 pt-2">
                             <button type="submit" class="btn btn-primary px-4">
                                 <i class="bx bx-save me-1"></i> Actualizar Producto
