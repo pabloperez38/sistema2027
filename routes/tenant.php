@@ -10,6 +10,7 @@ use App\Http\Controllers\Tenant\GastoController;
 use App\Http\Controllers\Tenant\CategoriaController;
 use App\Http\Controllers\Tenant\ClienteController;
 use App\Http\Controllers\Tenant\CompraController;
+use App\Http\Controllers\Tenant\CuentaCorrienteProveedorController;
 use App\Http\Controllers\Tenant\ComprobanteFiscalController;
 use App\Http\Controllers\Tenant\CompraDetalleController;
 use App\Http\Controllers\Tenant\ConfiguracionArcaController;
@@ -92,6 +93,10 @@ Route::middleware([
 
     Route::resource('/proveedores', ProveedorController::class)->parameters(['proveedores' => 'proveedor'])->middleware(['auth', 'verified', 'suscripcion']);
 
+    Route::get('/proveedores/{proveedor}/cuenta-corriente', [CuentaCorrienteProveedorController::class, 'index'])
+        ->name('proveedores.cuenta-corriente')
+        ->middleware(['auth', 'verified', 'suscripcion']);
+
     Route::post('/clientes/consultar-cuit', [ClienteController::class, 'consultarCuit'])
         ->name('clientes.consultar-cuit')
         ->middleware(['auth', 'verified', 'suscripcion', 'throttle:10,1']);
@@ -108,6 +113,10 @@ Route::middleware([
         ->name('actualizacion-precios.actualizar')->middleware(['auth', 'verified', 'suscripcion']);
 
     Route::resource('/compras', CompraController::class)->middleware(['auth', 'verified', 'suscripcion']);
+
+    Route::post('/compras/{compra}/pagar', [CompraController::class, 'pagar'])
+        ->name('compras.pagar')
+        ->middleware(['auth', 'verified', 'suscripcion']);
 
     Route::prefix('compras/{compra}')
         ->name('compras.')

@@ -26,7 +26,7 @@
                         <th>Dirección</th>
                         <th>Teléfono</th>
                         <th>CUIT</th>
-                        <th style="width: 170px;" class="text-center">Acciones</th>
+                        <th style="width: 210px;" class="text-center">Acciones</th>
                     </tr>
                 </thead>
 
@@ -63,6 +63,9 @@
                             </td>
 
                             <td class="text-center">
+                                <a href="{{ route('proveedores.cuenta-corriente', $proveedor) }}" class="btn btn-sm btn-icon btn-outline-info me-1" title="Cuenta corriente">
+                                    <i class="bx bx-wallet"></i>
+                                </a>
                                 <a href="{{ url('/proveedores/' . $proveedor->id . '/edit') }}"
                                     class="btn btn-sm btn-icon btn-outline-warning me-1" title="Editar Proveedor">
                                     <i class="bx bx-edit-alt"></i>

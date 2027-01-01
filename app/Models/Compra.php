@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Compra extends Model
 {
@@ -17,8 +18,33 @@ class Compra extends Model
         'total',
         'observaciones',
         'estado',
-        'sucursal_id'
+        'sucursal_id',
+        'gestionar_pagos',
     ];
+
+    protected function casts(): array
+    {
+        return ['gestionar_pagos' => 'boolean'];
+    }
+
+    public function pagos(): HasMany
+    {
+        return $this->hasMany(CompraPago::class);
+    }
+
+    public function getTotalPagadoAttribute(): float
+    {
+        return (float) $this->pagos()->sum('monto');
+    }
+
+    public function getSaldoPendienteAttribute(): float
+    {
+        if (!$this->gestionar_pagos || !$this->estado) {
+            return 0;
+        }
+
+        return max(0, round((float) $this->total - $this->total_pagado, 2));
+    }
 
     public function proveedor()
     {
@@ -29,6 +55,7 @@ class Compra extends Model
     {
         return $this->hasMany(CompraDetalle::class);
     }
+
     public function sucursal()
     {
         return $this->belongsTo(Sucursal::class);

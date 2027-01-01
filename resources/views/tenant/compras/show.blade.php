@@ -200,6 +200,65 @@
 
             </div>
 
+
+            @if ($compra->gestionar_pagos)
+                <hr>
+                <h6 class="fw-bold text-primary mb-3"><i class="bx bx-wallet me-1"></i> Pagos y saldo de la compra</h6>
+                @php
+                    $totalPagado = (float) $compra->pagos->sum('monto');
+                    $saldoPendiente = max(0, round((float) $compra->total - $totalPagado, 2));
+                @endphp
+                <div class="row g-3 mb-4">
+                    <div class="col-md-4"><div class="border rounded p-3"><small class="text-muted">Total de compra</small><div class="fs-5 fw-bold">$ {{ number_format($compra->total, 2, ',', '.') }}</div></div></div>
+                    <div class="col-md-4"><div class="border rounded p-3"><small class="text-muted">Total pagado</small><div class="fs-5 fw-bold text-success">$ {{ number_format($totalPagado, 2, ',', '.') }}</div></div></div>
+                    <div class="col-md-4"><div class="border rounded p-3"><small class="text-muted">Saldo pendiente</small><div class="fs-5 fw-bold {{ $saldoPendiente > 0 ? 'text-danger' : 'text-success' }}">$ {{ number_format($saldoPendiente, 2, ',', '.') }}</div></div></div>
+                </div>
+
+                @if ($compra->estado && $saldoPendiente > 0)
+                    <div class="card border mb-4">
+                        <div class="card-body">
+                            <h6 class="fw-bold">Registrar pago</h6>
+                            @if (!$apertura)
+                                <div class="alert alert-warning mb-0">Para registrar un pago debe haber una caja abierta en esta sucursal.</div>
+                            @else
+                                <form method="POST" action="{{ route('compras.pagar', $compra) }}">
+                                    @csrf
+                                    <div class="row g-3">
+                                        <div class="col-md-3"><label class="form-label">Fecha</label><input type="date" name="fecha" class="form-control" value="{{ old('fecha', now()->toDateString()) }}" required></div>
+                                        <div class="col-md-3"><label class="form-label">Medio de pago</label><select name="medio_pago" class="form-select" required><option value="efectivo">Efectivo</option><option value="transferencia">Transferencia</option><option value="tarjeta">Tarjeta</option></select></div>
+                                        <div class="col-md-3"><label class="form-label">Importe</label><input type="number" name="monto" class="form-control" min="0.01" max="{{ number_format($saldoPendiente, 2, '.', '') }}" step="0.01" required></div>
+                                        <div class="col-md-3"><label class="form-label">Observaciones</label><input type="text" name="observaciones" class="form-control" maxlength="1000"></div>
+                                    </div>
+                                    <button class="btn btn-primary mt-3" type="submit"><i class="bx bx-check me-1"></i> Registrar pago</button>
+                                </form>
+                            @endif
+                        </div>
+                    </div>
+                @endif
+
+                <div class="table-responsive mb-4">
+                    <table class="table table-sm table-striped align-middle">
+                        <thead><tr><th>Fecha</th><th>Medio</th><th class="text-end">Importe</th><th>Observaciones</th><th>Caja / sucursal</th></tr></thead>
+                        <tbody>
+                            @forelse ($compra->pagos as $pago)
+                                <tr>
+                                    <td>{{ $pago->fecha->format('d/m/Y') }}</td>
+                                    <td>{{ ucfirst($pago->medio_pago) }}</td>
+                                    <td class="text-end">$ {{ number_format($pago->monto, 2, ',', '.') }}</td>
+                                    <td>{{ $pago->observaciones ?: '—' }}</td>
+                                    <td>{{ $pago->apertura?->caja?->nombre ?? 'Caja' }}</td>
+                                </tr>
+                            @empty
+                                <tr><td colspan="5" class="text-center text-muted">Todavía no se registraron pagos.</td></tr>
+                            @endforelse
+                        </tbody>
+                    </table>
+                </div>
+            @else
+                <hr>
+                <div class="alert alert-secondary mb-0">Compra histórica anterior al seguimiento de cuentas por pagar. No genera saldo ni movimientos retroactivos.</div>
+            @endif
+
             {{-- OBSERVACIONES --}}
             @if ($compra->observaciones)
                 <hr>

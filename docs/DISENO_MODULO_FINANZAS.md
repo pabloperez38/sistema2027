@@ -107,7 +107,7 @@ Diseño a evaluar:
 - Cada pago se vincula a una compra y puede generar un egreso de caja con referencia `compra_pago`.
 - Saldo pendiente = total de compra activa menos pagos no anulados.
 - Compras anuladas no deben tener saldo ni aceptar nuevos pagos; si ya tenían pagos, se debe definir el flujo de devolución/compensación antes de permitir anularlas.
-- Las compras existentes, creadas antes de incorporar pagos, requieren una regla de migración: no asumir automáticamente que fueron pagadas ni generar movimientos retroactivos. Se debe definir cómo inicializar el saldo histórico.
+- Las compras existentes al momento de implementar el módulo se consideran históricas: no se les crean pagos, saldos pendientes ni movimientos retroactivos. La migración agrega `gestionar_pagos = false` por defecto; solo las compras nuevas se crean con `gestionar_pagos = true`. Así se evita interpretar compras anteriores como deudas abiertas.
 
 ## 6. Tercera etapa: cuentas por cobrar
 
@@ -184,3 +184,19 @@ La primera ejecución local informada por el usuario fue de 318 tests aprobados 
 - Los pagos por cualquier medio requieren una apertura de caja de la sucursal.
 - Los gastos no alteran stock.
 - Las migraciones y pruebas se ejecutan en tenant/testing; no se toca la base central ni producción.
+
+
+## 12. Implementación de pagos de compras y proveedores
+
+En la rama `feature/pagos-compras-proveedores` se inició la segunda etapa:
+
+- Se agregó el indicador `compras.gestionar_pagos`, falso por defecto para conservar las compras históricas.
+- Las compras nuevas se registran con seguimiento de pagos habilitado.
+- Se agregó `compra_pagos` con sucursal, apertura de caja, usuario, fecha, medio e importe.
+- Los pagos parciales generan automáticamente un egreso `compra_pago` en la misma transacción.
+- Se exige caja abierta de la sucursal de la compra para efectivo, transferencia y tarjeta.
+- Se impide pagar más que el saldo y se protege la edición/anulación de compras que ya tengan pagos.
+- Se agregó una pantalla de cuenta corriente por proveedor, con filtros por fecha y resumen de compras, pagos y saldo.
+- Las compras históricas quedan fuera de la cuenta corriente y no se generan registros retroactivos.
+
+Pendiente antes de considerar esta etapa lista: completar pruebas automatizadas de pagos, validar migraciones y ejecutar la suite completa en el entorno local. No se ha ejecutado PHPUnit desde esta rama.

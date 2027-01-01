@@ -6,6 +6,8 @@ use App\Models\Proveedor;
 use App\Models\Producto;
 use App\Models\Compra;
 use App\Models\CompraDetalle;
+use App\Models\Caja;
+use App\Models\CajaApertura;
 use App\Models\Sucursal;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -112,6 +114,22 @@ function crearCompraExistente(
     return $compra;
 }
 
+
+function crearCajaAbiertaCompra(Sucursal $sucursal): CajaApertura
+{
+    $caja = Caja::create([
+        'sucursal_id' => $sucursal->id,
+        'nombre' => 'Caja principal',
+        'estado' => true,
+    ]);
+
+    return CajaApertura::create([
+        'caja_id' => $caja->id,
+        'fecha_apertura' => now(),
+        'monto_inicial' => 5000,
+    ]);
+}
+
 function requestCompra(array $datos, string $metodo = 'POST'): Request
 {
     return Request::create('/compras', $metodo, $datos);
@@ -214,6 +232,7 @@ beforeEach(function () {
         $table->decimal('total', 12, 2)->default(0);
         $table->text('observaciones')->nullable();
         $table->boolean('estado')->default(true);
+        $table->boolean('gestionar_pagos')->default(false);
         $table->timestamps();
     });
 
@@ -224,6 +243,53 @@ beforeEach(function () {
         $table->unsignedInteger('cantidad');
         $table->decimal('precio_unitario', 12, 2);
         $table->decimal('subtotal', 12, 2)->default(0);
+        $table->timestamps();
+    });
+
+    $schema->create('cajas', function ($table) {
+        $table->id();
+        $table->unsignedBigInteger('sucursal_id');
+        $table->string('nombre');
+        $table->boolean('estado')->default(true);
+        $table->timestamps();
+    });
+
+    $schema->create('caja_aperturas', function ($table) {
+        $table->id();
+        $table->unsignedBigInteger('caja_id');
+        $table->dateTime('fecha_apertura');
+        $table->decimal('monto_inicial', 12, 2)->default(0);
+        $table->dateTime('fecha_cierre')->nullable();
+        $table->decimal('monto_esperado', 12, 2)->nullable();
+        $table->decimal('monto_real', 12, 2)->nullable();
+        $table->decimal('diferencia', 12, 2)->nullable();
+        $table->text('observaciones')->nullable();
+        $table->timestamps();
+    });
+
+    $schema->create('caja_movimientos', function ($table) {
+        $table->id();
+        $table->unsignedBigInteger('caja_apertura_id');
+        $table->string('tipo');
+        $table->string('concepto');
+        $table->string('medio_pago')->nullable();
+        $table->decimal('monto', 12, 2);
+        $table->string('referencia_tipo')->nullable();
+        $table->unsignedBigInteger('referencia_id')->nullable();
+        $table->text('observaciones')->nullable();
+        $table->timestamps();
+    });
+
+    $schema->create('compra_pagos', function ($table) {
+        $table->id();
+        $table->unsignedBigInteger('compra_id');
+        $table->unsignedBigInteger('sucursal_id');
+        $table->unsignedBigInteger('caja_apertura_id');
+        $table->unsignedBigInteger('usuario_id')->nullable();
+        $table->date('fecha');
+        $table->string('medio_pago', 30);
+        $table->decimal('monto', 12, 2);
+        $table->text('observaciones')->nullable();
         $table->timestamps();
     });
 
@@ -1622,4 +1688,99 @@ test('rechaza registrar una compra si no hay una sucursal activa válida', funct
     expect($response->getStatusCode())->toBe(302);
     expect(Compra::count())->toBe(0);
     expect(CompraDetalle::count())->toBe(0);
+});
+
+
+test('las compras nuevas quedan habilitadas para seguimiento de pagos', function () {
+    [$categoria, $proveedor] = crearDatosCompra();
+    $producto = crearProductoCompra($categoria, $proveedor);
+
+    $request = requestCompra([
+        'proveedor_id' => $proveedor->id,
+        'fecha' => now()->toDateString(),
+        'detalles' => [[
+            'producto_id' => $producto->id,
+            'cantidad' => 2,
+            'precio_unitario' => 1500,
+        ]],
+    ]);
+
+    app(CompraController::class)->store($request);
+
+    expect(Compra::first()->gestionar_pagos)->toBeTrue();
+});
+
+test('las compras históricas no generan saldo pendiente automáticamente', function () {
+    [$categoria, $proveedor] = crearDatosCompra();
+    $producto = crearProductoCompra($categoria, $proveedor);
+
+    $compra = crearCompraExistente($proveedor, $this->sucursal, $producto, 2, 10);
+
+    expect($compra->fresh()->gestionar_pagos)->toBeFalse();
+    expect($compra->fresh()->saldo_pendiente)->toBe(0.0);
+});
+
+
+test('registra un pago parcial de compra y genera un único egreso en caja', function () {
+    [$categoria, $proveedor] = crearDatosCompra();
+    $producto = crearProductoCompra($categoria, $proveedor);
+    $compra = crearCompraExistente($proveedor, $this->sucursal, $producto, 10, 20);
+    $compra->update(['gestionar_pagos' => true]);
+    crearCajaAbiertaCompra($this->sucursal);
+
+    $request = requestCompra([
+        'fecha' => now()->toDateString(),
+        'medio_pago' => 'transferencia',
+        'monto' => 3000,
+        'observaciones' => 'Primer pago',
+    ]);
+
+    app(CompraController::class)->pagar($request, $compra);
+
+    expect(DB::table('compra_pagos')->count())->toBe(1);
+    expect((float) DB::table('compra_pagos')->sum('monto'))->toBe(3000.00);
+    expect(DB::table('caja_movimientos')->count())->toBe(1);
+    expect(DB::table('caja_movimientos')->value('tipo'))->toBe('egreso');
+    expect(DB::table('caja_movimientos')->value('referencia_tipo'))->toBe('compra_pago');
+    expect((float) DB::table('caja_movimientos')->value('monto'))->toBe(3000.00);
+    expect($compra->fresh()->saldo_pendiente)->toBe(7000.0);
+});
+
+test('rechaza un pago de compra superior al saldo sin generar movimientos', function () {
+    [$categoria, $proveedor] = crearDatosCompra();
+    $producto = crearProductoCompra($categoria, $proveedor);
+    $compra = crearCompraExistente($proveedor, $this->sucursal, $producto, 2, 10);
+    $compra->update(['gestionar_pagos' => true]);
+    crearCajaAbiertaCompra($this->sucursal);
+
+    $request = requestCompra([
+        'fecha' => now()->toDateString(),
+        'medio_pago' => 'efectivo',
+        'monto' => 2500,
+    ]);
+
+    expect(fn () => app(CompraController::class)->pagar($request, $compra))
+        ->toThrow(ValidationException::class);
+
+    expect(DB::table('compra_pagos')->count())->toBe(0);
+    expect(DB::table('caja_movimientos')->count())->toBe(0);
+});
+
+test('no permite pagar una compra si la sucursal no tiene caja abierta', function () {
+    [$categoria, $proveedor] = crearDatosCompra();
+    $producto = crearProductoCompra($categoria, $proveedor);
+    $compra = crearCompraExistente($proveedor, $this->sucursal, $producto, 2, 10);
+    $compra->update(['gestionar_pagos' => true]);
+
+    $request = requestCompra([
+        'fecha' => now()->toDateString(),
+        'medio_pago' => 'tarjeta',
+        'monto' => 500,
+    ]);
+
+    expect(fn () => app(CompraController::class)->pagar($request, $compra))
+        ->toThrow(ValidationException::class);
+
+    expect(DB::table('compra_pagos')->count())->toBe(0);
+    expect(DB::table('caja_movimientos')->count())->toBe(0);
 });
