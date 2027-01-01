@@ -2000,3 +2000,44 @@ test('el saldo de una compra descuenta el crédito antes de aceptar nuevos pagos
     expect($destino->fresh()->saldo_pendiente)->toBe(2500.0);
 });
 
+
+test('filtra los créditos de proveedores por el período seleccionado en la cuenta corriente', function () {
+    [$categoria, $proveedor] = crearDatosCompra();
+    $producto = crearProductoCompra($categoria, $proveedor);
+
+    $compraAnterior = crearCompraExistente($proveedor, $this->sucursal, $producto, 1, 10);
+    $compraEnPeriodo = crearCompraExistente($proveedor, $this->sucursal, $producto, 1, 10);
+    $compraAnterior->update(['gestionar_pagos' => true]);
+    $compraEnPeriodo->update(['gestionar_pagos' => true]);
+
+    $devolucionAnterior = \\App\\Models\\CompraDevolucion::create([
+        'compra_id' => $compraAnterior->id, 'sucursal_id' => $this->sucursal->id,
+        'fecha' => '2026-11-15', 'monto_devuelto' => 0, 'credito_generado' => 1000,
+    ]);
+    $devolucionEnPeriodo = \\App\\Models\\CompraDevolucion::create([
+        'compra_id' => $compraEnPeriodo->id, 'sucursal_id' => $this->sucursal->id,
+        'fecha' => '2026-12-15', 'monto_devuelto' => 0, 'credito_generado' => 2000,
+    ]);
+
+    \\App\\Models\\ProveedorCredito::create([
+        'proveedor_id' => $proveedor->id, 'compra_id' => $compraAnterior->id,
+        'compra_devolucion_id' => $devolucionAnterior->id, 'fecha' => '2026-11-15',
+        'monto' => 1000, 'saldo' => 1000,
+    ]);
+    $creditoEnPeriodo = \\App\\Models\\ProveedorCredito::create([
+        'proveedor_id' => $proveedor->id, 'compra_id' => $compraEnPeriodo->id,
+        'compra_devolucion_id' => $devolucionEnPeriodo->id, 'fecha' => '2026-12-15',
+        'monto' => 2000, 'saldo' => 2000,
+    ]);
+
+    $vista = app(\\App\\Http\\Controllers\\Tenant\\CuentaCorrienteProveedorController::class)
+        ->index(\\Illuminate\\Http\\Request::create('/cuenta-corriente', 'GET', [
+            'desde' => '2026-12-01', 'hasta' => '2026-12-31',
+        ]), $proveedor);
+
+    $creditos = $vista->getData()['creditos'];
+    expect($creditos)->toHaveCount(1);
+    expect($creditos->first()->id)->toBe($creditoEnPeriodo->id);
+    expect($vista->getData()['totalCreditoGenerado'])->toBe(2000.0);
+    expect($vista->getData()['creditoDisponible'])->toBe(2000.0);
+});
