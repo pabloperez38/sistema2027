@@ -7,6 +7,7 @@ use App\Models\Producto;
 use App\Models\Sucursal;
 use App\Models\Transferencia;
 use App\Models\TransferenciaDetalle;
+use App\Services\MovimientoStockService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -54,7 +55,7 @@ class TransferenciaController extends Controller
         ));
     }
 
-    public function store(Request $request)
+    public function store(Request $request, MovimientoStockService $movimientosStock)
     {
         if (\App\Models\Sucursal::where('activa', true)->count() < 2) {
             return redirect()
@@ -75,7 +76,7 @@ class TransferenciaController extends Controller
             'detalles.*.producto_id.distinct' => 'No se puede repetir un producto en la transferencia.',
         ]);
 
-        DB::transaction(function () use ($validated) {
+        DB::transaction(function () use ($validated, $movimientosStock) {
 
             $sucursales = Sucursal::whereIn('id', [
                 $validated['sucursal_origen_id'],
@@ -117,53 +118,24 @@ class TransferenciaController extends Controller
 
                 $cantidad = (int) $detalle['cantidad'];
 
-                // Crear el stock de destino solamente si todavía no existe.
-                // Nunca sobrescribir el stock que ya tiene.
-                DB::table('sucursal_producto')->insertOrIgnore([
-                    'sucursal_id' => $destino->id,
-                    'producto_id' => $producto->id,
-                    'stock' => 0,
-                    'created_at' => now(),
-                    'updated_at' => now(),
-                ]);
+                // Registrar ambos lados de la transferencia en el Kardex.
+                $movimientosStock->aplicar(
+                    $producto->id,
+                    $origen->id,
+                    -$cantidad,
+                    'transferencia',
+                    $transferencia,
+                    "Salida por transferencia #{$transferencia->id} hacia {$destino->nombre}."
+                );
 
-                // Bloquear las filas de origen y destino en orden de ID.
-                $stocks = DB::table('sucursal_producto')
-                    ->where('producto_id', $producto->id)
-                    ->whereIn('sucursal_id', [$origen->id, $destino->id])
-                    ->orderBy('sucursal_id')
-                    ->lockForUpdate()
-                    ->get()
-                    ->keyBy('sucursal_id');
-
-                $filaOrigen = $stocks->get($origen->id);
-                $filaDestino = $stocks->get($destino->id);
-
-                $stockOrigen = (int) ($filaOrigen->stock ?? 0);
-
-                if ($stockOrigen < $cantidad) {
-                    throw ValidationException::withMessages([
-                        'detalles' => "Stock insuficiente de {$producto->nombre} en {$origen->nombre}. Disponible: {$stockOrigen}.",
-                    ]);
-                }
-
-                if (!$filaDestino) {
-                    throw ValidationException::withMessages([
-                        'detalles' => "No se pudo preparar el stock de {$producto->nombre} en {$destino->nombre}.",
-                    ]);
-                }
-
-                // Descontar del origen.
-                DB::table('sucursal_producto')
-                    ->where('sucursal_id', $origen->id)
-                    ->where('producto_id', $producto->id)
-                    ->decrement('stock', $cantidad);
-
-                // Acreditar en destino.
-                DB::table('sucursal_producto')
-                    ->where('sucursal_id', $destino->id)
-                    ->where('producto_id', $producto->id)
-                    ->increment('stock', $cantidad);
+                $movimientosStock->aplicar(
+                    $producto->id,
+                    $destino->id,
+                    $cantidad,
+                    'transferencia',
+                    $transferencia,
+                    "Entrada por transferencia #{$transferencia->id} desde {$origen->nombre}."
+                );
 
                 // Registrar el detalle histórico.
                 TransferenciaDetalle::create([
