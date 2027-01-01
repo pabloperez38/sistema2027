@@ -11,8 +11,9 @@ use Illuminate\Support\Facades\DB;
 
 class CompraDetalleController extends Controller
 {
-    public function store(Request $request, Compra $compra, MovimientoStockService $movimientosStock)
+    public function store(Request $request, Compra $compra)
     {
+        $movimientosStock = app(MovimientoStockService::class);
         $validated = $request->validate([
             'producto_id' => 'required|exists:productos,id',
             'cantidad' => 'required|numeric|gt:0',
@@ -55,8 +56,9 @@ class CompraDetalleController extends Controller
         return back()->with('success', 'Producto agregado correctamente.');
     }
 
-    public function update(Request $request, Compra $compra, CompraDetalle $detalle, MovimientoStockService $movimientosStock)
+    public function update(Request $request, Compra $compra, CompraDetalle $detalle)
     {
+        $movimientosStock = app(MovimientoStockService::class);
         $validated = $request->validate([
             'cantidad' => 'required|numeric|gt:0',
             'precio_unitario' => 'required|numeric|min:0',
@@ -102,8 +104,9 @@ class CompraDetalleController extends Controller
         return back()->with('success', 'Detalle actualizado correctamente.');
     }
 
-    public function destroy(Compra $compra, CompraDetalle $detalle, MovimientoStockService $movimientosStock)
+    public function destroy(Compra $compra, CompraDetalle $detalle)
     {
+        $movimientosStock = app(MovimientoStockService::class);
         if (!$compra->estado) {
             return back()->with('error', 'La compra está anulada.');
         }
