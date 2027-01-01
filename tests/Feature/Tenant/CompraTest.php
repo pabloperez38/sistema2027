@@ -6,6 +6,8 @@ use App\Models\Proveedor;
 use App\Models\Producto;
 use App\Models\Compra;
 use App\Models\CompraDetalle;
+use App\Models\Caja;
+use App\Models\CajaApertura;
 use App\Models\Sucursal;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -228,9 +230,51 @@ beforeEach(function () {
         $table->timestamps();
     });
 
+    $schema->create('cajas', function ($table) {
+        $table->id();
+        $table->unsignedBigInteger('sucursal_id');
+        $table->string('nombre');
+        $table->boolean('estado')->default(true);
+        $table->timestamps();
+    });
+
+    $schema->create('caja_aperturas', function ($table) {
+        $table->id();
+        $table->unsignedBigInteger('caja_id');
+        $table->dateTime('fecha_apertura');
+        $table->decimal('monto_inicial', 12, 2)->default(0);
+        $table->dateTime('fecha_cierre')->nullable();
+        $table->decimal('monto_esperado', 12, 2)->nullable();
+        $table->decimal('monto_real', 12, 2)->nullable();
+        $table->decimal('diferencia', 12, 2)->nullable();
+        $table->text('observaciones')->nullable();
+        $table->timestamps();
+    });
+
+    $schema->create('caja_movimientos', function ($table) {
+        $table->id();
+        $table->unsignedBigInteger('caja_apertura_id');
+        $table->string('tipo');
+        $table->string('concepto');
+        $table->string('medio_pago')->nullable();
+        $table->decimal('monto', 12, 2);
+        $table->string('referencia_tipo')->nullable();
+        $table->unsignedBigInteger('referencia_id')->nullable();
+        $table->text('observaciones')->nullable();
+        $table->timestamps();
+    });
+
     $schema->create('compra_pagos', function ($table) {
         $table->id();
         $table->unsignedBigInteger('compra_id');
+        $table->unsignedBigInteger('sucursal_id');
+        $table->unsignedBigInteger('caja_apertura_id');
+        $table->unsignedBigInteger('usuario_id')->nullable();
+        $table->date('fecha');
+        $table->string('medio_pago', 30);
+        $table->decimal('monto', 12, 2);
+        $table->text('observaciones')->nullable();
+        $table->timestamps();
     });
 
     $sucursal = Sucursal::create([
