@@ -265,6 +265,28 @@ it('impide anular un gasto que ya tiene pagos registrados', function () {
     expect($gasto->fresh()->estado)->toBe('pendiente');
 });
 
+it('anula un gasto pendiente que todavía no tiene pagos', function () {
+    $gasto = ($this->crearGasto)(25000);
+
+    (new GastoController)->anular($gasto);
+
+    expect($gasto->fresh()->estado)->toBe('anulado')
+        ->and(GastoPago::count())->toBe(0)
+        ->and(CajaMovimiento::count())->toBe(0);
+});
+
+it('impide acceder a un gasto perteneciente a otra sucursal', function () {
+    $gasto = ($this->crearGasto)(25000);
+    $otraSucursal = Sucursal::create([
+        'nombre' => 'Otra sucursal',
+        'activa' => true,
+    ]);
+    session(['sucursal_activa' => $otraSucursal->id]);
+
+    expect(fn () => (new GastoController)->show($gasto))
+        ->toThrow(\\Symfony\\Component\\HttpKernel\\Exception\\HttpException::class);
+});
+
 it('revierte el pago si no puede crear el movimiento de caja', function () {
     $gasto = ($this->crearGasto)(50000);
 
