@@ -13,6 +13,7 @@ use Illuminate\Validation\Rule;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use App\Models\ListaPrecio;
+use App\Services\MovimientoStockService;
 
 class ProductoController extends Controller
 {
@@ -106,7 +107,7 @@ class ProductoController extends Controller
     /**
      * Store a newly created resource in storage.
      */
-    public function store(Request $request)
+    public function store(Request $request, MovimientoStockService $movimientosStock)
     {
         $tenant = tenant();
         $plan = $tenant?->plan;
@@ -118,11 +119,6 @@ class ProductoController extends Controller
                 'text' => 'No se pudo verificar el plan de tu comercio. Contactá al administrador.',
             ]);
         }
-
-        $sucursalesActivas = Sucursal::where('activa', true)->get();
-
-        $idsSucursales = $sucursalesActivas->pluck('id')
-            ->map(fn($id) => (int) $id)->all();
 
         $listasPrecios = ListaPrecio::where('activa', true)->get();
 
@@ -172,21 +168,6 @@ class ProductoController extends Controller
             'categoria_id' => 'required|exists:categorias,id',
             'estado' => 'required|boolean',
 
-            'stocks' => [
-                'required',
-                'array',
-                function ($attribute, $value, $fail) use ($idsSucursales) {
-                    $recibidos = array_map('intval', array_keys($value));
-
-                    if (
-                        array_diff($idsSucursales, $recibidos) ||
-                        array_diff($recibidos, $idsSucursales)
-                    ) {
-                        $fail('Debés indicar el stock de todas las sucursales activas.');
-                    }
-                },
-            ],
-            'stocks.*' => 'required|integer|min:0',
             'precios' => 'required|array',
         ], $reglasPrecios), [
             'codigo.unique' => 'El código ya está en uso. Por favor, elegí otro.',
@@ -200,10 +181,9 @@ class ProductoController extends Controller
             'stocks.*.min' => 'El stock no puede ser negativo.',
         ]);
 
-        $stocks = $validated['stocks'];
         $precios = $validated['precios'];
 
-        unset($validated['stocks'], $validated['precios']);
+        unset($validated['precios']);
 
         $conexionCentral = config('tenancy.database.central_connection');
 
@@ -248,20 +228,32 @@ class ProductoController extends Controller
             DB::transaction(function () use (
                 $validated,
                 $stocks,
-                $precios
+                $precios,
+                $movimientosStock
             ) {
                 $producto = Producto::create($validated);
 
-                // Guardar stock por sucursal.
-                $datosSucursales = [];
-
+                // Crear el saldo de cada sucursal y registrar el stock inicial en el Kardex.
                 foreach ($stocks as $sucursalId => $cantidad) {
-                    $datosSucursales[$sucursalId] = [
-                        'stock' => (int) $cantidad,
-                    ];
-                }
+                    DB::table('sucursal_producto')->insertOrIgnore([
+                        'sucursal_id' => $sucursalId,
+                        'producto_id' => $producto->id,
+                        'stock' => 0,
+                        'created_at' => now(),
+                        'updated_at' => now(),
+                    ]);
 
-                $producto->sucursales()->sync($datosSucursales);
+                    if ((int) $cantidad > 0) {
+                        $movimientosStock->aplicar(
+                            $producto->id,
+                            (int) $sucursalId,
+                            (int) $cantidad,
+                            'saldo_inicial',
+                            $producto,
+                            'Stock inicial cargado al crear el producto.'
+                        );
+                    }
+                }
 
                 // Guardar precios por lista.
                 $datosPrecios = [];
@@ -453,21 +445,11 @@ class ProductoController extends Controller
         DB::transaction(function () use (
             $producto,
             $validated,
-            $stocks,
             $precios
         ) {
             $producto->update($validated);
 
-            // Actualizar stock por sucursal sin eliminar sucursales inactivas.
-            $datosSucursales = [];
-
-            foreach ($stocks as $sucursalId => $cantidad) {
-                $datosSucursales[$sucursalId] = [
-                    'stock' => (int) $cantidad,
-                ];
-            }
-
-            $producto->sucursales()->syncWithoutDetaching($datosSucursales);
+            // El stock se modifica desde Ajustar stock para que siempre quede trazabilidad.
 
             // Actualizar precios de las listas activas.
             $datosPrecios = [];
@@ -500,7 +482,11 @@ class ProductoController extends Controller
             ->where('producto_id', $producto->id)
             ->exists();
 
-        if ($tieneCompras || $tieneVentas) {
+        $tieneMovimientosStock = DB::table('movimientos_stock')
+            ->where('producto_id', $producto->id)
+            ->exists();
+
+        if ($tieneCompras || $tieneVentas || $tieneMovimientosStock) {
             $motivos = [];
 
             if ($tieneCompras) {
@@ -509,6 +495,10 @@ class ProductoController extends Controller
 
             if ($tieneVentas) {
                 $motivos[] = 'ventas';
+            }
+
+            if ($tieneMovimientosStock) {
+                $motivos[] = 'movimientos de stock';
             }
 
             return redirect()->route('productos.index')->with('swal', [
