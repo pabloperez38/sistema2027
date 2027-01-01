@@ -285,7 +285,7 @@
                                 <div class="col-md-3"><label class="form-label">Medio de devolución</label><select name="medio_pago" class="form-select"><option value="">No corresponde</option><option value="efectivo">Efectivo</option><option value="transferencia">Transferencia</option><option value="tarjeta">Tarjeta</option></select></div>
                                 <div class="col-12"><label class="form-label">Observaciones</label><input type="text" name="observaciones" class="form-control" maxlength="1000"></div>
                             </div>
-                            <button class="btn btn-danger mt-3" type="submit" @if(!$apertura) disabled @endif>Registrar devolución y anular compra</button>
+                            <button class="btn btn-danger mt-3" type="submit">Registrar devolución y anular compra</button>
                             @if(!$apertura)<small class="text-muted d-block mt-2">Para devolver todo como crédito, ingresá el total en Crédito a favor y 0 en Dinero devuelto.</small>@endif
                         </form>
                     </div></div>
