@@ -494,7 +494,12 @@ it('rechaza un producto sin nombre', function () {
         ->toThrow(ValidationException::class);
 });
 
-it('rechaza un stock negativo', function () {
+it('no modifica el stock desde la edición del producto', function () {
+
+    $stockAnterior = (int) DB::table('sucursal_producto')
+        ->where('sucursal_id', $this->sucursal->id)
+        ->where('producto_id', $this->producto->id)
+        ->value('stock');
 
     $request = Request::create('/productos/1', 'PUT', [
         'codigo' => 'PROD001',
@@ -509,8 +514,14 @@ it('rechaza un stock negativo', function () {
         'estado' => 1,
     ]);
 
-    expect(fn() => (new ProductoController)->update($request, $this->producto))
-        ->toThrow(ValidationException::class);
+    (new ProductoController)->update($request, $this->producto);
+
+    $stockNuevo = (int) DB::table('sucursal_producto')
+        ->where('sucursal_id', $this->sucursal->id)
+        ->where('producto_id', $this->producto->id)
+        ->value('stock');
+
+    expect($stockNuevo)->toBe($stockAnterior);
 });
 
 it('rechaza una categoría inexistente', function () {
