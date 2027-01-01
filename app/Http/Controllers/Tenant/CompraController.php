@@ -45,8 +45,9 @@ class CompraController extends Controller
         ));
     }
 
-    public function store(Request $request, MovimientoStockService $movimientosStock)
+    public function store(Request $request)
     {
+        $movimientosStock = app(MovimientoStockService::class);
         $sucursalId = session('sucursal_activa');
 
         $sucursal = Sucursal::where('id', $sucursalId)
@@ -189,8 +190,9 @@ class CompraController extends Controller
         ));
     }
 
-    public function update(Request $request, Compra $compra, MovimientoStockService $movimientosStock)
+    public function update(Request $request, Compra $compra)
     {
+        $movimientosStock = app(MovimientoStockService::class);
         if (!$compra->estado) {
             return redirect()
                 ->route('compras.index')
@@ -355,8 +357,9 @@ class CompraController extends Controller
             ->with('success', 'Compra actualizada correctamente.');
     }
 
-    public function destroy(Compra $compra, MovimientoStockService $movimientosStock)
+    public function destroy(Compra $compra)
     {
+        $movimientosStock = app(MovimientoStockService::class);
         if (!$compra->estado) {
             return redirect()
                 ->route('compras.index')
