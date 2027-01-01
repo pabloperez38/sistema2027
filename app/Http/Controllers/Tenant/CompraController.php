@@ -155,17 +155,18 @@ class CompraController extends Controller
 
     public function show(Compra $compra)
     {
-        $compra->load(['proveedor', 'detalles.producto', 'sucursal', 'pagos.apertura.caja']);
+        $compra->load(['proveedor', 'detalles.producto', 'sucursal', 'pagos.apertura.caja', 'devolucion.apertura.caja', 'aplicacionesCredito.credito']);
+        $creditosDisponibles = \App\Models\ProveedorCredito::where('proveedor_id', $compra->proveedor_id)->where('saldo', '>', 0)->orderBy('fecha')->get();
 
         $caja = Caja::where('sucursal_id', $compra->sucursal_id)->where('nombre', 'Caja principal')->first();
         $apertura = $caja?->aperturas()->whereNull('fecha_cierre')->latest('id')->first();
 
-        return view('tenant.compras.show', compact('compra', 'apertura'));
+        return view('tenant.compras.show', compact('compra', 'apertura', 'creditosDisponibles'));
     }
 
     public function edit(Compra $compra)
     {
-        if ($compra->pagos()->exists()) {
+        if ($compra->pagos()->exists() || $compra->aplicacionesCredito()->exists()) {
             return redirect()->route('compras.show', $compra)->with('error', 'No se puede editar una compra que ya tiene pagos registrados.');
         }
 
@@ -255,8 +256,8 @@ class CompraController extends Controller
                 ]);
             }
 
-            if ($compra->pagos()->exists()) {
-                throw ValidationException::withMessages(['compra' => 'No se puede editar una compra que ya tiene pagos registrados.']);
+            if ($compra->pagos()->exists() || $compra->aplicacionesCredito()->exists()) {
+                throw ValidationException::withMessages(['compra' => 'No se puede editar una compra que ya tiene pagos o créditos aplicados.']);
             }
 
             $sucursalId = $compra->sucursal_id;
@@ -442,6 +443,174 @@ class CompraController extends Controller
             ->with('success', 'Pago registrado y egreso agregado a caja correctamente.');
     }
 
+
+    /**
+     * Anula una compra pagada registrando la devolución en efectivo/transferencia
+     * y/o el crédito que el proveedor deja a favor del comercio.
+     */
+    public function anularConDevolucion(Request $request, Compra $compra)
+    {
+        abort_unless((int) $compra->sucursal_id === (int) session('sucursal_activa'), 404);
+
+        $validated = $request->validate([
+            'fecha' => ['required', 'date'],
+            'monto_devuelto' => ['required', 'numeric', 'min:0'],
+            'credito_generado' => ['required', 'numeric', 'min:0'],
+            'medio_pago' => ['nullable', 'required_if:monto_devuelto,>,0', 'in:efectivo,transferencia,tarjeta'],
+            'observaciones' => ['nullable', 'string', 'max:1000'],
+        ]);
+
+        DB::transaction(function () use ($compra, $validated) {
+            $compra = Compra::whereKey($compra->id)->lockForUpdate()->firstOrFail();
+
+            if (!$compra->estado || !$compra->gestionar_pagos) {
+                throw ValidationException::withMessages(['compra' => 'La compra no admite esta operación.']);
+            }
+
+            if ($compra->devolucion()->exists()) {
+                throw ValidationException::withMessages(['compra' => 'La devolución de esta compra ya fue registrada.']);
+            }
+
+            if ($compra->aplicacionesCredito()->exists()) {
+                throw ValidationException::withMessages(['compra' => 'No se puede anular una compra que ya tiene créditos de proveedor aplicados.']);
+            }
+
+            $totalPagado = round((float) $compra->pagos()->sum('monto'), 2);
+            $montoDevuelto = round((float) $validated['monto_devuelto'], 2);
+            $credito = round((float) $validated['credito_generado'], 2);
+
+            if ($totalPagado <= 0 || round($montoDevuelto + $credito, 2) !== $totalPagado) {
+                throw ValidationException::withMessages([
+                    'monto_devuelto' => 'La devolución y el crédito deben sumar exactamente el total pagado: $ ' . number_format($totalPagado, 2, ',', '.') . '.',
+                ]);
+            }
+
+            $apertura = null;
+            if ($montoDevuelto > 0) {
+                $caja = Caja::where('sucursal_id', $compra->sucursal_id)
+                    ->where('nombre', 'Caja principal')
+                    ->lockForUpdate()
+                    ->first();
+
+                $apertura = $caja?->aperturas()
+                    ->whereNull('fecha_cierre')
+                    ->lockForUpdate()
+                    ->latest('id')
+                    ->first();
+
+                if (!$apertura) {
+                    throw ValidationException::withMessages([
+                        'caja' => 'Para registrar una devolución de dinero debe haber una caja abierta en la sucursal de la compra.',
+                    ]);
+                }
+            }
+
+            $devolucion = \App\Models\CompraDevolucion::create([
+                'compra_id' => $compra->id,
+                'sucursal_id' => $compra->sucursal_id,
+                'usuario_id' => auth()->id(),
+                'caja_apertura_id' => $apertura?->id,
+                'fecha' => $validated['fecha'],
+                'medio_pago' => $montoDevuelto > 0 ? $validated['medio_pago'] : null,
+                'monto_devuelto' => $montoDevuelto,
+                'credito_generado' => $credito,
+                'observaciones' => $validated['observaciones'] ?? null,
+            ]);
+
+            if ($montoDevuelto > 0) {
+                $apertura->movimientos()->create([
+                    'tipo' => 'ingreso',
+                    'concepto' => 'Devolución del proveedor por compra #' . $compra->id,
+                    'medio_pago' => $validated['medio_pago'],
+                    'monto' => $montoDevuelto,
+                    'referencia_tipo' => 'compra_devolucion',
+                    'referencia_id' => $devolucion->id,
+                    'observaciones' => $validated['observaciones'] ?? null,
+                ]);
+            }
+
+            if ($credito > 0) {
+                \App\Models\ProveedorCredito::create([
+                    'proveedor_id' => $compra->proveedor_id,
+                    'compra_id' => $compra->id,
+                    'compra_devolucion_id' => $devolucion->id,
+                    'usuario_id' => auth()->id(),
+                    'fecha' => $validated['fecha'],
+                    'monto' => $credito,
+                    'saldo' => $credito,
+                    'observaciones' => $validated['observaciones'] ?? 'Crédito generado por anulación de compra #' . $compra->id,
+                ]);
+            }
+
+            $movimientosStock = app(MovimientoStockService::class);
+            $compra->load('detalles');
+            foreach ($compra->detalles as $detalle) {
+                $producto = Producto::whereKey($detalle->producto_id)->lockForUpdate()->firstOrFail();
+                $movimientosStock->aplicar(
+                    $producto->id,
+                    $compra->sucursal_id,
+                    -((int) $detalle->cantidad),
+                    'anulacion_compra',
+                    $compra,
+                    "Salida por anulación de compra #{$compra->id}."
+                );
+            }
+
+            $compra->update(['estado' => false]);
+        });
+
+        return redirect()->route('compras.show', $compra)
+            ->with('success', 'Compra anulada. Se registraron la devolución y/o el crédito del proveedor y se revirtió el stock.');
+    }
+
+    /**
+     * Aplica crédito disponible del proveedor a una compra pendiente.
+     * Es una compensación contable: no genera movimientos de caja.
+     */
+    public function aplicarCredito(Request $request, Compra $compra)
+    {
+        abort_unless((int) $compra->sucursal_id === (int) session('sucursal_activa'), 404);
+
+        $validated = $request->validate([
+            'proveedor_credito_id' => ['required', 'integer', 'exists:proveedor_creditos,id'],
+            'monto' => ['required', 'numeric', 'gt:0'],
+            'fecha' => ['required', 'date'],
+            'observaciones' => ['nullable', 'string', 'max:1000'],
+        ]);
+
+        DB::transaction(function () use ($compra, $validated) {
+            $compra = Compra::whereKey($compra->id)->lockForUpdate()->firstOrFail();
+            $credito = \App\Models\ProveedorCredito::whereKey($validated['proveedor_credito_id'])->lockForUpdate()->firstOrFail();
+
+            if (!$compra->estado || !$compra->gestionar_pagos || $compra->proveedor_id !== $credito->proveedor_id) {
+                throw ValidationException::withMessages(['compra' => 'El crédito debe pertenecer al mismo proveedor y la compra debe estar vigente.']);
+            }
+
+            $monto = round((float) $validated['monto'], 2);
+            $saldoCompra = $compra->saldo_pendiente;
+            $saldoCredito = round((float) $credito->saldo, 2);
+
+            if ($monto > $saldoCompra || $monto > $saldoCredito) {
+                throw ValidationException::withMessages([
+                    'monto' => 'El importe supera el saldo pendiente de la compra o el crédito disponible.',
+                ]);
+            }
+
+            $credito->aplicaciones()->create([
+                'compra_id' => $compra->id,
+                'usuario_id' => auth()->id(),
+                'fecha' => $validated['fecha'],
+                'monto' => $monto,
+                'observaciones' => $validated['observaciones'] ?? null,
+            ]);
+
+            $credito->decrement('saldo', $monto);
+        });
+
+        return redirect()->route('compras.show', $compra)
+            ->with('success', 'Crédito aplicado correctamente. No se generó ningún movimiento de caja.');
+    }
+
     public function destroy(Compra $compra)
     {
         $movimientosStock = app(MovimientoStockService::class);
@@ -465,7 +634,13 @@ class CompraController extends Controller
 
             if ($compra->pagos()->exists()) {
                 throw ValidationException::withMessages([
-                    'compra' => 'No se puede anular una compra que ya tiene pagos registrados. Primero debe resolverse su devolución o compensación.',
+                    'compra' => 'Esta compra tiene pagos. Para anularla, registrá la devolución del dinero y/o el crédito desde el detalle de la compra.',
+                ]);
+            }
+
+            if ($compra->aplicacionesCredito()->exists()) {
+                throw ValidationException::withMessages([
+                    'compra' => 'Esta compra tiene créditos de proveedor aplicados. Primero debe revertirse esa compensación.',
                 ]);
             }
 
