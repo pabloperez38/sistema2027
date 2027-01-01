@@ -1629,3 +1629,33 @@ test('rechaza registrar una compra si no hay una sucursal activa válida', funct
     expect(Compra::count())->toBe(0);
     expect(CompraDetalle::count())->toBe(0);
 });
+
+
+test('las compras nuevas quedan habilitadas para seguimiento de pagos', function () {
+    [$categoria, $proveedor] = crearDatosCompra();
+    $producto = crearProductoCompra($categoria, $proveedor);
+
+    $request = requestCompra([
+        'proveedor_id' => $proveedor->id,
+        'fecha' => now()->toDateString(),
+        'detalles' => [[
+            'producto_id' => $producto->id,
+            'cantidad' => 2,
+            'precio_unitario' => 1500,
+        ]],
+    ]);
+
+    app(CompraController::class)->store($request);
+
+    expect(Compra::first()->gestionar_pagos)->toBeTrue();
+});
+
+test('las compras históricas no generan saldo pendiente automáticamente', function () {
+    [$categoria, $proveedor] = crearDatosCompra();
+    $producto = crearProductoCompra($categoria, $proveedor);
+
+    $compra = crearCompraExistente($proveedor, $this->sucursal, $producto, 2, 10);
+
+    expect($compra->fresh()->gestionar_pagos)->toBeFalse();
+    expect($compra->fresh()->saldo_pendiente)->toBe(0.0);
+});
