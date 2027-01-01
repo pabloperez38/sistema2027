@@ -90,7 +90,7 @@ Route::middleware([
     ])->name('listas-precios.predeterminada')
         ->middleware(['auth', 'verified', 'suscripcion']);
 
-    Route::resource('/proveedores', ProveedorController::class)->parameters(['proveedores' => 'proveedor'])->middleware(['auth', 'verified', 'suscripcion']);
+    Route::resource('/proveedores', ProveedorController::class)->parameters(['proveedores' => 'proveedor'])->middleware(['auth', 'verified', 'suscripcion']);\n\n    Route::get('/proveedores/{proveedor}/cuenta-corriente', [CuentaCorrienteProveedorController::class, 'index'])\n        ->name('proveedores.cuenta-corriente')\n        ->middleware(['auth', 'verified', 'suscripcion']);
 
     Route::post('/clientes/consultar-cuit', [ClienteController::class, 'consultarCuit'])
         ->name('clientes.consultar-cuit')
@@ -107,7 +107,7 @@ Route::middleware([
     Route::post('/actualizacion-precios/actualizar', [ActualizacionPrecioController::class, 'actualizar'])
         ->name('actualizacion-precios.actualizar')->middleware(['auth', 'verified', 'suscripcion']);
 
-    Route::resource('/compras', CompraController::class)->middleware(['auth', 'verified', 'suscripcion']);
+    Route::resource('/compras', CompraController::class)->middleware(['auth', 'verified', 'suscripcion']);\n\n    Route::post('/compras/{compra}/pagar', [CompraController::class, 'pagar'])\n        ->name('compras.pagar')\n        ->middleware(['auth', 'verified', 'suscripcion']);
 
     Route::prefix('compras/{compra}')
         ->name('compras.')
