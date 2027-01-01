@@ -2,7 +2,7 @@
 
 **Proyecto:** VentaNexo  
 **Rama de trabajo:** `audit/modulo-caja-finanzas`  
-**Estado:** propuesta técnica para revisión; todavía no implementada.
+**Estado:** primera etapa implementada inicialmente en la rama de trabajo; pendiente de pruebas locales y revisión.
 
 ## 1. Objetivo
 
@@ -163,7 +163,7 @@ No sumar el total de ventas a los cobros, ni el total de compras a los pagos, po
 5. Mejorar cuenta corriente de clientes.
 6. Implementar tablero e informes financieros.
 
-## 10. Criterios de aceptación de la primera etapa
+## 10. Estado de implementación inicial\n\nSe incorporaron en esta rama las migraciones tenant para categorías, gastos y pagos; modelos Eloquent; controladores; pantallas de listado, alta, detalle y pago; rutas y accesos en el menú. Los pagos exigen caja abierta y generan automáticamente un egreso relacionado en la misma transacción. La anulación está habilitada solamente para gastos sin pagos.\n\nEsta implementación todavía requiere ejecutar migraciones y pruebas en el entorno local tenant, revisar la integración y completar pruebas automatizadas antes de considerarla terminada.\n\n## 11. Criterios de aceptación de la primera etapa
 
 - Se puede crear, listar, ver y filtrar gastos.
 - Se puede clasificar un gasto y asociarlo opcionalmente a un proveedor.
