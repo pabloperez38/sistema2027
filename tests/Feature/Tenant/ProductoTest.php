@@ -5,6 +5,8 @@ use App\Http\Controllers\Tenant\ProductoController;
 use App\Models\Categoria;
 use App\Models\Plan;
 use App\Models\Producto;
+use App\Models\MovimientoStock;
+use App\Services\MovimientoStockService;
 use App\Models\Proveedor;
 use App\Models\Sucursal;
 use App\Models\Tenant;
@@ -169,6 +171,22 @@ beforeEach(function () {
         $table->timestamps();
 
         $table->unique(['sucursal_id', 'producto_id']);
+    });
+
+    $schema->create('movimientos_stock', function ($table) {
+        $table->id();
+        $table->foreignId('producto_id')->constrained('productos');
+        $table->foreignId('sucursal_id')->constrained('sucursales');
+        $table->unsignedBigInteger('user_id')->nullable();
+        $table->string('tipo', 50);
+        $table->string('sentido', 10);
+        $table->unsignedInteger('cantidad');
+        $table->unsignedInteger('stock_anterior');
+        $table->unsignedInteger('stock_posterior');
+        $table->string('referencia_type')->nullable();
+        $table->unsignedBigInteger('referencia_id')->nullable();
+        $table->text('observaciones')->nullable();
+        $table->timestamps();
     });
 
     $schema->create('compra_detalles', function ($table) {
@@ -366,7 +384,7 @@ it('muestra el formulario de edición de un producto', function () {
 |--------------------------------------------------------------------------
 */
 
-it('actualiza los datos de un producto', function () {
+it('actualiza los datos del producto sin modificar directamente el stock', function () {
 
     $request = Request::create('/productos/1', 'PUT', [
         'codigo' => 'PROD001',
@@ -396,7 +414,7 @@ it('actualiza los datos de un producto', function () {
 
     expect($this->producto->slug)->toBe('teclado-mecanico');
 
-    expect((int) $stockSucursal)->toBe(15);
+    expect((int) $stockSucursal)->toBe(10);
 
     expect((float) $this->producto->listasPrecios()->first()->pivot->precio)
         ->toBe(1800.0);
