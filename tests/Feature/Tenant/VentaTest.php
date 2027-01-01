@@ -1005,8 +1005,10 @@ it('no permite consultar cuenta corriente para consumidor final', function () {
     // Se utiliza el Consumidor Final reservado con ID 1.
     $cliente = Cliente::findOrFail(1);
 
+    $request = Request::create('/ventas/cliente/'.$cliente->id.'/cuenta-corriente', 'GET');
+
     $response = app(VentaController::class)
-        ->cuentaCorriente($cliente);
+        ->cuentaCorriente($request, $cliente);
 
     expect($response->getSession()->get('error'))
         ->toBe('Consumidor Final no puede tener cuenta corriente.');
