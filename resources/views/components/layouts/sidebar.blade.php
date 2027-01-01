@@ -173,7 +173,7 @@
             </li>
 
             {{-- CAJA Y FINANZAS --}}
-            <li class="menu-item {{ request()->routeIs('caja.*') || request()->routeIs('gastos.*') ? 'active open' : '' }}">
+            <li class="menu-item {{ request()->routeIs('caja.*') || request()->routeIs('gastos.*') || request()->routeIs('informes.*') ? 'active open' : '' }}">
                 <a href="javascript:void(0);" class="menu-link menu-toggle">
                     <i class="menu-icon tf-icons bx bx-wallet"></i>
                     <div>Caja y finanzas</div>
@@ -198,6 +198,13 @@
                         <a href="{{ route('gastos.index') }}" class="menu-link">
                             <i class="menu-icon tf-icons bx bx-receipt"></i>
                             <div>Gastos</div>
+                        </a>
+                    </li>
+
+                    <li class="menu-item {{ request()->routeIs('informes.*') ? 'active' : '' }}">
+                        <a href="{{ route('informes.financieros') }}" class="menu-link">
+                            <i class="menu-icon tf-icons bx bx-bar-chart-alt-2"></i>
+                            <div>Informes financieros</div>
                         </a>
                     </li>
 

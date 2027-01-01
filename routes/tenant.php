@@ -7,6 +7,7 @@ use App\Http\Controllers\Tenant\AjusteController;
 use App\Http\Controllers\Tenant\CajaController;
 use App\Http\Controllers\Tenant\CategoriaGastoController;
 use App\Http\Controllers\Tenant\GastoController;
+use App\Http\Controllers\Tenant\InformeFinancieroController;
 use App\Http\Controllers\Tenant\CategoriaController;
 use App\Http\Controllers\Tenant\ClienteController;
 use App\Http\Controllers\Tenant\CompraController;
@@ -149,6 +150,10 @@ Route::middleware([
             Route::post('/{gasto}/pagar', [GastoController::class, 'pagar'])->name('pagar');
             Route::patch('/{gasto}/anular', [GastoController::class, 'anular'])->name('anular');
         });
+
+    Route::get('/informes/financieros', [InformeFinancieroController::class, 'index'])
+        ->name('informes.financieros')
+        ->middleware(['auth', 'verified', 'suscripcion']);
 
     Route::prefix('caja')
         ->name('caja.')
