@@ -153,9 +153,9 @@ class CompraController extends Controller
 
     public function show(Compra $compra)
     {
-        $compra->load(['proveedor', 'detalles.producto', 'sucursal']);
+        $compra->load(['proveedor', 'detalles.producto', 'sucursal', 'pagos.apertura.caja']);\n\n        $caja = Caja::where('sucursal_id', $compra->sucursal_id)->where('nombre', 'Caja principal')->first();\n        $apertura = $caja?->aperturas()->whereNull('fecha_cierre')->latest('id')->first();
 
-        return view('tenant.compras.show', compact('compra'));
+        return view('tenant.compras.show', compact('compra', 'apertura'));
     }
 
     public function edit(Compra $compra)
