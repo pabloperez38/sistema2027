@@ -212,7 +212,8 @@ class ProductoController extends Controller
             $validated,
             $stocks,
             $precios,
-            $sucursalesActivas
+            $sucursalesActivas,
+            $movimientosStock
         ) {
             $tenantBloqueado = $tenant->newQuery()
                 ->whereKey($tenant->getKey())
