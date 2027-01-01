@@ -185,6 +185,22 @@ beforeEach(function () {
         $table->unique(['sucursal_id', 'producto_id']);
     });
 
+    $schema->create('movimientos_stock', function ($table) {
+        $table->id();
+        $table->foreignId('producto_id')->constrained('productos');
+        $table->foreignId('sucursal_id')->constrained('sucursales');
+        $table->unsignedBigInteger('user_id')->nullable();
+        $table->string('tipo', 50);
+        $table->string('sentido', 10);
+        $table->unsignedInteger('cantidad');
+        $table->unsignedInteger('stock_anterior');
+        $table->unsignedInteger('stock_posterior');
+        $table->string('referencia_type')->nullable();
+        $table->unsignedBigInteger('referencia_id')->nullable();
+        $table->text('observaciones')->nullable();
+        $table->timestamps();
+    });
+
     $schema->create('compras', function ($table) {
         $table->id();
         $table->foreignId('proveedor_id')->constrained('proveedores');
