@@ -115,7 +115,7 @@
                                         <i class="bx bx-edit-alt"></i>
                                     </a>
 
-                                    @if ($compra->pagos->isNotEmpty())
+                                    @if (($compra->pagos->isNotEmpty() || $compra->aplicacionesCredito->isNotEmpty()))
                                         <a href="{{ route('compras.show', $compra) }}" class="btn btn-sm btn-outline-danger" title="Resolver devolución y anular">
                                             <i class="bx bx-transfer-alt me-1"></i> Devolver / anular
                                         </a>
