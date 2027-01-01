@@ -274,6 +274,8 @@ test('registrar una compra aumenta correctamente el stock de la sucursal', funct
     expect((float) Compra::first()->total)->toBe(10000.00);
     expect(CompraDetalle::count())->toBe(1);
     expect(CompraDetalle::first()->cantidad)->toBe(10);
+    expect(DB::table('movimientos_stock')->where('tipo', 'compra')->count())->toBe(1);
+    expect((int) DB::table('movimientos_stock')->where('tipo', 'compra')->value('stock_posterior'))->toBe(15);
     expect($response->getStatusCode())->toBe(302);
 });
 
@@ -595,6 +597,7 @@ test('anula una compra y descuenta del stock las unidades compradas', function (
     expect((int) $compra->fresh()->estado)->toBe(0);
     expect(Compra::count())->toBe(1);
     expect(CompraDetalle::where('compra_id', $compra->id)->count())->toBe(1);
+    expect(DB::table('movimientos_stock')->where('tipo', 'anulacion_compra')->count())->toBe(1);
     expect($response->getStatusCode())->toBe(302);
 });
 
