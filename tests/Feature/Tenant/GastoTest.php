@@ -284,7 +284,7 @@ it('impide acceder a un gasto perteneciente a otra sucursal', function () {
     session(['sucursal_activa' => $otraSucursal->id]);
 
     expect(fn () => (new GastoController)->show($gasto))
-        ->toThrow(\\Symfony\\Component\\HttpKernel\\Exception\\HttpException::class);
+        ->toThrow(\Symfony\Component\HttpKernel\Exception\HttpException::class);
 });
 
 it('revierte el pago si no puede crear el movimiento de caja', function () {
