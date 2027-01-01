@@ -149,11 +149,24 @@ class GastoController extends Controller
     {
         $this->validarSucursal($gasto);
 
-        if ($gasto->pagos()->exists()) {
+        $anulado = DB::transaction(function () use ($gasto) {
+            // Serializa la anulación con los pagos, que bloquean el mismo gasto.
+            $gastoBloqueado = Gasto::whereKey($gasto->id)->lockForUpdate()->firstOrFail();
+
+            $this->validarSucursal($gastoBloqueado);
+
+            if ($gastoBloqueado->pagos()->exists()) {
+                return false;
+            }
+
+            $gastoBloqueado->update(['estado' => 'anulado']);
+
+            return true;
+        });
+
+        if (!$anulado) {
             return back()->with('error', 'No se puede anular un gasto que ya tiene pagos registrados. Primero debe resolverse su devolución.');
         }
-
-        $gasto->update(['estado' => 'anulado']);
 
         return redirect()->route('gastos.index')->with('success', 'Gasto anulado correctamente.');
     }
