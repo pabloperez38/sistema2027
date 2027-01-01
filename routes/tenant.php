@@ -5,6 +5,8 @@ declare(strict_types=1);
 use App\Http\Controllers\Tenant\ActualizacionPrecioController;
 use App\Http\Controllers\Tenant\AjusteController;
 use App\Http\Controllers\Tenant\CajaController;
+use App\Http\Controllers\Tenant\CategoriaGastoController;
+use App\Http\Controllers\Tenant\GastoController;
 use App\Http\Controllers\Tenant\CategoriaController;
 use App\Http\Controllers\Tenant\ClienteController;
 use App\Http\Controllers\Tenant\CompraController;
@@ -114,6 +116,21 @@ Route::middleware([
             Route::post('/detalles', [CompraDetalleController::class, 'store'])->name('detalles.store');
             Route::put('/detalles/{detalle}', [CompraDetalleController::class, 'update'])->name('detalles.update');
             Route::delete('/detalles/{detalle}', [CompraDetalleController::class, 'destroy'])->name('detalles.destroy');
+        });
+
+    Route::prefix('gastos')
+        ->name('gastos.')
+        ->middleware(['auth', 'verified', 'suscripcion'])
+        ->group(function () {
+            Route::get('/', [GastoController::class, 'index'])->name('index');
+            Route::get('/create', [GastoController::class, 'create'])->name('create');
+            Route::post('/', [GastoController::class, 'store'])->name('store');
+            Route::get('/categorias', [CategoriaGastoController::class, 'index'])->name('categorias.index');
+            Route::post('/categorias', [CategoriaGastoController::class, 'store'])->name('categorias.store');
+            Route::put('/categorias/{categoriaGasto}', [CategoriaGastoController::class, 'update'])->name('categorias.update');
+            Route::get('/{gasto}', [GastoController::class, 'show'])->name('show');
+            Route::post('/{gasto}/pagar', [GastoController::class, 'pagar'])->name('pagar');
+            Route::patch('/{gasto}/anular', [GastoController::class, 'anular'])->name('anular');
         });
 
     Route::prefix('caja')
