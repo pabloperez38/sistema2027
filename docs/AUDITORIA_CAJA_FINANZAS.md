@@ -123,10 +123,11 @@ Se localizaron pruebas existentes en:
 - `tests/Feature/Tenant/CajaTest.php`
 - `tests/Feature/Tenant/VentaTest.php`
 - `tests/Feature/Tenant/CompraTest.php`
+- `tests/Feature/Tenant/GastoTest.php`
 
-Las pruebas de caja cubren apertura, cierre, movimientos manuales, historial y consulta de movimientos. Las pruebas de ventas cubren pagos, cobros parciales, cuenta corriente y devoluciones al anular.
+Las pruebas de caja cubren apertura, cierre, movimientos manuales, historial y consulta de movimientos. Las pruebas de ventas cubren pagos, cobros parciales, cuenta corriente y devoluciones al anular. Las pruebas de gastos cubren alta pendiente, pagos parciales, rechazo de sobrepagos, egresos vinculados, bloqueo de anulación con pagos, anulación sin pagos, aislamiento por sucursal y reversión transaccional si falla la creación del movimiento de caja.
 
-Esta auditoría fue estática, basada en el código del repositorio. No se ejecutó la suite de tests ni se realizaron pruebas en navegador o contra bases tenant reales. Los hallazgos deben validarse en el entorno local antes de implementar cambios.
+El usuario informó una ejecución local de la suite completa con 318 tests aprobados y 906 assertions. Luego se agregaron dos casos de prueba y se reforzó la anulación con bloqueo transaccional; esos cambios posteriores todavía requieren una nueva ejecución local. Esta revisión del repositorio es estática: no se ejecutaron tests, navegador ni consultas contra bases tenant desde este entorno.
 
 ## 6. Archivos principales revisados
 
