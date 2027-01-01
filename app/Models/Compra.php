@@ -20,7 +20,7 @@ class Compra extends Model
         'sucursal_id'
     ];
 
-    public function proveedor()
+    protected function casts(): array\n    {\n        return ['gestionar_pagos' => 'boolean'];\n    }\n\n    public function pagos(): HasMany\n    {\n        return $this->hasMany(CompraPago::class);\n    }\n\n    public function getTotalPagadoAttribute(): float\n    {\n        return (float) $this->pagos()->sum('monto');\n    }\n\n    public function getSaldoPendienteAttribute(): float\n    {\n        if (!$this->gestionar_pagos || !$this->estado) {\n            return 0;\n        }\n\n        return max(0, round((float) $this->total - $this->total_pagado, 2));\n    }\n\n    public function proveedor()
     {
         return $this->belongsTo(Proveedor::class);
     }
