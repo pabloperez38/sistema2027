@@ -33,7 +33,9 @@ class MovimientoStockController extends Controller
             'hasta' => ['nullable', 'date', 'after_or_equal:desde'],
         ]);
 
-        $sucursalId = $validated['sucursal_id'] ?? session('sucursal_activa');
+        $sucursalId = array_key_exists('sucursal_id', $validated)
+            ? $validated['sucursal_id']
+            : session('sucursal_activa');
 
         $query = MovimientoStock::with(['producto', 'sucursal', 'usuario'])
             ->when($validated['producto_id'] ?? null, fn ($q, $id) => $q->where('producto_id', $id))
