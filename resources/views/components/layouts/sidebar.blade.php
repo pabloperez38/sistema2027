@@ -97,7 +97,7 @@
             </li>
 
             {{-- OPERACIONES --}}
-            <li class="menu-item {{ request()->routeIs('compras.*') || request()->routeIs('ventas.*') || request()->routeIs('transferencias.*') ? 'active open' : '' }}">
+            <li class="menu-item {{ request()->routeIs('compras.*') || request()->routeIs('ventas.*') || request()->routeIs('transferencias.*') || request()->routeIs('inventario.*') ? 'active open' : '' }}">
                 <a href="javascript:void(0);" class="menu-link menu-toggle">
                     <i class="menu-icon tf-icons bx bx-cart"></i>
                     <div>Operaciones</div>
@@ -129,6 +129,20 @@
                         <a href="{{ route('transferencias.index') }}" class="menu-link">
                             <i class="menu-icon tf-icons bx bx-transfer"></i>
                             <div>Transferencias</div>
+                        </a>
+                    </li>
+
+                    <li class="menu-item {{ request()->routeIs('inventario.movimientos.*') || request()->routeIs('inventario.productos.*') ? 'active' : '' }}">
+                        <a href="{{ route('inventario.movimientos.index') }}" class="menu-link">
+                            <i class="menu-icon tf-icons bx bx-history"></i>
+                            <div>Movimientos de stock</div>
+                        </a>
+                    </li>
+
+                    <li class="menu-item {{ request()->routeIs('inventario.ajustes.*') ? 'active' : '' }}">
+                        <a href="{{ route('inventario.ajustes.create') }}" class="menu-link">
+                            <i class="menu-icon tf-icons bx bx-slider-alt"></i>
+                            <div>Ajustar stock</div>
                         </a>
                     </li>
                 </ul>

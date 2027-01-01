@@ -167,6 +167,22 @@ beforeEach(function () {
         $table->unique(['sucursal_id', 'producto_id']);
     });
 
+    $schema->create('movimientos_stock', function ($table) {
+        $table->id();
+        $table->foreignId('producto_id')->constrained('productos');
+        $table->foreignId('sucursal_id')->constrained('sucursales');
+        $table->unsignedBigInteger('user_id')->nullable();
+        $table->string('tipo', 50);
+        $table->string('sentido', 10);
+        $table->unsignedInteger('cantidad');
+        $table->unsignedInteger('stock_anterior');
+        $table->unsignedInteger('stock_posterior');
+        $table->string('referencia_type')->nullable();
+        $table->unsignedBigInteger('referencia_id')->nullable();
+        $table->text('observaciones')->nullable();
+        $table->timestamps();
+    });
+
     // =====================================================
     // CLIENTES
     // =====================================================
@@ -490,6 +506,8 @@ test('registra una venta correctamente y descuenta el stock', function () {
         ->and((float) $venta->total)->toBe(200.0);
 
     expect(($this->stockSucursal)())->toBe(18);
+    expect(DB::table('movimientos_stock')->where('tipo', 'venta')->count())->toBe(1);
+    expect((int) DB::table('movimientos_stock')->where('tipo', 'venta')->value('stock_posterior'))->toBe(18);
 
     $this->producto->update(['nombre' => 'Producto modificado']);
 
@@ -721,7 +739,9 @@ test('anula una venta y recupera el stock', function () {
     app(VentaController::class)->anular($venta);
 
     expect($venta->fresh()->estado)->toBe('anulada')
-        ->and(($this->stockSucursal)())->toBe(20);
+        ->and(($this->stockSucursal)())->toBe(20)
+        ->and(DB::table('movimientos_stock')->where('tipo', 'venta')->count())->toBe(1)
+        ->and(DB::table('movimientos_stock')->where('tipo', 'anulacion_venta')->count())->toBe(1);
 });
 
 test('no permite anular una venta que ya está anulada', function () {

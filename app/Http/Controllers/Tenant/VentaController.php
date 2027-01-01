@@ -16,6 +16,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use App\Models\ListaPrecio;
+use App\Services\MovimientoStockService;
 
 class VentaController extends Controller
 {
@@ -121,6 +122,7 @@ class VentaController extends Controller
 
     public function store(Request $request)
     {
+        $movimientosStock = app(MovimientoStockService::class);
         $validated = $request->validate([
             'cliente_id' => 'required|exists:clientes,id',
             'fecha' => 'required|date',
@@ -139,7 +141,7 @@ class VentaController extends Controller
             'pagos.*.monto' => 'required|numeric|gt:0',
         ]);
 
-        DB::transaction(function () use ($validated) {
+        DB::transaction(function () use ($validated, $movimientosStock) {
 
             $sucursalId = $this->sucursalActivaId();
 
@@ -386,10 +388,14 @@ class VentaController extends Controller
                     'subtotal' => $subtotalDetalle,
                 ]);
 
-                DB::table('sucursal_producto')
-                    ->where('sucursal_id', $sucursalId)
-                    ->where('producto_id', $producto->id)
-                    ->decrement('stock', $cantidad);
+                $movimientosStock->aplicar(
+                    $producto->id,
+                    $sucursalId,
+                    -((int) $cantidad),
+                    'venta',
+                    $venta,
+                    "Salida por venta #{$venta->numero}."
+                );
             }
 
             // 14. Registrar pagos e ingresos en caja.
@@ -763,9 +769,10 @@ class VentaController extends Controller
      */
     public function anular(Venta $venta)
     {
+        $movimientosStock = app(MovimientoStockService::class);
         try {
 
-            DB::transaction(function () use ($venta) {
+            DB::transaction(function () use ($venta, $movimientosStock) {
 
                 $sucursalId = $this->sucursalActivaId();
 
@@ -866,22 +873,14 @@ class VentaController extends Controller
                         ]);
                     }
 
-                    $stockSucursal = DB::table('sucursal_producto')
-                        ->where('sucursal_id', $venta->sucursal_id)
-                        ->where('producto_id', $detalle->producto_id)
-                        ->lockForUpdate()
-                        ->first();
-
-                    if (!$stockSucursal) {
-                        throw ValidationException::withMessages([
-                            'venta' => "No existe el stock del producto {$producto->nombre} en la sucursal de origen.",
-                        ]);
-                    }
-
-                    DB::table('sucursal_producto')
-                        ->where('sucursal_id', $venta->sucursal_id)
-                        ->where('producto_id', $detalle->producto_id)
-                        ->increment('stock', $detalle->cantidad);
+                    $movimientosStock->aplicar(
+                        (int) $detalle->producto_id,
+                        (int) $venta->sucursal_id,
+                        (int) $detalle->cantidad,
+                        'anulacion_venta',
+                        $venta,
+                        "Reingreso de stock por anulación de venta #{$venta->numero}."
+                    );
                 }
 
                 // 4. Registrar las devoluciones en cada sucursal que recibió dinero.

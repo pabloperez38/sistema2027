@@ -13,6 +13,7 @@ use App\Http\Controllers\Tenant\CompraDetalleController;
 use App\Http\Controllers\Tenant\ConfiguracionArcaController;
 use App\Http\Controllers\Tenant\DashboardController;
 use App\Http\Controllers\Tenant\ListaPrecioController;
+use App\Http\Controllers\Tenant\MovimientoStockController;
 use App\Http\Controllers\Tenant\ProductoController;
 use App\Http\Controllers\Tenant\ProveedorController;
 use App\Http\Controllers\Tenant\RespaldoController;
@@ -64,6 +65,17 @@ Route::middleware([
 
     Route::resource('/categorias', CategoriaController::class)->middleware(['auth', 'verified', 'suscripcion']);
     Route::resource('/productos', ProductoController::class)->middleware(['auth', 'verified', 'suscripcion']);
+
+    Route::prefix('inventario')
+        ->name('inventario.')
+        ->middleware(['auth', 'verified', 'suscripcion'])
+        ->controller(MovimientoStockController::class)
+        ->group(function () {
+            Route::get('/movimientos', 'index')->name('movimientos.index');
+            Route::get('/productos/{producto}/movimientos', 'producto')->name('productos.movimientos');
+            Route::get('/ajustes/create', 'crearAjuste')->name('ajustes.create');
+            Route::post('/ajustes', 'guardarAjuste')->name('ajustes.store');
+        });
 
     Route::resource('/listas-precios', ListaPrecioController::class)
         ->except(['show'])

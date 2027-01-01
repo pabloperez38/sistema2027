@@ -170,6 +170,11 @@
                                 {{-- Acciones --}}
                                 <td class="text-center">
                                     <div class="d-flex justify-content-center gap-1">
+                                        <a href="{{ route('inventario.productos.movimientos', $producto->id) }}"
+                                            class="btn btn-sm btn-icon btn-outline-info" title="Historial de stock">
+                                            <i class="bx bx-history"></i>
+                                        </a>
+
                                         <a href="{{ url('/productos/' . $producto->id . '/edit') }}"
                                             class="btn btn-sm btn-icon btn-outline-warning" title="Editar producto">
                                             <i class="bx bx-edit-alt"></i>

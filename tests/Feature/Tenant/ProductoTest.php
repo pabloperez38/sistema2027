@@ -5,6 +5,8 @@ use App\Http\Controllers\Tenant\ProductoController;
 use App\Models\Categoria;
 use App\Models\Plan;
 use App\Models\Producto;
+use App\Models\MovimientoStock;
+use App\Services\MovimientoStockService;
 use App\Models\Proveedor;
 use App\Models\Sucursal;
 use App\Models\Tenant;
@@ -169,6 +171,22 @@ beforeEach(function () {
         $table->timestamps();
 
         $table->unique(['sucursal_id', 'producto_id']);
+    });
+
+    $schema->create('movimientos_stock', function ($table) {
+        $table->id();
+        $table->foreignId('producto_id')->constrained('productos');
+        $table->foreignId('sucursal_id')->constrained('sucursales');
+        $table->unsignedBigInteger('user_id')->nullable();
+        $table->string('tipo', 50);
+        $table->string('sentido', 10);
+        $table->unsignedInteger('cantidad');
+        $table->unsignedInteger('stock_anterior');
+        $table->unsignedInteger('stock_posterior');
+        $table->string('referencia_type')->nullable();
+        $table->unsignedBigInteger('referencia_id')->nullable();
+        $table->text('observaciones')->nullable();
+        $table->timestamps();
     });
 
     $schema->create('compra_detalles', function ($table) {
@@ -366,7 +384,7 @@ it('muestra el formulario de edición de un producto', function () {
 |--------------------------------------------------------------------------
 */
 
-it('actualiza los datos de un producto', function () {
+it('actualiza los datos del producto sin modificar directamente el stock', function () {
 
     $request = Request::create('/productos/1', 'PUT', [
         'codigo' => 'PROD001',
@@ -396,7 +414,7 @@ it('actualiza los datos de un producto', function () {
 
     expect($this->producto->slug)->toBe('teclado-mecanico');
 
-    expect((int) $stockSucursal)->toBe(15);
+    expect((int) $stockSucursal)->toBe(10);
 
     expect((float) $this->producto->listasPrecios()->first()->pivot->precio)
         ->toBe(1800.0);
@@ -476,7 +494,12 @@ it('rechaza un producto sin nombre', function () {
         ->toThrow(ValidationException::class);
 });
 
-it('rechaza un stock negativo', function () {
+it('no modifica el stock desde la edición del producto', function () {
+
+    $stockAnterior = (int) DB::table('sucursal_producto')
+        ->where('sucursal_id', $this->sucursal->id)
+        ->where('producto_id', $this->producto->id)
+        ->value('stock');
 
     $request = Request::create('/productos/1', 'PUT', [
         'codigo' => 'PROD001',
@@ -491,8 +514,14 @@ it('rechaza un stock negativo', function () {
         'estado' => 1,
     ]);
 
-    expect(fn() => (new ProductoController)->update($request, $this->producto))
-        ->toThrow(ValidationException::class);
+    (new ProductoController)->update($request, $this->producto);
+
+    $stockNuevo = (int) DB::table('sucursal_producto')
+        ->where('sucursal_id', $this->sucursal->id)
+        ->where('producto_id', $this->producto->id)
+        ->value('stock');
+
+    expect($stockNuevo)->toBe($stockAnterior);
 });
 
 it('rechaza una categoría inexistente', function () {
@@ -512,6 +541,56 @@ it('rechaza una categoría inexistente', function () {
 
     expect(fn() => (new ProductoController)->update($request, $this->producto))
         ->toThrow(ValidationException::class);
+});
+
+it('registra entradas y salidas con saldo anterior y posterior', function () {
+    $service = app(MovimientoStockService::class);
+
+    $entrada = $service->aplicar(
+        $this->producto->id,
+        $this->sucursal->id,
+        4,
+        'ajuste_manual',
+        null,
+        'Diferencia positiva en conteo físico.'
+    );
+
+    $salida = $service->aplicar(
+        $this->producto->id,
+        $this->sucursal->id,
+        -3,
+        'ajuste_manual',
+        null,
+        'Corrección de unidades dañadas.'
+    );
+
+    expect($entrada->stock_anterior)->toBe(10)
+        ->and($entrada->stock_posterior)->toBe(14)
+        ->and($entrada->sentido)->toBe('entrada')
+        ->and($salida->stock_anterior)->toBe(14)
+        ->and($salida->stock_posterior)->toBe(11)
+        ->and($salida->sentido)->toBe('salida')
+        ->and((int) DB::table('sucursal_producto')->where('sucursal_id', $this->sucursal->id)->where('producto_id', $this->producto->id)->value('stock'))->toBe(11)
+        ->and(MovimientoStock::where('producto_id', $this->producto->id)->count())->toBe(2);
+});
+
+it('rechaza un movimiento de salida que dejaría stock negativo', function () {
+    $service = app(MovimientoStockService::class);
+
+    expect(fn () => $service->aplicar(
+        $this->producto->id,
+        $this->sucursal->id,
+        -11,
+        'ajuste_manual',
+        null,
+        'Prueba de salida superior al saldo.'
+    ))->toThrow(ValidationException::class);
+
+    expect((int) DB::table('sucursal_producto')
+        ->where('sucursal_id', $this->sucursal->id)
+        ->where('producto_id', $this->producto->id)
+        ->value('stock'))->toBe(10)
+        ->and(MovimientoStock::count())->toBe(0);
 });
 
 /*
@@ -620,6 +699,13 @@ it('crea un producto correctamente', function () {
 
     expect((int) $producto->sucursales()->first()->pivot->stock)
         ->toBe(20);
+
+    $movimientoInicial = MovimientoStock::where('producto_id', $producto->id)->first();
+
+    expect($movimientoInicial)->not->toBeNull()
+        ->and($movimientoInicial->tipo)->toBe('saldo_inicial')
+        ->and($movimientoInicial->stock_anterior)->toBe(0)
+        ->and($movimientoInicial->stock_posterior)->toBe(20);
 
     expect((float) $producto->listasPrecios()->first()->pivot->precio)
         ->toBe(2500.0);

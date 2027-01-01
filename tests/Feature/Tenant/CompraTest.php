@@ -185,6 +185,22 @@ beforeEach(function () {
         $table->unique(['sucursal_id', 'producto_id']);
     });
 
+    $schema->create('movimientos_stock', function ($table) {
+        $table->id();
+        $table->foreignId('producto_id')->constrained('productos');
+        $table->foreignId('sucursal_id')->constrained('sucursales');
+        $table->unsignedBigInteger('user_id')->nullable();
+        $table->string('tipo', 50);
+        $table->string('sentido', 10);
+        $table->unsignedInteger('cantidad');
+        $table->unsignedInteger('stock_anterior');
+        $table->unsignedInteger('stock_posterior');
+        $table->string('referencia_type')->nullable();
+        $table->unsignedBigInteger('referencia_id')->nullable();
+        $table->text('observaciones')->nullable();
+        $table->timestamps();
+    });
+
     $schema->create('compras', function ($table) {
         $table->id();
         $table->foreignId('proveedor_id')->constrained('proveedores');
@@ -258,6 +274,8 @@ test('registrar una compra aumenta correctamente el stock de la sucursal', funct
     expect((float) Compra::first()->total)->toBe(10000.00);
     expect(CompraDetalle::count())->toBe(1);
     expect(CompraDetalle::first()->cantidad)->toBe(10);
+    expect(DB::table('movimientos_stock')->where('tipo', 'compra')->count())->toBe(1);
+    expect((int) DB::table('movimientos_stock')->where('tipo', 'compra')->value('stock_posterior'))->toBe(15);
     expect($response->getStatusCode())->toBe(302);
 });
 
@@ -466,7 +484,7 @@ test('rechaza reducir una compra cuando no hay stock suficiente', function () {
         app(CompraController::class)->update($request, $compra);
         test()->fail('La modificación debería haber sido rechazada.');
     } catch (ValidationException $e) {
-        expect($e->errors())->toHaveKey('detalles');
+        expect($e->errors())->toHaveKey('stock');
     }
 
     expect(obtenerStockSucursal($this->sucursal, $producto))->toBe(5);
@@ -579,6 +597,7 @@ test('anula una compra y descuenta del stock las unidades compradas', function (
     expect((int) $compra->fresh()->estado)->toBe(0);
     expect(Compra::count())->toBe(1);
     expect(CompraDetalle::where('compra_id', $compra->id)->count())->toBe(1);
+    expect(DB::table('movimientos_stock')->where('tipo', 'anulacion_compra')->count())->toBe(1);
     expect($response->getStatusCode())->toBe(302);
 });
 
