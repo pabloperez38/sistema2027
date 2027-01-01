@@ -382,6 +382,10 @@ class CompraController extends Controller
             'observaciones' => ['nullable', 'string', 'max:1000'],
         ]);
 
+        if ((float) $validated['monto_devuelto'] > 0 && empty($validated['medio_pago'])) {
+            throw ValidationException::withMessages(['medio_pago' => 'Indicá el medio por el que el proveedor devuelve el dinero.']);
+        }
+
         DB::transaction(function () use ($compra, $validated) {
             $compra = Compra::whereKey($compra->id)->lockForUpdate()->firstOrFail();
 
@@ -456,7 +460,7 @@ class CompraController extends Controller
             'fecha' => ['required', 'date'],
             'monto_devuelto' => ['required', 'numeric', 'min:0'],
             'credito_generado' => ['required', 'numeric', 'min:0'],
-            'medio_pago' => ['nullable', 'required_if:monto_devuelto,>,0', 'in:efectivo,transferencia,tarjeta'],
+            'medio_pago' => ['nullable', 'in:efectivo,transferencia,tarjeta'],
             'observaciones' => ['nullable', 'string', 'max:1000'],
         ]);
 
