@@ -200,9 +200,10 @@ class ProductoController extends Controller
             'stocks.*.min' => 'El stock no puede ser negativo.',
         ]);
 
+        $stocks = $validated['stocks'];
         $precios = $validated['precios'];
 
-        unset($validated['precios']);
+        unset($validated['stocks'], $validated['precios']);
 
         $conexionCentral = config('tenancy.database.central_connection');
 
@@ -417,10 +418,9 @@ class ProductoController extends Controller
             'precios' => 'required|array',
         ], $reglasPrecios));
 
-        $stocks = $validated['stocks'];
         $precios = $validated['precios'];
 
-        unset($validated['stocks'], $validated['precios']);
+        unset($validated['precios']);
 
         // Actualizar el slug solamente si cambió el nombre.
         if ($producto->nombre !== $validated['nombre']) {
