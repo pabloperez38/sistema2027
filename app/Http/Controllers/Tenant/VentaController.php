@@ -427,7 +427,7 @@ class VentaController extends Controller
 
 
     /**
-     * Mostrar una venta de la sucursal activa.
+     * Mostrar una venta de cualquier sucursal del comercio.
      */
     public function show(Venta $venta)
     {
