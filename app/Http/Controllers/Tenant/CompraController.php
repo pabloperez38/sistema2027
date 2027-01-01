@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Ajuste;
 use App\Models\Compra;
 use App\Models\CompraDetalle;
+use App\Services\MovimientoStockService;
 use App\Models\Producto;
 use App\Models\Proveedor;
 use App\Models\Sucursal;
@@ -44,7 +45,7 @@ class CompraController extends Controller
         ));
     }
 
-    public function store(Request $request)
+    public function store(Request $request, MovimientoStockService $movimientosStock)
     {
         $sucursalId = session('sucursal_activa');
 
@@ -83,7 +84,7 @@ class CompraController extends Controller
             'detalles.*.precio_unitario' => 'required|numeric|min:0',
         ]);
 
-        DB::transaction(function () use ($validated, $sucursal) {
+        DB::transaction(function () use ($validated, $sucursal, $movimientosStock) {
 
             $subtotal = 0;
 
@@ -133,18 +134,14 @@ class CompraController extends Controller
                     'subtotal' => $cantidad * $precio,
                 ]);
 
-                DB::table('sucursal_producto')->insertOrIgnore([
-                    'sucursal_id' => $sucursal->id,
-                    'producto_id' => $producto->id,
-                    'stock' => 0,
-                    'created_at' => now(),
-                    'updated_at' => now(),
-                ]);
-
-                DB::table('sucursal_producto')
-                    ->where('sucursal_id', $sucursal->id)
-                    ->where('producto_id', $producto->id)
-                    ->increment('stock', $cantidad);
+                $movimientosStock->aplicar(
+                    $producto->id,
+                    $sucursal->id,
+                    $cantidad,
+                    'compra',
+                    $compra,
+                    "Ingreso por compra #{$compra->id}."
+                );
             }
         });
 
@@ -192,7 +189,7 @@ class CompraController extends Controller
         ));
     }
 
-    public function update(Request $request, Compra $compra)
+    public function update(Request $request, Compra $compra, MovimientoStockService $movimientosStock)
     {
         if (!$compra->estado) {
             return redirect()
@@ -235,7 +232,7 @@ class CompraController extends Controller
             'detalles.*.precio_unitario' => 'required|numeric|min:0',
         ]);
 
-        DB::transaction(function () use ($validated, $compra) {
+        DB::transaction(function () use ($validated, $compra, $movimientosStock) {
 
             $compra = Compra::whereKey($compra->id)
                 ->lockForUpdate()
@@ -312,33 +309,15 @@ class CompraController extends Controller
 
                 $diferencia = $cantidadNueva - $cantidadAnterior;
 
-                DB::table('sucursal_producto')->insertOrIgnore([
-                    'sucursal_id' => $sucursalId,
-                    'producto_id' => $productoId,
-                    'stock' => 0,
-                    'created_at' => now(),
-                    'updated_at' => now(),
-                ]);
-
-                $stockActual = (int) DB::table('sucursal_producto')
-                    ->where('sucursal_id', $sucursalId)
-                    ->where('producto_id', $productoId)
-                    ->lockForUpdate()
-                    ->value('stock');
-
-                $nuevoStock = $stockActual + $diferencia;
-
-                if ($nuevoStock < 0) {
-                    throw ValidationException::withMessages([
-                        'detalles' => "No hay stock suficiente de {$producto->nombre} para modificar esta compra.",
-                    ]);
-                }
-
                 if ($diferencia !== 0) {
-                    DB::table('sucursal_producto')
-                        ->where('sucursal_id', $sucursalId)
-                        ->where('producto_id', $productoId)
-                        ->update(['stock' => $nuevoStock]);
+                    $movimientosStock->aplicar(
+                        (int) $productoId,
+                        (int) $sucursalId,
+                        $diferencia,
+                        'correccion_compra',
+                        $compra,
+                        "Diferencia de cantidades al editar la compra #{$compra->id}."
+                    );
                 }
             }
 
@@ -376,7 +355,7 @@ class CompraController extends Controller
             ->with('success', 'Compra actualizada correctamente.');
     }
 
-    public function destroy(Compra $compra)
+    public function destroy(Compra $compra, MovimientoStockService $movimientosStock)
     {
         if (!$compra->estado) {
             return redirect()
@@ -384,7 +363,7 @@ class CompraController extends Controller
                 ->with('error', 'La compra ya se encuentra anulada.');
         }
 
-        DB::transaction(function () use ($compra) {
+        DB::transaction(function () use ($compra, $movimientosStock) {
 
             $compra = Compra::whereKey($compra->id)
                 ->lockForUpdate()
@@ -404,22 +383,14 @@ class CompraController extends Controller
                     ->lockForUpdate()
                     ->firstOrFail();
 
-                $filaStock = DB::table('sucursal_producto')
-                    ->where('sucursal_id', $compra->sucursal_id)
-                    ->where('producto_id', $producto->id)
-                    ->lockForUpdate()
-                    ->first();
-
-                if (!$filaStock || $filaStock->stock < $detalle->cantidad) {
-                    throw ValidationException::withMessages([
-                        'stock' => "No hay stock suficiente de {$producto->nombre} en la sucursal para anular esta compra.",
-                    ]);
-                }
-
-                DB::table('sucursal_producto')
-                    ->where('sucursal_id', $compra->sucursal_id)
-                    ->where('producto_id', $producto->id)
-                    ->decrement('stock', $detalle->cantidad);
+                $movimientosStock->aplicar(
+                    $producto->id,
+                    $compra->sucursal_id,
+                    -((int) $detalle->cantidad),
+                    'anulacion_compra',
+                    $compra,
+                    "Salida por anulación de compra #{$compra->id}."
+                );
             }
 
             $compra->update([
