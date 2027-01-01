@@ -41,9 +41,7 @@ class MovimientoStockService
                 ->lockForUpdate()
                 ->firstOrFail();
 
-            Sucursal::whereKey($sucursalId)
-                ->lockForUpdate()
-                ->firstOrFail();
+            Sucursal::whereKey($sucursalId)->firstOrFail();
 
             DB::table('sucursal_producto')->insertOrIgnore([
                 'sucursal_id' => $sucursalId,
