@@ -2010,28 +2010,28 @@ test('filtra los créditos de proveedores por el período seleccionado en la cue
     $compraAnterior->update(['gestionar_pagos' => true]);
     $compraEnPeriodo->update(['gestionar_pagos' => true]);
 
-    $devolucionAnterior = \\App\\Models\\CompraDevolucion::create([
+    $devolucionAnterior = \App\Models\CompraDevolucion::create([
         'compra_id' => $compraAnterior->id, 'sucursal_id' => $this->sucursal->id,
         'fecha' => '2026-11-15', 'monto_devuelto' => 0, 'credito_generado' => 1000,
     ]);
-    $devolucionEnPeriodo = \\App\\Models\\CompraDevolucion::create([
+    $devolucionEnPeriodo = \App\Models\CompraDevolucion::create([
         'compra_id' => $compraEnPeriodo->id, 'sucursal_id' => $this->sucursal->id,
         'fecha' => '2026-12-15', 'monto_devuelto' => 0, 'credito_generado' => 2000,
     ]);
 
-    \\App\\Models\\ProveedorCredito::create([
+    \App\Models\ProveedorCredito::create([
         'proveedor_id' => $proveedor->id, 'compra_id' => $compraAnterior->id,
         'compra_devolucion_id' => $devolucionAnterior->id, 'fecha' => '2026-11-15',
         'monto' => 1000, 'saldo' => 1000,
     ]);
-    $creditoEnPeriodo = \\App\\Models\\ProveedorCredito::create([
+    $creditoEnPeriodo = \App\Models\ProveedorCredito::create([
         'proveedor_id' => $proveedor->id, 'compra_id' => $compraEnPeriodo->id,
         'compra_devolucion_id' => $devolucionEnPeriodo->id, 'fecha' => '2026-12-15',
         'monto' => 2000, 'saldo' => 2000,
     ]);
 
-    $vista = app(\\App\\Http\\Controllers\\Tenant\\CuentaCorrienteProveedorController::class)
-        ->index(\\Illuminate\\Http\\Request::create('/cuenta-corriente', 'GET', [
+    $vista = app(\App\Http\Controllers\Tenant\CuentaCorrienteProveedorController::class)
+        ->index(\Illuminate\Http\Request::create('/cuenta-corriente', 'GET', [
             'desde' => '2026-12-01', 'hasta' => '2026-12-31',
         ]), $proveedor);
 
