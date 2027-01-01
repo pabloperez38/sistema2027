@@ -20,7 +20,7 @@ class CompraController extends Controller
     public function index()
     {
         $compras = Compra::with(['proveedor', 'detalles', 'sucursal'])
-            ->orderBy('fecha', 'desc')
+            ->orderByDesc('id')
             ->paginate(10);
 
         return view('tenant.compras.index', compact('compras'));

@@ -48,7 +48,7 @@ class VentaController extends Controller
 
         $ventas = Venta::with(['cliente', 'detalles'])
             ->where('sucursal_id', $sucursalId)
-            ->orderBy('fecha', 'desc')
+            ->orderByDesc('id')
             ->paginate(10);
 
         return view('tenant.ventas.index', compact('ventas'));
