@@ -62,6 +62,13 @@ beforeEach(function () {
         $table->timestamps();
     });
 
+    // Ventas: el controlador consulta si el cliente tiene movimientos antes de eliminarlo.
+    $schema->create('ventas', function ($table) {
+        $table->id();
+        $table->foreignId('cliente_id')->constrained('clientes');
+        $table->timestamps();
+    });
+
     // Consumidor Final: debe ser siempre el ID 1
     $this->consumidorFinal = Cliente::create([
         'nombre' => 'Consumidor Final',

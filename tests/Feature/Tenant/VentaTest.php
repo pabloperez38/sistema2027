@@ -2,6 +2,7 @@
 <?php
 
 use App\Http\Controllers\Tenant\VentaController;
+use App\Http\Controllers\Tenant\ClienteController;
 use App\Models\Caja;
 use App\Models\CajaApertura;
 use App\Models\CajaMovimiento;
@@ -987,8 +988,10 @@ it('consulta la cuenta corriente y calcula correctamente los saldos', function (
         'monto' => 400,
     ]);
 
+    $request = Request::create('/ventas/cliente/'.$cliente->id.'/cuenta-corriente', 'GET');
+
     $response = app(VentaController::class)
-        ->cuentaCorriente($cliente);
+        ->cuentaCorriente($request, $cliente);
 
     expect($response->name())->toBe('tenant.ventas.cuenta-corriente');
 
@@ -1002,8 +1005,10 @@ it('no permite consultar cuenta corriente para consumidor final', function () {
     // Se utiliza el Consumidor Final reservado con ID 1.
     $cliente = Cliente::findOrFail(1);
 
+    $request = Request::create('/ventas/cliente/'.$cliente->id.'/cuenta-corriente', 'GET');
+
     $response = app(VentaController::class)
-        ->cuentaCorriente($cliente);
+        ->cuentaCorriente($request, $cliente);
 
     expect($response->getSession()->get('error'))
         ->toBe('Consumidor Final no puede tener cuenta corriente.');
@@ -1246,4 +1251,101 @@ it('rechaza saldar cuenta corriente cuando la caja está cerrada', function () {
 
     expect(Cobro::where('cliente_id', $cliente->id)->count())->toBe(0);
     expect(VentaPago::count())->toBe(0);
+});
+
+
+it('filtra el historial por fechas sin alterar el resumen global de la cuenta', function () {
+
+    $cliente = Cliente::create([
+        'nombre' => 'Cliente Filtro Fechas',
+        'es_consumidor_final' => false,
+    ]);
+
+    $ventaAntigua = Venta::create([
+        'numero' => 'V-FILTRO-001',
+        'cliente_id' => $cliente->id,
+        'sucursal_id' => $this->sucursal->id,
+        'fecha' => now()->subDays(10),
+        'subtotal' => 1000,
+        'descuento_porcentaje' => 0,
+        'descuento' => 0,
+        'impuestos' => 0,
+        'total' => 1000,
+        'estado' => 'confirmada',
+    ]);
+
+    $ventaReciente = Venta::create([
+        'numero' => 'V-FILTRO-002',
+        'cliente_id' => $cliente->id,
+        'sucursal_id' => $this->sucursal->id,
+        'fecha' => now()->subDay(),
+        'subtotal' => 500,
+        'descuento_porcentaje' => 0,
+        'descuento' => 0,
+        'impuestos' => 0,
+        'total' => 500,
+        'estado' => 'confirmada',
+    ]);
+
+    $ventaAntigua->pagos()->create([
+        'fecha' => now()->subDays(9),
+        'medio_pago' => 'efectivo',
+        'monto' => 200,
+    ]);
+
+    $request = Request::create('/ventas/cliente/'.$cliente->id.'/cuenta-corriente', 'GET', [
+        'desde' => now()->subDays(2)->toDateString(),
+        'hasta' => now()->toDateString(),
+    ]);
+
+    $response = app(VentaController::class)->cuentaCorriente($request, $cliente);
+
+    expect($response->name())->toBe('tenant.ventas.cuenta-corriente')
+        ->and($response->getData()['ventasCliente']->pluck('id')->all())->toBe([$ventaReciente->id])
+        ->and($response->getData()['totalVentas'])->toBe(1500.0)
+        ->and($response->getData()['totalPagado'])->toBe(200.0)
+        ->and($response->getData()['saldoCuenta'])->toBe(1300.0);
+});
+
+it('rechaza un rango de fechas inválido en la cuenta corriente', function () {
+
+    $cliente = Cliente::create([
+        'nombre' => 'Cliente Rango Inválido',
+        'es_consumidor_final' => false,
+    ]);
+
+    $request = Request::create('/ventas/cliente/'.$cliente->id.'/cuenta-corriente', 'GET', [
+        'desde' => now()->toDateString(),
+        'hasta' => now()->subDay()->toDateString(),
+    ]);
+
+    expect(fn () => app(VentaController::class)->cuentaCorriente($request, $cliente))
+        ->toThrow(ValidationException::class);
+});
+
+it('no permite eliminar clientes que tienen ventas o cobros registrados', function () {
+
+    $cliente = Cliente::create([
+        'nombre' => 'Cliente con Historial',
+        'es_consumidor_final' => false,
+    ]);
+
+    Venta::create([
+        'numero' => 'V-CLIENTE-HIST',
+        'cliente_id' => $cliente->id,
+        'sucursal_id' => $this->sucursal->id,
+        'fecha' => now(),
+        'subtotal' => 100,
+        'descuento_porcentaje' => 0,
+        'descuento' => 0,
+        'impuestos' => 0,
+        'total' => 100,
+        'estado' => 'confirmada',
+    ]);
+
+    $response = app(ClienteController::class)->destroy($cliente);
+
+    expect($response->getSession()->get('swal')['title'])
+        ->toBe('Cliente con movimientos')
+        ->and(Cliente::whereKey($cliente->id)->exists())->toBeTrue();
 });

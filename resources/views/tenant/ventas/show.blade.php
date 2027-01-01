@@ -16,7 +16,7 @@
 
         <div class="d-flex gap-2">
 
-            @if ($venta->estado === 'confirmada')
+            @if ($venta->estado === 'confirmada' && $puedeOperarVenta)
                 <form action="{{ route('ventas.anular', $venta) }}" method="POST" class="form-anular">
 
                     @csrf
@@ -59,6 +59,11 @@
                     <strong>
                         {{ $venta->fecha->format('d/m/Y H:i') }}
                     </strong>
+                </div>
+
+                <div class="col-md-3">
+                    <small class="text-muted d-block">Sucursal de origen</small>
+                    <strong>{{ $venta->sucursal?->nombre ?? 'No disponible' }}</strong>
                 </div>
 
                 <div class="col-md-3">
@@ -159,13 +164,15 @@
                         @endif
                     </div>
 
-                    <form method="POST" action="{{ route('ventas.comprobantes-fiscales.emitir', $comprobanteFiscal) }}"
-                        onsubmit="return confirm('¿Enviar esta Factura C a ARCA en ambiente de homologación?');">
-                        @csrf
-                        <button type="submit" class="btn btn-success">
-                            <i class="bx bx-send me-1"></i> Emitir factura en homologación
-                        </button>
-                    </form>
+                    @if ($puedeOperarVenta)
+                        <form method="POST" action="{{ route('ventas.comprobantes-fiscales.emitir', $comprobanteFiscal) }}"
+                            onsubmit="return confirm('¿Enviar esta Factura C a ARCA en ambiente de homologación?');">
+                            @csrf
+                            <button type="submit" class="btn btn-success">
+                                <i class="bx bx-send me-1"></i> Emitir factura en homologación
+                            </button>
+                        </form>
+                    @endif
                 @elseif ($comprobanteFiscal->estado === 'rechazado' || $comprobanteFiscal->estado === 'conflicto')
                     <div class="alert alert-danger mt-3 mb-0">
                         <strong>La emisión requiere revisión.</strong>
@@ -188,12 +195,16 @@
                 <p class="text-muted">
                     Podés preparar una Factura C para esta venta. Esta acción valida los datos y guarda una previsualización; no emite ni autoriza el comprobante.
                 </p>
-                <form method="POST" action="{{ route('ventas.comprobantes-fiscales.store', $venta) }}">
-                    @csrf
-                    <button type="submit" class="btn btn-outline-primary">
-                        <i class="bx bx-file me-1"></i> Preparar comprobante fiscal
-                    </button>
-                </form>
+                @if ($puedeOperarVenta)
+                    <form method="POST" action="{{ route('ventas.comprobantes-fiscales.store', $venta) }}">
+                        @csrf
+                        <button type="submit" class="btn btn-outline-primary">
+                            <i class="bx bx-file me-1"></i> Preparar comprobante fiscal
+                        </button>
+                    </form>
+                @else
+                    <small class="text-muted">La emisión se administra desde la sucursal de origen.</small>
+                @endif
             @else
                 <p class="text-muted mb-0">No se puede preparar un comprobante para una venta anulada.</p>
             @endif
@@ -297,6 +308,7 @@
                     <tr>
                         <th>Fecha</th>
                         <th>Medio de pago</th>
+                        <th>Sucursal que cobró</th>
                         <th class="text-end">Importe aplicado</th>
                     </tr>
                 </thead>
@@ -316,6 +328,10 @@
                                 @else
                                     <span class="badge bg-label-primary">Tarjeta</span>
                                 @endif
+                            </td>
+
+                            <td>
+                                {{ $pago->cobro?->sucursal?->nombre ?? $venta->sucursal?->nombre ?? '—' }}
                             </td>
 
                             <td class="text-end fw-semibold">

@@ -427,21 +427,21 @@ class VentaController extends Controller
 
 
     /**
-     * Mostrar una venta de la sucursal activa.
+     * Mostrar una venta de cualquier sucursal del comercio.
      */
     public function show(Venta $venta)
     {
         $sucursalId = $this->sucursalActivaId();
 
-        abort_unless(
-            $venta->sucursal_id == $sucursalId,
-            404
-        );
+        // La cuenta corriente es global: se permite consultar ventas de otras sucursales.
+        // Las operaciones de anulación siguen restringidas a la sucursal de origen.
+        $puedeOperarVenta = (int) $venta->sucursal_id === $sucursalId;
 
         $venta->load([
             'cliente',
+            'sucursal',
             'detalles.producto',
-            'pagos',
+            'pagos.cobro.sucursal',
             'comprobantesFiscales.puntoVenta',
         ]);
 
@@ -452,7 +452,8 @@ class VentaController extends Controller
         return view('tenant.ventas.show', compact(
             'venta',
             'totalPagadoVenta',
-            'saldoVenta'
+            'saldoVenta',
+            'puedeOperarVenta'
         ));
     }
 
@@ -728,7 +729,7 @@ class VentaController extends Controller
     /**
      * Mostrar cuenta corriente global del cliente.
      */
-    public function cuentaCorriente(Cliente $cliente)
+    public function cuentaCorriente(Request $request, Cliente $cliente)
     {
         if ($cliente->es_consumidor_final || $cliente->id == 1) {
             return redirect()
@@ -736,28 +737,48 @@ class VentaController extends Controller
                 ->with('error', 'Consumidor Final no puede tener cuenta corriente.');
         }
 
-        // Incluir las ventas confirmadas de todas las sucursales.
-        $ventasCliente = Venta::with('pagos.cobro')
+        $filtros = $request->validate([
+            'desde' => ['nullable', 'date'],
+            'hasta' => ['nullable', 'date', 'after_or_equal:desde'],
+        ], [
+            'hasta.after_or_equal' => 'La fecha hasta no puede ser anterior a la fecha desde.',
+        ]);
+
+        // El resumen siempre refleja la deuda global, sin alterarse por los filtros del historial.
+        $ventasCuenta = Venta::with('pagos')
             ->where('cliente_id', $cliente->id)
             ->where('estado', 'confirmada')
+            ->get();
+
+        $totalVentas = $ventasCuenta->sum('total');
+        $totalPagado = $ventasCuenta->sum(fn ($venta) => $venta->pagos->sum('monto'));
+        $saldoCuenta = round($totalVentas - $totalPagado, 2);
+
+        // El historial puede filtrarse por fecha, pero incluye todas las sucursales.
+        $consulta = Venta::with(['pagos.cobro.sucursal', 'sucursal'])
+            ->where('cliente_id', $cliente->id)
+            ->where('estado', 'confirmada');
+
+        if (!empty($filtros['desde'])) {
+            $consulta->whereDate('fecha', '>=', $filtros['desde']);
+        }
+
+        if (!empty($filtros['hasta'])) {
+            $consulta->whereDate('fecha', '<=', $filtros['hasta']);
+        }
+
+        $ventasCliente = $consulta
             ->orderByDesc('fecha')
             ->orderByDesc('id')
             ->get();
-
-        $totalVentas = $ventasCliente->sum('total');
-
-        $totalPagado = $ventasCliente->sum(function ($venta) {
-            return $venta->pagos->sum('monto');
-        });
-
-        $saldoCuenta = round($totalVentas - $totalPagado, 2);
 
         return view('tenant.ventas.cuenta-corriente', compact(
             'cliente',
             'ventasCliente',
             'totalVentas',
             'totalPagado',
-            'saldoCuenta'
+            'saldoCuenta',
+            'filtros'
         ));
     }
 
