@@ -44,11 +44,11 @@
                 </a>
             </li>
         @else
-            {{-- GESTIÓN --}}
+            {{-- PRODUCTOS Y PRECIOS --}}
             <li class="menu-item {{ request()->is('categorias*') || request()->is('productos*') || request()->is('actualizacion-precios*') || request()->is('listas-precios*') ? 'active open' : '' }}">
                 <a href="javascript:void(0);" class="menu-link menu-toggle">
                     <i class="menu-icon tf-icons bx bx-layer"></i>
-                    <div>Gestión</div>
+                    <div>Productos y precios</div>
                 </a>
 
                 <ul class="menu-sub">
