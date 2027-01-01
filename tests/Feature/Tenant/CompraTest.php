@@ -1918,3 +1918,51 @@ test('aplica crédito de proveedor a otra compra sin generar movimientos de caja
     expect(DB::table('caja_movimientos')->count())->toBe(0);
 });
 
+
+
+test('rechaza anular si devolución y crédito no cubren exactamente los pagos', function () {
+    [$categoria, $proveedor] = crearDatosCompra();
+    $producto = crearProductoCompra($categoria, $proveedor);
+    $compra = crearCompraExistente($proveedor, $this->sucursal, $producto, 2, 10, 1000);
+    $compra->update(['gestionar_pagos' => true]);
+    $apertura = crearCajaAbiertaCompra($this->sucursal);
+    $compra->pagos()->create([
+        'sucursal_id' => $this->sucursal->id, 'caja_apertura_id' => $apertura->id,
+        'fecha' => now()->toDateString(), 'medio_pago' => 'efectivo', 'monto' => 2000,
+    ]);
+
+    $request = requestCompra([
+        'fecha' => now()->toDateString(), 'monto_devuelto' => 1500,
+        'credito_generado' => 400,
+        'medio_pago' => 'efectivo',
+    ]);
+
+    expect(fn () => app(CompraController::class)->anularConDevolucion($request, $compra))
+        ->toThrow(ValidationException::class);
+    expect((bool) $compra->fresh()->estado)->toBeTrue();
+    expect(obtenerStockSucursal($this->sucursal, $producto))->toBe(10);
+    expect(DB::table('compra_devoluciones')->count())->toBe(0);
+    expect(DB::table('proveedor_creditos')->count())->toBe(0);
+});
+
+test('no permite devolver dinero si no hay una caja abierta en la sucursal de la compra', function () {
+    [$categoria, $proveedor] = crearDatosCompra();
+    $producto = crearProductoCompra($categoria, $proveedor);
+    $compra = crearCompraExistente($proveedor, $this->sucursal, $producto, 2, 10, 1000);
+    $compra->update(['gestionar_pagos' => true]);
+    $compra->pagos()->create([
+        'sucursal_id' => $this->sucursal->id, 'caja_apertura_id' => 1,
+        'fecha' => now()->toDateString(), 'medio_pago' => 'efectivo', 'monto' => 2000,
+    ]);
+
+    $request = requestCompra([
+        'fecha' => now()->toDateString(), 'monto_devuelto' => 2000,
+        'credito_generado' => 0, 'medio_pago' => 'efectivo',
+    ]);
+
+    expect(fn () => app(CompraController::class)->anularConDevolucion($request, $compra))
+        ->toThrow(ValidationException::class);
+    expect((bool) $compra->fresh()->estado)->toBeTrue();
+    expect(DB::table('compra_devoluciones')->count())->toBe(0);
+});
+
