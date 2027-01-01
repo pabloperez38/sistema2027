@@ -173,7 +173,7 @@
             </li>
 
             {{-- CAJA Y FINANZAS --}}
-            <li class="menu-item {{ request()->routeIs('caja.*') ? 'active open' : '' }}">
+            <li class="menu-item {{ request()->routeIs('caja.*') || request()->routeIs('gastos.*') ? 'active open' : '' }}">
                 <a href="javascript:void(0);" class="menu-link menu-toggle">
                     <i class="menu-icon tf-icons bx bx-wallet"></i>
                     <div>Caja y finanzas</div>
@@ -191,6 +191,20 @@
                         <a href="{{ route('caja.historial') }}" class="menu-link">
                             <i class="menu-icon tf-icons bx bx-history"></i>
                             <div>Historial</div>
+                        </a>
+                    </li>
+
+                    <li class="menu-item {{ request()->routeIs('gastos.index') || request()->routeIs('gastos.create') || request()->routeIs('gastos.show') || request()->routeIs('gastos.pagar') ? 'active' : '' }}">
+                        <a href="{{ route('gastos.index') }}" class="menu-link">
+                            <i class="menu-icon tf-icons bx bx-receipt"></i>
+                            <div>Gastos</div>
+                        </a>
+                    </li>
+
+                    <li class="menu-item {{ request()->routeIs('gastos.categorias.*') ? 'active' : '' }}">
+                        <a href="{{ route('gastos.categorias.index') }}" class="menu-link">
+                            <i class="menu-icon tf-icons bx bx-category"></i>
+                            <div>Categorías de gastos</div>
                         </a>
                     </li>
                 </ul>
