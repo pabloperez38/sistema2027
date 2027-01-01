@@ -210,9 +210,10 @@
                     $saldoPendiente = max(0, round((float) $compra->total - $totalPagado - $totalCreditoAplicado, 2));
                 @endphp
                 <div class="row g-3 mb-4">
-                    <div class="col-md-4"><div class="border rounded p-3"><small class="text-muted">Total de compra</small><div class="fs-5 fw-bold">$ {{ number_format($compra->total, 2, ',', '.') }}</div></div></div>
-                    <div class="col-md-4"><div class="border rounded p-3"><small class="text-muted">Total pagado</small><div class="fs-5 fw-bold text-success">$ {{ number_format($totalPagado, 2, ',', '.') }}</div></div></div>
-                    <div class="col-md-4"><div class="border rounded p-3"><small class="text-muted">Saldo pendiente</small><div class="fs-5 fw-bold {{ $saldoPendiente > 0 ? 'text-danger' : 'text-success' }}">$ {{ number_format($saldoPendiente, 2, ',', '.') }}</div></div></div>
+                    <div class="col-md-3"><div class="border rounded p-3"><small class="text-muted">Total de compra</small><div class="fs-5 fw-bold">$ {{ number_format($compra->total, 2, ',', '.') }}</div></div></div>
+                    <div class="col-md-3"><div class="border rounded p-3"><small class="text-muted">Total pagado</small><div class="fs-5 fw-bold text-success">$ {{ number_format($totalPagado, 2, ',', '.') }}</div></div></div>
+                    <div class="col-md-3"><div class="border rounded p-3"><small class="text-muted">Crédito aplicado</small><div class="fs-5 fw-bold text-info">$ {{ number_format($totalCreditoAplicado, 2, ',', '.') }}</div></div></div>
+                    <div class="col-md-3"><div class="border rounded p-3"><small class="text-muted">Saldo pendiente</small><div class="fs-5 fw-bold {{ $saldoPendiente > 0 ? 'text-danger' : 'text-success' }}">$ {{ number_format($saldoPendiente, 2, ',', '.') }}</div></div></div>
                 </div>
 
                 @if ($compra->estado && $saldoPendiente > 0)
