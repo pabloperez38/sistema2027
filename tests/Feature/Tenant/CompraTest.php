@@ -114,6 +114,22 @@ function crearCompraExistente(
     return $compra;
 }
 
+
+function crearCajaAbiertaCompra(Sucursal $sucursal): CajaApertura
+{
+    $caja = Caja::create([
+        'sucursal_id' => $sucursal->id,
+        'nombre' => 'Caja principal',
+        'estado' => true,
+    ]);
+
+    return CajaApertura::create([
+        'caja_id' => $caja->id,
+        'fecha_apertura' => now(),
+        'monto_inicial' => 5000,
+    ]);
+}
+
 function requestCompra(array $datos, string $metodo = 'POST'): Request
 {
     return Request::create('/compras', $metodo, $datos);
@@ -1702,4 +1718,69 @@ test('las compras históricas no generan saldo pendiente automáticamente', func
 
     expect($compra->fresh()->gestionar_pagos)->toBeFalse();
     expect($compra->fresh()->saldo_pendiente)->toBe(0.0);
+});
+
+
+test('registra un pago parcial de compra y genera un único egreso en caja', function () {
+    [$categoria, $proveedor] = crearDatosCompra();
+    $producto = crearProductoCompra($categoria, $proveedor);
+    $compra = crearCompraExistente($proveedor, $this->sucursal, $producto, 10, 20);
+    $compra->update(['gestionar_pagos' => true]);
+    crearCajaAbiertaCompra($this->sucursal);
+
+    $request = requestCompra([
+        'fecha' => now()->toDateString(),
+        'medio_pago' => 'transferencia',
+        'monto' => 3000,
+        'observaciones' => 'Primer pago',
+    ]);
+
+    app(CompraController::class)->pagar($request, $compra);
+
+    expect(DB::table('compra_pagos')->count())->toBe(1);
+    expect((float) DB::table('compra_pagos')->sum('monto'))->toBe(3000.00);
+    expect(DB::table('caja_movimientos')->count())->toBe(1);
+    expect(DB::table('caja_movimientos')->value('tipo'))->toBe('egreso');
+    expect(DB::table('caja_movimientos')->value('referencia_tipo'))->toBe('compra_pago');
+    expect((float) DB::table('caja_movimientos')->value('monto'))->toBe(3000.00);
+    expect($compra->fresh()->saldo_pendiente)->toBe(7000.0);
+});
+
+test('rechaza un pago de compra superior al saldo sin generar movimientos', function () {
+    [$categoria, $proveedor] = crearDatosCompra();
+    $producto = crearProductoCompra($categoria, $proveedor);
+    $compra = crearCompraExistente($proveedor, $this->sucursal, $producto, 2, 10);
+    $compra->update(['gestionar_pagos' => true]);
+    crearCajaAbiertaCompra($this->sucursal);
+
+    $request = requestCompra([
+        'fecha' => now()->toDateString(),
+        'medio_pago' => 'efectivo',
+        'monto' => 2500,
+    ]);
+
+    expect(fn () => app(CompraController::class)->pagar($request, $compra))
+        ->toThrow(ValidationException::class);
+
+    expect(DB::table('compra_pagos')->count())->toBe(0);
+    expect(DB::table('caja_movimientos')->count())->toBe(0);
+});
+
+test('no permite pagar una compra si la sucursal no tiene caja abierta', function () {
+    [$categoria, $proveedor] = crearDatosCompra();
+    $producto = crearProductoCompra($categoria, $proveedor);
+    $compra = crearCompraExistente($proveedor, $this->sucursal, $producto, 2, 10);
+    $compra->update(['gestionar_pagos' => true]);
+
+    $request = requestCompra([
+        'fecha' => now()->toDateString(),
+        'medio_pago' => 'tarjeta',
+        'monto' => 500,
+    ]);
+
+    expect(fn () => app(CompraController::class)->pagar($request, $compra))
+        ->toThrow(ValidationException::class);
+
+    expect(DB::table('compra_pagos')->count())->toBe(0);
+    expect(DB::table('caja_movimientos')->count())->toBe(0);
 });
