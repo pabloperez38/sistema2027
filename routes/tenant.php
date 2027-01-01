@@ -150,6 +150,10 @@ Route::middleware([
             Route::patch('/{gasto}/anular', [GastoController::class, 'anular'])->name('anular');
         });
 
+    Route::get('/informes/financieros', [InformeFinancieroController::class, 'index'])
+        ->name('informes.financieros')
+        ->middleware(['auth', 'verified', 'suscripcion']);
+
     Route::prefix('caja')
         ->name('caja.')
         ->middleware(['auth', 'verified', 'suscripcion'])
