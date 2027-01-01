@@ -55,8 +55,9 @@ class TransferenciaController extends Controller
         ));
     }
 
-    public function store(Request $request, MovimientoStockService $movimientosStock)
+    public function store(Request $request)
     {
+        $movimientosStock = app(MovimientoStockService::class);
         if (\App\Models\Sucursal::where('activa', true)->count() < 2) {
             return redirect()
                 ->route('transferencias.index')
