@@ -228,6 +228,11 @@ beforeEach(function () {
         $table->timestamps();
     });
 
+    $schema->create('compra_pagos', function ($table) {
+        $table->id();
+        $table->unsignedBigInteger('compra_id');
+    });
+
     $sucursal = Sucursal::create([
         'nombre' => 'Sucursal principal',
         'principal' => true,
