@@ -107,8 +107,9 @@ class ProductoController extends Controller
     /**
      * Store a newly created resource in storage.
      */
-    public function store(Request $request, MovimientoStockService $movimientosStock)
+    public function store(Request $request)
     {
+        $movimientosStock = app(MovimientoStockService::class);
         $tenant = tenant();
         $plan = $tenant?->plan;
 
