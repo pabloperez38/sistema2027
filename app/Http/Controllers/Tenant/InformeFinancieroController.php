@@ -9,6 +9,7 @@ use App\Models\Gasto;
 use App\Models\Sucursal;
 use App\Models\Venta;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Validation\ValidationException;
 
 class InformeFinancieroController extends Controller
