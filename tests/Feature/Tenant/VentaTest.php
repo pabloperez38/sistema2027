@@ -506,6 +506,8 @@ test('registra una venta correctamente y descuenta el stock', function () {
         ->and((float) $venta->total)->toBe(200.0);
 
     expect(($this->stockSucursal)())->toBe(18);
+    expect(DB::table('movimientos_stock')->where('tipo', 'venta')->count())->toBe(1);
+    expect((int) DB::table('movimientos_stock')->where('tipo', 'venta')->value('stock_posterior'))->toBe(18);
 
     $this->producto->update(['nombre' => 'Producto modificado']);
 
@@ -737,7 +739,9 @@ test('anula una venta y recupera el stock', function () {
     app(VentaController::class)->anular($venta);
 
     expect($venta->fresh()->estado)->toBe('anulada')
-        ->and(($this->stockSucursal)())->toBe(20);
+        ->and(($this->stockSucursal)())->toBe(20)
+        ->and(DB::table('movimientos_stock')->where('tipo', 'venta')->count())->toBe(1)
+        ->and(DB::table('movimientos_stock')->where('tipo', 'anulacion_venta')->count())->toBe(1);
 });
 
 test('no permite anular una venta que ya está anulada', function () {
