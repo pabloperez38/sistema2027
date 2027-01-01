@@ -140,11 +140,38 @@
 
             <hr class="m-0" />
 
+            {{-- Filtros del historial --}}
+            <div class="card-body border-top">
+                <form method="GET" action="{{ route('ventas.cuenta-corriente', $cliente) }}" class="row g-3 align-items-end">
+                    <div class="col-md-4">
+                        <label for="desde" class="form-label">Desde</label>
+                        <input type="date" id="desde" name="desde" class="form-control"
+                            value="{{ $filtros['desde'] ?? '' }}">
+                    </div>
+                    <div class="col-md-4">
+                        <label for="hasta" class="form-label">Hasta</label>
+                        <input type="date" id="hasta" name="hasta" class="form-control"
+                            value="{{ $filtros['hasta'] ?? '' }}">
+                    </div>
+                    <div class="col-md-4 d-flex gap-2">
+                        <button type="submit" class="btn btn-primary">
+                            <i class="bx bx-filter-alt me-1"></i> Filtrar
+                        </button>
+                        <a href="{{ route('ventas.cuenta-corriente', $cliente) }}" class="btn btn-outline-secondary">
+                            Limpiar
+                        </a>
+                    </div>
+                </form>
+                <small class="text-muted d-block mt-2">
+                    Los filtros afectan el historial; el resumen superior siempre muestra la deuda total del cliente.
+                </small>
+            </div>
+
             {{-- Historial de ventas --}}
             <div class="card-header py-3">
                 <h6 class="mb-0">Historial de movimientos por venta</h6>
                 <small class="text-muted">
-                    Podés desplegar cada venta para consultar sus pagos.
+                    Se incluyen operaciones de todas las sucursales. Podés desplegar cada venta para consultar sus pagos.
                 </small>
             </div>
 
@@ -155,6 +182,7 @@
                         <tr>
                             <th>Comprobante</th>
                             <th>Fecha</th>
+                            <th>Sucursal</th>
                             <th class="text-end">Total</th>
                             <th class="text-end">Abonado</th>
                             <th class="text-end">Saldo</th>
@@ -180,6 +208,12 @@
 
                                 <td>
                                     {{ $ventaCliente->fecha->format('d/m/Y') }}
+                                </td>
+
+                                <td>
+                                    <span class="badge bg-label-secondary">
+                                        {{ $ventaCliente->sucursal?->nombre ?? 'Sucursal no disponible' }}
+                                    </span>
                                 </td>
 
                                 <td class="text-end">
@@ -219,7 +253,7 @@
 
                             {{-- Detalle desplegable de pagos --}}
                             <tr class="collapse" id="{{ $detalleId }}">
-                                <td colspan="7" class="bg-light p-3">
+                                <td colspan="8" class="bg-light p-3">
 
                                     <div class="card border shadow-none mb-0">
                                         <div class="card-header py-2">
@@ -239,6 +273,7 @@
                                                                 <th>Fecha</th>
                                                                 <th>Medio de pago</th>
                                                                 <th>N.º de cobro</th>
+                                                                <th>Sucursal que cobró</th>
                                                                 <th class="text-end">Importe</th>
                                                             </tr>
                                                         </thead>
@@ -266,7 +301,11 @@
                                                                     </td>
 
                                                                     <td>
-                                                                        {{ $pago->cobro?->numero ?? '—' }}
+                                                                        {{ $pago->cobro?->numero ?? 'Pago inicial' }}
+                                                                    </td>
+
+                                                                    <td>
+                                                                        {{ $pago->cobro?->sucursal?->nombre ?? $ventaCliente->sucursal?->nombre ?? '—' }}
                                                                     </td>
 
                                                                     <td class="text-end fw-semibold">
@@ -278,7 +317,7 @@
 
                                                         <tfoot>
                                                             <tr>
-                                                                <th colspan="3" class="text-end">Total abonado</th>
+                                                                <th colspan="4" class="text-end">Total abonado</th>
                                                                 <th class="text-end text-success">
                                                                     ${{ number_format($abonado, 2, ',', '.') }}
                                                                 </th>
@@ -314,7 +353,7 @@
 
                         @empty
                             <tr>
-                                <td colspan="7" class="text-center text-muted py-4">
+                                <td colspan="8" class="text-center text-muted py-4">
                                     No hay ventas registradas para este cliente.
                                 </td>
                             </tr>
