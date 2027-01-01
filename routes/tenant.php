@@ -114,6 +114,14 @@ Route::middleware([
 
     Route::resource('/compras', CompraController::class)->middleware(['auth', 'verified', 'suscripcion']);
 
+    Route::post('/compras/{compra}/anular-con-devolucion', [CompraController::class, 'anularConDevolucion'])
+        ->name('compras.anular-con-devolucion')
+        ->middleware(['auth', 'verified', 'suscripcion']);
+
+    Route::post('/compras/{compra}/aplicar-credito', [CompraController::class, 'aplicarCredito'])
+        ->name('compras.aplicar-credito')
+        ->middleware(['auth', 'verified', 'suscripcion']);
+
     Route::post('/compras/{compra}/pagar', [CompraController::class, 'pagar'])
         ->name('compras.pagar')
         ->middleware(['auth', 'verified', 'suscripcion']);
