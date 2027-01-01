@@ -484,7 +484,7 @@ test('rechaza reducir una compra cuando no hay stock suficiente', function () {
         app(CompraController::class)->update($request, $compra);
         test()->fail('La modificación debería haber sido rechazada.');
     } catch (ValidationException $e) {
-        expect($e->errors())->toHaveKey('detalles');
+        expect($e->errors())->toHaveKey('stock');
     }
 
     expect(obtenerStockSucursal($this->sucursal, $producto))->toBe(5);
