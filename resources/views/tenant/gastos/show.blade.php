@@ -30,6 +30,14 @@
 @endif
 </div></div>
 @endif
+@if($gasto->estado !== 'anulado' && $gasto->pagos->isEmpty())
+<div class="mb-4 text-end">
+    <form method="POST" action="{{ route('gastos.anular', $gasto) }}" onsubmit="return confirm('¿Querés anular este gasto? Esta acción no se puede deshacer.');">
+        @csrf @method('PATCH')
+        <button class="btn btn-outline-danger btn-sm"><i class="bx bx-x-circle me-1"></i>Anular gasto</button>
+    </form>
+</div>
+@endif
 <div class="card shadow-sm"><div class="card-header"><h6 class="mb-0 fw-bold">Historial de pagos</h6></div><div class="table-responsive"><table class="table table-hover mb-0"><thead><tr><th>Fecha</th><th>Medio</th><th>Apertura de caja</th><th>Importe</th><th>Observaciones</th></tr></thead><tbody>
 @forelse($gasto->pagos as $pago)<tr><td>{{ $pago->fecha->format('d/m/Y') }}</td><td>{{ ucfirst($pago->medio_pago) }}</td><td>#{{ $pago->caja_apertura_id }}</td><td class="fw-bold">$ {{ number_format($pago->monto,2,',','.') }}</td><td>{{ $pago->observaciones ?? '—' }}</td></tr>
 @empty<tr><td colspan="5" class="text-center text-muted py-4">Todavía no hay pagos.</td></tr>@endforelse
