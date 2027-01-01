@@ -43,7 +43,18 @@ class Compra extends Model
             return 0;
         }
 
-        return max(0, round((float) $this->total - $this->total_pagado, 2));
+        $aplicado = (float) $this->aplicacionesCredito()->sum('monto');
+        return max(0, round((float) $this->total - $this->total_pagado - $aplicado, 2));
+    }
+
+    public function devolucion()
+    {
+        return $this->hasOne(CompraDevolucion::class);
+    }
+
+    public function aplicacionesCredito()
+    {
+        return $this->hasMany(ProveedorCreditoAplicacion::class);
     }
 
     public function proveedor()

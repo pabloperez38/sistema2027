@@ -293,6 +293,45 @@ beforeEach(function () {
         $table->timestamps();
     });
 
+
+    $schema->create('compra_devoluciones', function ($table) {
+        $table->id();
+        $table->unsignedBigInteger('compra_id')->unique();
+        $table->unsignedBigInteger('sucursal_id');
+        $table->unsignedBigInteger('usuario_id')->nullable();
+        $table->unsignedBigInteger('caja_apertura_id')->nullable();
+        $table->date('fecha');
+        $table->string('medio_pago', 30)->nullable();
+        $table->decimal('monto_devuelto', 12, 2)->default(0);
+        $table->decimal('credito_generado', 12, 2)->default(0);
+        $table->text('observaciones')->nullable();
+        $table->timestamps();
+    });
+
+    $schema->create('proveedor_creditos', function ($table) {
+        $table->id();
+        $table->unsignedBigInteger('proveedor_id');
+        $table->unsignedBigInteger('compra_id');
+        $table->unsignedBigInteger('compra_devolucion_id')->unique();
+        $table->unsignedBigInteger('usuario_id')->nullable();
+        $table->date('fecha');
+        $table->decimal('monto', 12, 2);
+        $table->decimal('saldo', 12, 2);
+        $table->text('observaciones')->nullable();
+        $table->timestamps();
+    });
+
+    $schema->create('proveedor_credito_aplicaciones', function ($table) {
+        $table->id();
+        $table->unsignedBigInteger('proveedor_credito_id');
+        $table->unsignedBigInteger('compra_id');
+        $table->unsignedBigInteger('usuario_id')->nullable();
+        $table->date('fecha');
+        $table->decimal('monto', 12, 2);
+        $table->text('observaciones')->nullable();
+        $table->timestamps();
+    });
+
     $sucursal = Sucursal::create([
         'nombre' => 'Sucursal principal',
         'principal' => true,
@@ -1783,4 +1822,222 @@ test('no permite pagar una compra si la sucursal no tiene caja abierta', functio
 
     expect(DB::table('compra_pagos')->count())->toBe(0);
     expect(DB::table('caja_movimientos')->count())->toBe(0);
+});
+
+
+test('anula compra pagada con devolución parcial y crédito a favor sin borrar el pago original', function () {
+    [$categoria, $proveedor] = crearDatosCompra();
+    $producto = crearProductoCompra($categoria, $proveedor);
+    $compra = crearCompraExistente($proveedor, $this->sucursal, $producto, 10, 20, 1000);
+    $compra->update(['gestionar_pagos' => true]);
+    $apertura = crearCajaAbiertaCompra($this->sucursal);
+    $pago = $compra->pagos()->create([
+        'sucursal_id' => $this->sucursal->id,
+        'caja_apertura_id' => $apertura->id,
+        'fecha' => now()->toDateString(),
+        'medio_pago' => 'transferencia',
+        'monto' => 6000,
+    ]);
+    $apertura->movimientos()->create([
+        'tipo' => 'egreso', 'concepto' => 'Pago original', 'medio_pago' => 'transferencia',
+        'monto' => 6000, 'referencia_tipo' => 'compra_pago', 'referencia_id' => $pago->id,
+    ]);
+
+    $request = requestCompra([
+        'fecha' => now()->toDateString(),
+        'monto_devuelto' => 2000,
+        'credito_generado' => 4000,
+        'medio_pago' => 'transferencia',
+        'observaciones' => 'Devolución parcial',
+    ], 'POST');
+
+    app(CompraController::class)->anularConDevolucion($request, $compra);
+
+    expect((bool) $compra->fresh()->estado)->toBeFalse();
+    expect(obtenerStockSucursal($this->sucursal, $producto))->toBe(10);
+    expect(DB::table('compra_pagos')->where('compra_id', $compra->id)->count())->toBe(1);
+    expect((float) DB::table('proveedor_creditos')->value('saldo'))->toBe(4000.00);
+    expect(DB::table('caja_movimientos')->where('referencia_tipo', 'compra_pago')->where('tipo', 'egreso')->count())->toBe(1);
+    expect(DB::table('caja_movimientos')->where('referencia_tipo', 'compra_devolucion')->where('tipo', 'ingreso')->count())->toBe(1);
+    expect((float) DB::table('caja_movimientos')->where('referencia_tipo', 'compra_devolucion')->value('monto'))->toBe(2000.00);
+});
+
+test('permite anular con crédito total sin caja abierta y no crea movimiento de caja', function () {
+    [$categoria, $proveedor] = crearDatosCompra();
+    $producto = crearProductoCompra($categoria, $proveedor);
+    $compra = crearCompraExistente($proveedor, $this->sucursal, $producto, 2, 10, 1000);
+    $compra->update(['gestionar_pagos' => true]);
+    $compra->pagos()->create([
+        'sucursal_id' => $this->sucursal->id,
+        'caja_apertura_id' => 1,
+        'fecha' => now()->toDateString(),
+        'medio_pago' => 'efectivo',
+        'monto' => 2000,
+    ]);
+
+    $request = requestCompra([
+        'fecha' => now()->toDateString(),
+        'monto_devuelto' => 0,
+        'credito_generado' => 2000,
+    ]);
+
+    app(CompraController::class)->anularConDevolucion($request, $compra);
+
+    expect((bool) $compra->fresh()->estado)->toBeFalse();
+    expect((float) DB::table('proveedor_creditos')->value('saldo'))->toBe(2000.00);
+    expect(DB::table('caja_movimientos')->count())->toBe(0);
+});
+
+test('aplica crédito de proveedor a otra compra sin generar movimientos de caja', function () {
+    [$categoria, $proveedor] = crearDatosCompra();
+    $producto = crearProductoCompra($categoria, $proveedor);
+    $origen = crearCompraExistente($proveedor, $this->sucursal, $producto, 2, 20, 1000);
+    $destino = crearCompraExistente($proveedor, $this->sucursal, $producto, 5, 25, 1000);
+    $destino->update(['gestionar_pagos' => true]);
+
+    $devolucion = \App\Models\CompraDevolucion::create([
+        'compra_id' => $origen->id, 'sucursal_id' => $this->sucursal->id,
+        'fecha' => now()->toDateString(), 'monto_devuelto' => 0, 'credito_generado' => 3000,
+    ]);
+    $credito = \App\Models\ProveedorCredito::create([
+        'proveedor_id' => $proveedor->id, 'compra_id' => $origen->id,
+        'compra_devolucion_id' => $devolucion->id, 'fecha' => now()->toDateString(),
+        'monto' => 3000, 'saldo' => 3000,
+    ]);
+
+    $request = requestCompra([
+        'proveedor_credito_id' => $credito->id,
+        'monto' => 2500,
+        'fecha' => now()->toDateString(),
+    ]);
+
+    app(CompraController::class)->aplicarCredito($request, $destino);
+
+    expect($destino->fresh()->saldo_pendiente)->toBe(2500.0);
+    expect((float) $credito->fresh()->saldo)->toBe(500.00);
+    expect(DB::table('caja_movimientos')->count())->toBe(0);
+});
+
+
+
+test('rechaza anular si devolución y crédito no cubren exactamente los pagos', function () {
+    [$categoria, $proveedor] = crearDatosCompra();
+    $producto = crearProductoCompra($categoria, $proveedor);
+    $compra = crearCompraExistente($proveedor, $this->sucursal, $producto, 2, 10, 1000);
+    $compra->update(['gestionar_pagos' => true]);
+    $apertura = crearCajaAbiertaCompra($this->sucursal);
+    $compra->pagos()->create([
+        'sucursal_id' => $this->sucursal->id, 'caja_apertura_id' => $apertura->id,
+        'fecha' => now()->toDateString(), 'medio_pago' => 'efectivo', 'monto' => 2000,
+    ]);
+
+    $request = requestCompra([
+        'fecha' => now()->toDateString(), 'monto_devuelto' => 1500,
+        'credito_generado' => 400,
+        'medio_pago' => 'efectivo',
+    ]);
+
+    expect(fn () => app(CompraController::class)->anularConDevolucion($request, $compra))
+        ->toThrow(ValidationException::class);
+    expect((bool) $compra->fresh()->estado)->toBeTrue();
+    expect(obtenerStockSucursal($this->sucursal, $producto))->toBe(10);
+    expect(DB::table('compra_devoluciones')->count())->toBe(0);
+    expect(DB::table('proveedor_creditos')->count())->toBe(0);
+});
+
+test('no permite devolver dinero si no hay una caja abierta en la sucursal de la compra', function () {
+    [$categoria, $proveedor] = crearDatosCompra();
+    $producto = crearProductoCompra($categoria, $proveedor);
+    $compra = crearCompraExistente($proveedor, $this->sucursal, $producto, 2, 10, 1000);
+    $compra->update(['gestionar_pagos' => true]);
+    $compra->pagos()->create([
+        'sucursal_id' => $this->sucursal->id, 'caja_apertura_id' => 1,
+        'fecha' => now()->toDateString(), 'medio_pago' => 'efectivo', 'monto' => 2000,
+    ]);
+
+    $request = requestCompra([
+        'fecha' => now()->toDateString(), 'monto_devuelto' => 2000,
+        'credito_generado' => 0, 'medio_pago' => 'efectivo',
+    ]);
+
+    expect(fn () => app(CompraController::class)->anularConDevolucion($request, $compra))
+        ->toThrow(ValidationException::class);
+    expect((bool) $compra->fresh()->estado)->toBeTrue();
+    expect(DB::table('compra_devoluciones')->count())->toBe(0);
+});
+
+
+
+test('el saldo de una compra descuenta el crédito antes de aceptar nuevos pagos', function () {
+    [$categoria, $proveedor] = crearDatosCompra();
+    $producto = crearProductoCompra($categoria, $proveedor);
+    $origen = crearCompraExistente($proveedor, $this->sucursal, $producto, 2, 20, 1000);
+    $destino = crearCompraExistente($proveedor, $this->sucursal, $producto, 5, 25, 1000);
+    $destino->update(['gestionar_pagos' => true]);
+
+    $devolucion = \App\Models\CompraDevolucion::create([
+        'compra_id' => $origen->id, 'sucursal_id' => $this->sucursal->id,
+        'fecha' => now()->toDateString(), 'monto_devuelto' => 0, 'credito_generado' => 3000,
+    ]);
+    $credito = \App\Models\ProveedorCredito::create([
+        'proveedor_id' => $proveedor->id, 'compra_id' => $origen->id,
+        'compra_devolucion_id' => $devolucion->id, 'fecha' => now()->toDateString(),
+        'monto' => 3000, 'saldo' => 3000,
+    ]);
+    $credito->aplicaciones()->create([
+        'compra_id' => $destino->id, 'fecha' => now()->toDateString(), 'monto' => 2500,
+    ]);
+    $credito->decrement('saldo', 2500);
+    crearCajaAbiertaCompra($this->sucursal);
+
+    $request = requestCompra([
+        'fecha' => now()->toDateString(), 'medio_pago' => 'efectivo', 'monto' => 3000,
+    ]);
+
+    expect(fn () => app(CompraController::class)->pagar($request, $destino))
+        ->toThrow(ValidationException::class);
+    expect(DB::table('compra_pagos')->count())->toBe(0);
+    expect($destino->fresh()->saldo_pendiente)->toBe(2500.0);
+});
+
+
+test('filtra los créditos de proveedores por el período seleccionado en la cuenta corriente', function () {
+    [$categoria, $proveedor] = crearDatosCompra();
+    $producto = crearProductoCompra($categoria, $proveedor);
+
+    $compraAnterior = crearCompraExistente($proveedor, $this->sucursal, $producto, 1, 10);
+    $compraEnPeriodo = crearCompraExistente($proveedor, $this->sucursal, $producto, 1, 10);
+    $compraAnterior->update(['gestionar_pagos' => true]);
+    $compraEnPeriodo->update(['gestionar_pagos' => true]);
+
+    $devolucionAnterior = \App\Models\CompraDevolucion::create([
+        'compra_id' => $compraAnterior->id, 'sucursal_id' => $this->sucursal->id,
+        'fecha' => '2026-11-15', 'monto_devuelto' => 0, 'credito_generado' => 1000,
+    ]);
+    $devolucionEnPeriodo = \App\Models\CompraDevolucion::create([
+        'compra_id' => $compraEnPeriodo->id, 'sucursal_id' => $this->sucursal->id,
+        'fecha' => '2026-12-15', 'monto_devuelto' => 0, 'credito_generado' => 2000,
+    ]);
+
+    \App\Models\ProveedorCredito::create([
+        'proveedor_id' => $proveedor->id, 'compra_id' => $compraAnterior->id,
+        'compra_devolucion_id' => $devolucionAnterior->id, 'fecha' => '2026-11-15',
+        'monto' => 1000, 'saldo' => 1000,
+    ]);
+    $creditoEnPeriodo = \App\Models\ProveedorCredito::create([
+        'proveedor_id' => $proveedor->id, 'compra_id' => $compraEnPeriodo->id,
+        'compra_devolucion_id' => $devolucionEnPeriodo->id, 'fecha' => '2026-12-15',
+        'monto' => 2000, 'saldo' => 2000,
+    ]);
+
+    $vista = app(\App\Http\Controllers\Tenant\CuentaCorrienteProveedorController::class)
+        ->index(\Illuminate\Http\Request::create('/cuenta-corriente', 'GET', [
+            'desde' => '2026-12-01', 'hasta' => '2026-12-31',
+        ]), $proveedor);
+
+    $creditos = $vista->getData()['creditos'];
+    expect($creditos)->toHaveCount(1);
+    expect($creditos->first()->id)->toBe($creditoEnPeriodo->id);
+    expect($vista->getData()['totalCreditoGenerado'])->toBe(2000.0);
+    expect($vista->getData()['creditoDisponible'])->toBe(2000.0);
 });
