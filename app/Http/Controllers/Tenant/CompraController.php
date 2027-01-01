@@ -392,10 +392,17 @@ class CompraController extends Controller
                 ->where('nombre', 'Caja principal')
                 ->lockForUpdate()
                 ->first();
-            $apertura = $caja?->aperturas()->whereNull('fecha_cierre')->lockForUpdate()->latest('id')->first();
+
+            $apertura = $caja?->aperturas()
+                ->whereNull('fecha_cierre')
+                ->lockForUpdate()
+                ->latest('id')
+                ->first();
 
             if (!$apertura) {
-                throw ValidationException::withMessages(['caja' => 'Para registrar un pago debe haber una caja abierta en esta sucursal.']);
+                throw ValidationException::withMessages([
+                    'caja' => 'Para registrar un pago debe haber una caja abierta en esta sucursal.',
+                ]);
             }
 
             $pagado = (float) $compra->pagos()->sum('monto');
@@ -403,59 +410,10 @@ class CompraController extends Controller
             $monto = round((float) $validated['monto'], 2);
 
             if ($monto > $saldo) {
-                throw ValidationException::withMessages(['monto' => 'El pago no puede superar el saldo pendiente de     {
-        $movimientosStock = app(MovimientoStockService::class);
-        if (!$compra->estado) {
-            return redirect()
-                ->route('compras.index')
-                ->with('error', 'La compra ya se encuentra anulada.');
-        }
-
-        DB::transaction(function () use ($compra, $movimientosStock) {
-
-            $compra = Compra::whereKey($compra->id)
-                ->lockForUpdate()
-                ->firstOrFail();
-
-            if (!$compra->estado) {
                 throw ValidationException::withMessages([
-                    'compra' => 'La compra ya se encuentra anulada.',
+                    'monto' => 'El pago no puede superar el saldo pendiente de '
+                        . number_format($saldo, 2, ',', '.') . '.',
                 ]);
-            }
-
-            if ($compra->pagos()->exists()) {
-                throw ValidationException::withMessages(['compra' => 'No se puede anular una compra que ya tiene pagos registrados. Primero debe resolverse su devolución o compensación.']);
-            }
-
-            $compra->load('detalles');
-
-            foreach ($compra->detalles as $detalle) {
-
-                $producto = Producto::whereKey($detalle->producto_id)
-                    ->lockForUpdate()
-                    ->firstOrFail();
-
-                $movimientosStock->aplicar(
-                    $producto->id,
-                    $compra->sucursal_id,
-                    -((int) $detalle->cantidad),
-                    'anulacion_compra',
-                    $compra,
-                    "Salida por anulación de compra #{$compra->id}."
-                );
-            }
-
-            $compra->update([
-                'estado' => false,
-            ]);
-        });
-
-        return redirect()
-            ->route('compras.index')
-            ->with('success', 'Compra anulada correctamente y stock actualizado.');
-    }
-}
-.number_format($saldo, 2, ',', '.').'.']);
             }
 
             $pago = $compra->pagos()->create([
@@ -470,7 +428,7 @@ class CompraController extends Controller
 
             $apertura->movimientos()->create([
                 'tipo' => 'egreso',
-                'concepto' => 'Pago de compra #'.$compra->id,
+                'concepto' => 'Pago de compra #' . $compra->id,
                 'medio_pago' => $validated['medio_pago'],
                 'monto' => $monto,
                 'referencia_tipo' => 'compra_pago',
@@ -479,12 +437,15 @@ class CompraController extends Controller
             ]);
         });
 
-        return redirect()->route('compras.show', $compra)->with('success', 'Pago registrado y egreso agregado a caja correctamente.');
+        return redirect()
+            ->route('compras.show', $compra)
+            ->with('success', 'Pago registrado y egreso agregado a caja correctamente.');
     }
 
     public function destroy(Compra $compra)
     {
         $movimientosStock = app(MovimientoStockService::class);
+
         if (!$compra->estado) {
             return redirect()
                 ->route('compras.index')
@@ -492,7 +453,6 @@ class CompraController extends Controller
         }
 
         DB::transaction(function () use ($compra, $movimientosStock) {
-
             $compra = Compra::whereKey($compra->id)
                 ->lockForUpdate()
                 ->firstOrFail();
@@ -504,13 +464,14 @@ class CompraController extends Controller
             }
 
             if ($compra->pagos()->exists()) {
-                throw ValidationException::withMessages(['compra' => 'No se puede anular una compra que ya tiene pagos registrados. Primero debe resolverse su devolución o compensación.']);
+                throw ValidationException::withMessages([
+                    'compra' => 'No se puede anular una compra que ya tiene pagos registrados. Primero debe resolverse su devolución o compensación.',
+                ]);
             }
 
             $compra->load('detalles');
 
             foreach ($compra->detalles as $detalle) {
-
                 $producto = Producto::whereKey($detalle->producto_id)
                     ->lockForUpdate()
                     ->firstOrFail();
@@ -525,9 +486,7 @@ class CompraController extends Controller
                 );
             }
 
-            $compra->update([
-                'estado' => false,
-            ]);
+            $compra->update(['estado' => false]);
         });
 
         return redirect()
