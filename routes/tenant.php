@@ -10,6 +10,7 @@ use App\Http\Controllers\Tenant\GastoController;
 use App\Http\Controllers\Tenant\CategoriaController;
 use App\Http\Controllers\Tenant\ClienteController;
 use App\Http\Controllers\Tenant\CompraController;
+use App\Http\Controllers\Tenant\CuentaCorrienteProveedorController;
 use App\Http\Controllers\Tenant\ComprobanteFiscalController;
 use App\Http\Controllers\Tenant\CompraDetalleController;
 use App\Http\Controllers\Tenant\ConfiguracionArcaController;
