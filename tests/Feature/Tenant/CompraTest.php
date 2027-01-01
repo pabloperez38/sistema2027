@@ -214,6 +214,7 @@ beforeEach(function () {
         $table->decimal('total', 12, 2)->default(0);
         $table->text('observaciones')->nullable();
         $table->boolean('estado')->default(true);
+        $table->boolean('gestionar_pagos')->default(false);
         $table->timestamps();
     });
 
