@@ -1966,3 +1966,37 @@ test('no permite devolver dinero si no hay una caja abierta en la sucursal de la
     expect(DB::table('compra_devoluciones')->count())->toBe(0);
 });
 
+
+
+test('el saldo de una compra descuenta el crédito antes de aceptar nuevos pagos', function () {
+    [$categoria, $proveedor] = crearDatosCompra();
+    $producto = crearProductoCompra($categoria, $proveedor);
+    $origen = crearCompraExistente($proveedor, $this->sucursal, $producto, 2, 20, 1000);
+    $destino = crearCompraExistente($proveedor, $this->sucursal, $producto, 5, 25, 1000);
+    $destino->update(['gestionar_pagos' => true]);
+
+    $devolucion = \App\Models\CompraDevolucion::create([
+        'compra_id' => $origen->id, 'sucursal_id' => $this->sucursal->id,
+        'fecha' => now()->toDateString(), 'monto_devuelto' => 0, 'credito_generado' => 3000,
+    ]);
+    $credito = \App\Models\ProveedorCredito::create([
+        'proveedor_id' => $proveedor->id, 'compra_id' => $origen->id,
+        'compra_devolucion_id' => $devolucion->id, 'fecha' => now()->toDateString(),
+        'monto' => 3000, 'saldo' => 3000,
+    ]);
+    $credito->aplicaciones()->create([
+        'compra_id' => $destino->id, 'fecha' => now()->toDateString(), 'monto' => 2500,
+    ]);
+    $credito->decrement('saldo', 2500);
+    crearCajaAbiertaCompra($this->sucursal);
+
+    $request = requestCompra([
+        'fecha' => now()->toDateString(), 'medio_pago' => 'efectivo', 'monto' => 3000,
+    ]);
+
+    expect(fn () => app(CompraController::class)->pagar($request, $destino))
+        ->toThrow(ValidationException::class);
+    expect(DB::table('compra_pagos')->count())->toBe(0);
+    expect($destino->fresh()->saldo_pendiente)->toBe(2500.0);
+});
+
