@@ -7,6 +7,7 @@ use App\Http\Controllers\Tenant\AjusteController;
 use App\Http\Controllers\Tenant\CajaController;
 use App\Http\Controllers\Tenant\CategoriaGastoController;
 use App\Http\Controllers\Tenant\GastoController;
+use App\Http\Controllers\Tenant\InformeFinancieroController;
 use App\Http\Controllers\Tenant\CategoriaController;
 use App\Http\Controllers\Tenant\ClienteController;
 use App\Http\Controllers\Tenant\CompraController;
