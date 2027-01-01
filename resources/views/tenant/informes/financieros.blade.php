@@ -16,13 +16,12 @@
         transition: transform .18s ease, box-shadow .18s ease;
     }
     .informe-financiero .if-kpi:hover { transform: translateY(-3px); box-shadow: 0 .6rem 1.5rem rgba(67,89,113,.10); }
-    .informe-financiero .if-kpi::after {
-        content: ""; position: absolute; width: 110px; height: 110px; right: -38px; top: -42px;
-        border-radius: 50%; background: var(--if-soft); opacity: .75;
-    }
+    .informe-financiero .if-kpi::after { content: none; }
+    .informe-financiero .if-kpi .card-body > .d-flex { position: relative; z-index: 1; }
     .informe-financiero .if-kpi-icon {
-        width: 2.8rem; height: 2.8rem; flex: 0 0 2.8rem; display: inline-flex; align-items: center;
-        justify-content: center; border-radius: .9rem; background: var(--if-soft); color: var(--if-color); font-size: 1.45rem;
+        width: 2.9rem; height: 2.9rem; flex: 0 0 2.9rem; display: inline-flex; align-items: center;
+        justify-content: center; border-radius: .85rem; background: var(--if-soft); color: var(--if-color);
+        font-size: 1.5rem; position: relative; z-index: 2;
     }
     .informe-financiero .if-kpi-label { color: #697a8d; font-size: .82rem; font-weight: 600; letter-spacing: .02em; }
     .informe-financiero .if-kpi-value { color: #384551; font-size: clamp(1.35rem, 2vw, 1.8rem); font-weight: 700; letter-spacing: -.035em; }
@@ -157,7 +156,7 @@
         <div class="col-xl-4 col-md-6">
             <div class="card if-panel h-100 shadow-sm">
                 <div class="card-header d-flex align-items-center gap-3">
-                    <span class="if-operation-icon" style="background:rgba(229,154,59,.15);color:#d58a2d"><i class="bx bx-cart-download"></i></span>
+                    <span class="if-operation-icon" style="background:rgba(229,154,59,.15);color:#d58a2d"><i class="bx bx-cart"></i></span>
                     <div><h6 class="mb-0 fw-bold">Compras con cuenta corriente</h6><small class="text-muted">{{ $compras->count() }} operaciones</small></div>
                 </div>
                 <div class="card-body">
@@ -172,7 +171,7 @@
         <div class="col-xl-4 col-md-6">
             <div class="card if-panel h-100 shadow-sm">
                 <div class="card-header d-flex align-items-center gap-3">
-                    <span class="if-operation-icon" style="background:rgba(137,101,213,.13);color:#8965d5"><i class="bx bx-file-blank"></i></span>
+                    <span class="if-operation-icon" style="background:rgba(137,101,213,.13);color:#8965d5"><i class="bx bx-receipt"></i></span>
                     <div><h6 class="mb-0 fw-bold">Gastos</h6><small class="text-muted">{{ $gastos->count() }} gastos no anulados</small></div>
                 </div>
                 <div class="card-body">
@@ -189,7 +188,7 @@
         <div class="col-xl-6">
             <div class="card if-panel h-100 shadow-sm">
                 <div class="card-header d-flex align-items-center gap-2">
-                    <span class="if-operation-icon" style="background:rgba(40,168,121,.13);color:#28a879"><i class="bx bx-log-in-circle"></i></span>
+                    <span class="if-operation-icon" style="background:rgba(40,168,121,.13);color:#28a879"><i class="bx bx-log-in"></i></span>
                     <div><h6 class="mb-0 fw-bold">Ingresos de caja</h6><small class="text-muted">Distribución por medio de pago</small></div>
                 </div>
                 @forelse ($ingresosPorMedio as $medio => $importe)
@@ -202,7 +201,7 @@
         <div class="col-xl-6">
             <div class="card if-panel h-100 shadow-sm">
                 <div class="card-header d-flex align-items-center gap-2">
-                    <span class="if-operation-icon" style="background:rgba(227,93,106,.13);color:#e35d6a"><i class="bx bx-log-out-circle"></i></span>
+                    <span class="if-operation-icon" style="background:rgba(227,93,106,.13);color:#e35d6a"><i class="bx bx-log-out"></i></span>
                     <div><h6 class="mb-0 fw-bold">Egresos de caja</h6><small class="text-muted">Distribución por medio de pago</small></div>
                 </div>
                 @forelse ($egresosPorMedio as $medio => $importe)
