@@ -406,8 +406,7 @@ class CompraController extends Controller
                 ]);
             }
 
-            $pagado = (float) $compra->pagos()->sum('monto');
-            $saldo = round((float) $compra->total - $pagado, 2);
+            $saldo = $compra->saldo_pendiente;
             $monto = round((float) $validated['monto'], 2);
 
             if ($monto > $saldo) {
