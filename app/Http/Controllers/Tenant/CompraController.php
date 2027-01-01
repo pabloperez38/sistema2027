@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Tenant;
 
 use App\Http\Controllers\Controller;
 use App\Models\Ajuste;
+use App\Models\Caja;
 use App\Models\Compra;
 use App\Models\CompraDetalle;
 use App\Services\MovimientoStockService;
@@ -116,6 +117,7 @@ class CompraController extends Controller
                 'total' => $total,
                 'observaciones' => $validated['observaciones'] ?? null,
                 'estado' => true,
+                'gestionar_pagos' => true,
             ]);
 
             foreach ($validated['detalles'] as $detalle) {
@@ -153,13 +155,20 @@ class CompraController extends Controller
 
     public function show(Compra $compra)
     {
-        $compra->load(['proveedor', 'detalles.producto', 'sucursal', 'pagos.apertura.caja']);\n\n        $caja = Caja::where('sucursal_id', $compra->sucursal_id)->where('nombre', 'Caja principal')->first();\n        $apertura = $caja?->aperturas()->whereNull('fecha_cierre')->latest('id')->first();
+        $compra->load(['proveedor', 'detalles.producto', 'sucursal', 'pagos.apertura.caja']);
+
+        $caja = Caja::where('sucursal_id', $compra->sucursal_id)->where('nombre', 'Caja principal')->first();
+        $apertura = $caja?->aperturas()->whereNull('fecha_cierre')->latest('id')->first();
 
         return view('tenant.compras.show', compact('compra', 'apertura'));
     }
 
     public function edit(Compra $compra)
     {
+        if ($compra->pagos()->exists()) {
+            return redirect()->route('compras.show', $compra)->with('error', 'No se puede editar una compra que ya tiene pagos registrados.');
+        }
+
         if (!$compra->estado) {
             return redirect()
                 ->route('compras.index')
@@ -244,6 +253,10 @@ class CompraController extends Controller
                 throw ValidationException::withMessages([
                     'compra' => 'La compra ya se encuentra anulada.',
                 ]);
+            }
+
+            if ($compra->pagos()->exists()) {
+                throw ValidationException::withMessages(['compra' => 'No se puede editar una compra que ya tiene pagos registrados.']);
             }
 
             $sucursalId = $compra->sucursal_id;
@@ -376,6 +389,10 @@ class CompraController extends Controller
                 throw ValidationException::withMessages([
                     'compra' => 'La compra ya se encuentra anulada.',
                 ]);
+            }
+
+            if ($compra->pagos()->exists()) {
+                throw ValidationException::withMessages(['compra' => 'No se puede anular una compra que ya tiene pagos registrados. Primero debe resolverse su devolución o compensación.']);
             }
 
             $compra->load('detalles');
