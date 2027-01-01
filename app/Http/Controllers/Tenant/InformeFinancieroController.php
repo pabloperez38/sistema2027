@@ -47,8 +47,8 @@ class InformeFinancieroController extends Controller
         $movimientos = CajaMovimiento::query()
             ->with('apertura.caja.sucursal')
             ->whereBetween('created_at', [
-                now()->parse($desde)->startOfDay(),
-                now()->parse($hasta)->endOfDay(),
+                Carbon::parse($desde)->startOfDay(),
+                Carbon::parse($hasta)->endOfDay(),
             ])
             ->when($sucursalId, fn ($query) => $query->whereHas(
                 'apertura.caja',
@@ -76,8 +76,8 @@ class InformeFinancieroController extends Controller
             ->with('pagos')
             ->where('estado', 'confirmada')
             ->whereBetween('fecha', [
-                now()->parse($desde)->startOfDay(),
-                now()->parse($hasta)->endOfDay(),
+                Carbon::parse($desde)->startOfDay(),
+                Carbon::parse($hasta)->endOfDay(),
             ])
             ->when($sucursalId, fn ($query) => $query->where('sucursal_id', $sucursalId))
             ->get();
