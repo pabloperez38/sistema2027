@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Tenant;
 use App\Http\Controllers\Controller;
 use App\Models\Cliente;
 use App\Models\ListaPrecio;
+use App\Models\Venta;
+use App\Models\Cobro;
 use App\Services\Arca\PadronArcaService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -297,6 +299,17 @@ class ClienteController extends Controller
                 'icon' => 'warning',
                 'title' => 'Cliente protegido',
                 'text' => 'El cliente Consumidor Final no se puede eliminar.',
+            ]);
+        }
+
+        if (
+            Venta::where('cliente_id', $cliente->id)->exists() ||
+            Cobro::where('cliente_id', $cliente->id)->exists()
+        ) {
+            return redirect()->route('clientes.index')->with('swal', [
+                'icon' => 'warning',
+                'title' => 'Cliente con movimientos',
+                'text' => 'No se puede eliminar un cliente que tiene ventas o cobros registrados. Conservá el cliente para mantener el historial contable.',
             ]);
         }
 
