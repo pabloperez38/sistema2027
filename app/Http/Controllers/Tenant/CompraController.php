@@ -586,7 +586,7 @@ class CompraController extends Controller
             $compra = Compra::whereKey($compra->id)->lockForUpdate()->firstOrFail();
             $credito = \App\Models\ProveedorCredito::whereKey($validated['proveedor_credito_id'])->lockForUpdate()->firstOrFail();
 
-            if (!$compra->estado || !$compra->gestionar_pagos || $compra->proveedor_id !== $credito->proveedor_id) {
+            if (!$compra->estado || !$compra->gestionar_pagos || (int) $compra->proveedor_id !== (int) $credito->proveedor_id) {
                 throw ValidationException::withMessages(['compra' => 'El crédito debe pertenecer al mismo proveedor y la compra debe estar vigente.']);
             }
 
