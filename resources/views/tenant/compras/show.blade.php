@@ -272,7 +272,7 @@
                     </div></div>
                 @endif
 
-                @if ($compra->estado && $totalPagado > 0 && !$compra->devolucion)
+                @if ($compra->estado && $totalPagado > 0 && !$compra->devolucion && $compra->aplicacionesCredito->isEmpty())
                     <div class="card border-danger mb-4"><div class="card-body">
                         <h6 class="fw-bold text-danger">Anular compra con pagos registrados</h6>
                         <p class="small text-muted">Dinero devuelto más crédito a favor debe sumar exactamente el total pagado: <strong>$ {{ number_format($totalPagado, 2, ',', '.') }}</strong>.</p>
@@ -289,6 +289,10 @@
                             @if(!$apertura)<small class="text-muted d-block mt-2">Para devolver todo como crédito, ingresá el total en Crédito a favor y 0 en Dinero devuelto.</small>@endif
                         </form>
                     </div></div>
+                @endif
+
+                @if ($compra->estado && $compra->aplicacionesCredito->isNotEmpty())
+                    <div class="alert alert-warning">Esta compra tiene créditos de proveedor aplicados. Para anularla primero debe revertirse esa compensación.</div>
                 @endif
 
                 @if ($compra->devolucion)
