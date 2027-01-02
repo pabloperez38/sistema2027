@@ -38,7 +38,8 @@ body {
     border: 1px solid var(--vn-border);
     border-radius: var(--vn-radius);
     box-shadow: var(--vn-shadow);
-    overflow: hidden;
+    /* No ocultar desbordes: dropdowns, datepickers y autocompletados pueden salir de la tarjeta. */
+    overflow: visible;
 }
 .card-header {
     background: var(--vn-surface);
@@ -52,7 +53,7 @@ body {
 }
 .card-body { padding: 1.35rem; }
 
-/* Botones: jerarquía, altura, iconos y estados consistentes */
+/* Botones: respetar las variantes de tamaño de Bootstrap */
 .btn {
     display: inline-flex;
     align-items: center;
@@ -64,7 +65,17 @@ body {
     letter-spacing: .005em;
     transition: background-color .16s ease, border-color .16s ease, box-shadow .16s ease, transform .16s ease;
 }
-.btn:not(.btn-icon):not(.btn-close) { padding: .52rem .9rem; }
+.btn:not(.btn-icon):not(.btn-close):not(.btn-sm):not(.btn-lg) { padding: .52rem .9rem; }
+.btn.btn-sm {
+    min-height: 31px;
+    padding: .25rem .55rem;
+    font-size: .875rem;
+}
+.btn.btn-lg {
+    min-height: 48px;
+    padding: .65rem 1.1rem;
+    font-size: 1.125rem;
+}
 .btn i, .btn .bx, .btn svg { font-size: 1.08em; line-height: 1; }
 .btn:focus-visible, .form-control:focus-visible, .form-select:focus-visible {
     outline: 3px solid rgba(37, 99, 235, .18);
@@ -106,6 +117,18 @@ body {
     border-color: #dce3ed;
     border-radius: 9px;
     color: var(--vn-ink);
+}
+.form-control-sm, .form-select-sm {
+    min-height: 31px;
+    padding-top: .25rem;
+    padding-bottom: .25rem;
+    font-size: .875rem;
+}
+.form-control-lg, .form-select-lg {
+    min-height: 48px;
+    padding-top: .65rem;
+    padding-bottom: .65rem;
+    font-size: 1.125rem;
 }
 .form-control::placeholder { color: #94a3b8; }
 .form-control:focus, .form-select:focus {
@@ -183,7 +206,7 @@ hr { border-color: var(--vn-border); opacity: 1; }
     .card-header { align-items: flex-start !important; }
     .card-header .btn { flex-shrink: 0; }
     .table thead th, .table tbody td { padding: .68rem .7rem; }
-    .btn:not(.btn-icon) { min-height: 36px; }
+    .btn:not(.btn-icon):not(.btn-close):not(.btn-sm):not(.btn-lg) { min-height: 36px; }
 }
 @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
