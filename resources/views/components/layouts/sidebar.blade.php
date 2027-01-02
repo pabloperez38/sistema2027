@@ -1,3 +1,12 @@
+<style>
+    /* El tema agrega un punto decorativo antes de cada enlace del submenú.
+       Los iconos ya cumplen esa función visual y no necesitamos ambos. */
+    #layout-menu .menu-sub > .menu-item > .menu-link::before {
+        display: none !important;
+        content: none !important;
+    }
+</style>
+
 <aside id="layout-menu" class="layout-menu menu-vertical menu bg-menu-theme">
 
     <div class="app-brand demo">
@@ -119,7 +128,7 @@
             {{-- VENTAS --}}
             <li class="menu-item {{ request()->routeIs('ventas.*') ? 'active open' : '' }}">
                 <a href="javascript:void(0);" class="menu-link menu-toggle">
-                    <i class="menu-icon tf-icons bx bx-shopping-cart"></i>
+                    <i class="menu-icon tf-icons bx bx-receipt"></i>
                     <div>Ventas</div>
                 </a>
                 <ul class="menu-sub">
