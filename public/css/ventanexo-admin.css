@@ -84,7 +84,7 @@ body {
     background: #334155;
     border-color: #334155;
 }
-.btn-outline-primary { color: var(--vn-primary); border-color: #bf d2fe; border-color: #bfd2fe; }
+.btn-outline-primary { color: var(--vn-primary); border-color: #bfd2fe; }
 .btn-outline-primary:hover { background: var(--vn-primary-soft); color: var(--vn-primary-dark); border-color: #93c5fd; }
 .btn-outline-secondary { border-color: #cbd5e1; color: #475569; }
 .btn-outline-secondary:hover { background: #f1f5f9; color: #1e293b; }
