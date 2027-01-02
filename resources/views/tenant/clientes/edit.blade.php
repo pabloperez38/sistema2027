@@ -88,7 +88,7 @@
                     <div class="row">
 
                         {{-- Tipo de documento --}}
-                        <div class="col-md-4 mb-3">
+                        <div class="col-md-6 mb-3">
                             <label for="tipo_documento" class="form-label">Tipo de documento</label>
 
                             <select class="form-select @error('tipo_documento') is-invalid @enderror" id="tipo_documento"
@@ -112,7 +112,7 @@
                         </div>
 
                         {{-- Número de documento --}}
-                        <div class="col-md-4 mb-3">
+                        <div class="col-md-6 mb-3">
                             <label for="numero_documento" class="form-label">Número de documento</label>
 
                             <input type="text" class="form-control @error('numero_documento') is-invalid @enderror"
@@ -123,9 +123,15 @@
                             @error('numero_documento')
                                 <div class="invalid-feedback">{{ $message }}</div>
                             @enderror
-                            @include('tenant.clientes.partials.padron-lookup')
                         </div>
 
+                    </div>
+
+                    {{-- Consulta ARCA y resultado fiscal a ancho completo --}}
+                    <div class="row">
+                        <div class="col-12">
+                            @include('tenant.clientes.partials.padron-lookup')
+                        </div>
                     </div>
 
                     <div class="mt-4">
